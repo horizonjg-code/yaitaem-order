@@ -12,7 +12,8 @@
       --text-primary: #1d1d1f;
       --text-secondary: #6e6e73;
       --accent: #06C755;
-      --accent-soft: #eefbf3;
+      --accent-dark: #059642;
+      --accent-soft: #e6f9ee;
       --border: #e5e5ea;
       --radius-lg: 20px;
       --radius-md: 14px;
@@ -136,7 +137,7 @@
       transition: all 0.2s ease; font-family: inherit;
     }
     input[type="text"]:focus, textarea:focus {
-      outline: none; background: var(--surface); border-color: var(--accent);
+      outline: none; background: var(--surface); border-color: var(--accent-dark);
     }
 
     /* แถบโปรไฟล์ชื่อประจำตัว */
@@ -146,7 +147,7 @@
       justify-content: space-between;
       gap: 8px;
       background: var(--surface-alt);
-      border: 1.5px solid transparent;
+      border: 2px solid transparent;
       border-radius: var(--radius-md);
       padding: 11px 12px;
       margin-bottom: 4px;
@@ -154,7 +155,7 @@
     }
     .member-bar.active {
       background: var(--accent-soft);
-      border-color: var(--accent);
+      border-color: var(--accent-dark);
     }
     .member-use-btn {
       flex: 1;
@@ -175,7 +176,7 @@
       white-space: nowrap;
     }
     .member-bar.active .member-use-btn {
-      color: #058a3b;
+      color: #047a35;
     }
     .member-badge {
       display: inline-flex;
@@ -190,7 +191,7 @@
       flex-shrink: 0;
     }
     .member-bar.active .member-badge {
-      background: var(--accent);
+      background: var(--accent-dark);
       color: #ffffff;
     }
     .member-edit-btn {
@@ -344,8 +345,15 @@
       border-radius: var(--radius-md); overflow: hidden; cursor: pointer;
       display: flex; flex-direction: column; transition: all 0.15s ease;
     }
+    /* กรอบเขียวการ์ดเมนูที่เลือก: หนาและเข้มขึ้น */
     .menu-card.selected {
-      border-color: var(--accent); background: var(--accent-soft);
+      border: 3px solid var(--accent-dark);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(5, 150, 66, 0.22);
+    }
+    .menu-card.selected .menu-card-name {
+      color: #047a35;
+      font-weight: 700;
     }
     /* เมนูพิเศษเฉพาะวัน: วันอื่นเป็นสีจางแต่ยังมองเห็น ส่วนป้าย จ.-อ. เป็นสีเขียวชัด */
     .menu-card.unavailable-day .menu-thumb,
@@ -366,12 +374,12 @@
       font-size: 11px;
       font-weight: 700;
       line-height: 1.2;
-      background: var(--accent);
+      background: var(--accent-dark);
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
     }
     .menu-card.unavailable-day .menu-day-badge {
-      background: var(--accent);
+      background: var(--accent-dark);
       color: #ffffff;
     }
     .menu-thumb {
@@ -391,13 +399,13 @@
       white-space: pre-line; word-break: keep-all;
     }
 
-    /* แถบเมนูที่เลือก / ปุ่มทางลัดกดเพื่อยกเลิก */
+    /* แถบเมนูที่เลือก / ปุ่มทางลัดกดเพื่อยกเลิก (กรอบเขียวหนาและเข้มขึ้น) */
     .selected-banner {
       width: 100%;
       margin-top: 12px;
       padding: 11px 14px;
       background: var(--surface-alt);
-      border: 1.5px solid transparent;
+      border: 2.5px solid transparent;
       border-radius: var(--radius-sm);
       font-size: 15px;
       font-weight: 600;
@@ -406,21 +414,92 @@
       transition: all 0.15s ease;
       font-family: inherit;
       cursor: default;
+      scroll-margin-top: 12px;
     }
     .selected-banner.active {
       background: var(--accent-soft);
-      border-color: var(--accent);
-      color: #058a3b;
+      border: 2.5px solid var(--accent-dark);
+      color: #047a35;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(5, 150, 66, 0.15);
       cursor: pointer;
     }
     .selected-banner.active:active {
       transform: scale(0.99);
-      background: #dff6e8;
+      background: #d5f4e2;
     }
 
     /* ส่วนย่อยทั้งหมด ซ่อนไว้ก่อนจนกว่าจะเลือกเมนู */
     #menuSubOptions {
       display: none;
+    }
+
+    /* พรีวิวรูปเมนูด้านบนสุดของกล่องตัวเลือกย่อย */
+    .selected-preview-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .selected-preview-header.no-sub-options {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: none;
+    }
+    .selected-preview-thumb {
+      width: 74px;
+      height: 74px;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--surface-alt);
+      border: 2px solid var(--accent-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .selected-preview-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .selected-preview-fallback {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: center;
+      padding: 4px;
+      line-height: 1.2;
+    }
+    .selected-preview-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .selected-preview-badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #047a35;
+      background: var(--accent-soft);
+      border: 1px solid rgba(5, 150, 66, 0.35);
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .selected-preview-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      word-break: keep-all;
+    }
+    .selected-preview-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
     }
 
     /* ปุ่มตัวเลือกแบบ Pill เรียบสไตล์ Apple */
@@ -429,14 +508,17 @@
       display: inline-flex; align-items: center; gap: 10px; 
       background: var(--surface-alt); padding: 11px 16px; 
       border-radius: var(--radius-md); font-size: 16px; font-weight: 500; 
-      cursor: pointer; border: 1.5px solid transparent; transition: all 0.15s ease;
+      cursor: pointer; border: 2px solid transparent; transition: all 0.15s ease;
       user-select: none; white-space: nowrap;
     }
     .chip:has(input:checked) {
-      background: var(--accent-soft); border-color: var(--accent); color: #058a3b; font-weight: 600;
+      background: var(--accent-soft);
+      border: 2.5px solid var(--accent-dark);
+      color: #047a35;
+      font-weight: 700;
     }
     .chip input { 
-      margin: 0; accent-color: var(--accent); width: 18px; height: 18px; flex-shrink: 0; 
+      margin: 0; accent-color: var(--accent-dark); width: 18px; height: 18px; flex-shrink: 0; 
     }
 
     /* ช่องติ๊กสี่เหลี่ยมสำหรับตัวเลือกย่อย */
@@ -455,8 +537,8 @@
     #menuSpecificCard .chip input[type="radio"]:checked,
     #menuSpecificCard .chip input[type="checkbox"]:checked,
     #takeawayPackWrap .chip input[type="radio"]:checked {
-      background-color: var(--accent);
-      border-color: var(--accent);
+      background-color: var(--accent-dark);
+      border-color: var(--accent-dark);
     }
     #menuSpecificCard .chip input[type="radio"]:checked::before,
     #menuSpecificCard .chip input[type="checkbox"]:checked::before,
@@ -471,8 +553,8 @@
 
     /* กล่องการ์ดรวมตัวเลือกย่อยของเมนู */
     .context-panel {
-      margin-top: 16px; padding: 14px 16px;
-      background: #fbfbfd; border: 1px solid var(--border);
+      margin-top: 12px; padding: 14px 16px;
+      background: #fbfbfd; border: 1.5px solid var(--border);
       border-radius: var(--radius-md); display: none;
     }
     .context-panel .section-title { margin-top: 0; font-size: 16px; }
@@ -480,8 +562,8 @@
       display: none;
     }
     .context-sub-section.has-divider {
-      margin-top: 16px;
-      padding-top: 16px;
+      margin-top: 14px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
     }
 
@@ -493,7 +575,7 @@
     }
     .kaprao-veg-row .chip {
       justify-content: center;
-      padding: 11px 4px;
+      padding: 10px 4px;
       font-size: 13px;
       gap: 4px;
     }
@@ -510,7 +592,7 @@
     }
     .topping-row-3 .chip {
       justify-content: center;
-      padding: 11px 4px;
+      padding: 10px 4px;
       font-size: 13.5px;
       gap: 5px;
     }
@@ -578,7 +660,7 @@
     }
     .order-type-row .chip {
       justify-content: center;
-      padding: 13px 8px;
+      padding: 12px 8px;
       font-size: 16px;
       gap: 8px;
     }
@@ -625,7 +707,7 @@
     }
     .beef-row-3 .chip {
       justify-content: center;
-      padding: 11px 6px;
+      padding: 10px 6px;
       font-size: 14px;
       gap: 5px;
     }
@@ -651,7 +733,7 @@
     }
     .spicy-row .chip { 
       justify-content: center; 
-      padding: 11px 2px; 
+      padding: 10px 2px; 
       font-size: 13px; 
       gap: 4px; 
       white-space: nowrap;
@@ -683,7 +765,7 @@
       font-weight: 600; margin-top: 14px; cursor: pointer;
     }
     .btn-submit { 
-      width: 100%; padding: 16px; background: var(--accent); color: #fff; 
+      width: 100%; padding: 16px; background: var(--accent-dark); color: #fff; 
       border: none; border-radius: var(--radius-md); font-size: 18px; 
       font-weight: 600; margin-top: 14px; cursor: pointer; 
     }
@@ -762,8 +844,8 @@
     .qty-pill-badge {
       display: inline-block;
       background: var(--accent-soft);
-      color: #058a3b;
-      border: 1px solid rgba(6, 199, 85, 0.35);
+      color: #047a35;
+      border: 1px solid rgba(5, 150, 66, 0.35);
       font-size: 12.5px;
       font-weight: 700;
       padding: 1px 8px;
@@ -790,7 +872,7 @@
     }
     .sync-status.done {
       background: var(--accent-soft);
-      color: #058a3b;
+      color: #047a35;
     }
     .sync-status.error {
       background: #fff0f0;
@@ -865,7 +947,7 @@
     .thai-modal-input:focus {
       outline: none;
       background: #ffffff;
-      border-color: var(--accent);
+      border-color: var(--accent-dark);
     }
     .thai-modal-input.is-duplicate {
       border-color: #d93025;
@@ -887,7 +969,7 @@
     .thai-modal-btn {
       flex: 1;
       padding: 12px 10px;
-      background: var(--accent);
+      background: var(--accent-dark);
       color: #ffffff;
       border: none;
       border-radius: 12px;
@@ -969,8 +1051,18 @@
 
     <!-- ส่วนย่อยทั้งหมด (ซ่อนอยู่จนกว่าจะเลือกเมนู) -->
     <div id="menuSubOptions">
-      <!-- การ์ดรวมเมนูย่อยเฉพาะรายการอาหาร -->
+      <!-- การ์ดรวมรูปเมนู + ตัวเลือกย่อยเฉพาะรายการอาหาร -->
       <div id="menuSpecificCard" class="context-panel">
+        <!-- พรีวิวรูปเมนูที่เลือก -->
+        <div id="selectedPreviewHeader" class="selected-preview-header">
+          <div id="selectedPreviewThumb" class="selected-preview-thumb"></div>
+          <div class="selected-preview-info">
+            <span class="selected-preview-badge">เมนูที่เลือก</span>
+            <div id="selectedPreviewTitle" class="selected-preview-title"></div>
+            <div id="selectedPreviewSub" class="selected-preview-sub">เลือกรายละเอียดเพิ่มเติมด้านล่าง</div>
+          </div>
+        </div>
+
         <!-- 1. เลือกเนื้อ -->
         <div id="beefTypeSection" class="context-sub-section">
           <label class="section-title">เลือกเนื้อ <span class="sub-hint">(กรุณาเลือก)</span></label>
@@ -2104,6 +2196,24 @@
       renderTakeawayOptions();
     }
 
+    function renderSelectedPreviewHeader(menuObj) {
+      var thumbEl = document.getElementById('selectedPreviewThumb');
+      var titleEl = document.getElementById('selectedPreviewTitle');
+      if (!thumbEl || !titleEl || !menuObj) return;
+
+      var cleanName = menuObj.name.replace(/\n/g, "");
+      titleEl.innerText = cleanName;
+      thumbEl.innerHTML = "";
+
+      var img = document.createElement('img');
+      img.src = menuObj.img;
+      img.alt = cleanName;
+      img.onerror = function() {
+        thumbEl.innerHTML = "<span class='selected-preview-fallback'>" + cleanName + "</span>";
+      };
+      thumbEl.appendChild(img);
+    }
+
     function renderBeefOptions(menuObj) {
       var section = document.getElementById('beefTypeSection');
       var container = document.getElementById('beefOptions');
@@ -2218,6 +2328,8 @@
 
     function syncMenuSpecificCard() {
       var card = document.getElementById('menuSpecificCard');
+      var previewHeader = document.getElementById('selectedPreviewHeader');
+      var previewSub = document.getElementById('selectedPreviewSub');
       var subIds = [
         'beefTypeSection',
         'noodleTypeSection',
@@ -2241,7 +2353,18 @@
         }
       }
 
-      card.style.display = visibleCount > 0 ? 'block' : 'none';
+      if (selectedMenuObj) {
+        card.style.display = 'block';
+        if (visibleCount === 0) {
+          previewHeader.classList.add('no-sub-options');
+          previewSub.innerText = 'เลือกรูปแบบการสั่งและจำนวนด้านล่าง';
+        } else {
+          previewHeader.classList.remove('no-sub-options');
+          previewSub.innerText = 'เลือกรายละเอียดเพิ่มเติมด้านล่าง';
+        }
+      } else {
+        card.style.display = 'none';
+      }
     }
 
     function renderTakeawayOptions() {
@@ -2454,6 +2577,7 @@
       banner.innerText = "เลือก: " + selectedMenuObj.name.replace(/\n/g, "") + " (กดเพื่อยกเลิก)";
       banner.classList.add('active');
 
+      renderSelectedPreviewHeader(selectedMenuObj);
       renderBeefOptions(selectedMenuObj);
       renderNoodleOptions(selectedMenuObj);
 
