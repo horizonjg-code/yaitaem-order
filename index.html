@@ -77,6 +77,9 @@
       width: 100%;
       height: 100%;
     }
+    .promo-slide.has-link {
+      cursor: pointer;
+    }
     .promo-slide img {
       width: 100%;
       height: 100%;
@@ -336,12 +339,37 @@
       padding: 2px;
     }
     .menu-card {
+      position: relative;
       background: var(--surface); border: 1.5px solid var(--border);
       border-radius: var(--radius-md); overflow: hidden; cursor: pointer;
       display: flex; flex-direction: column; transition: all 0.15s ease;
     }
     .menu-card.selected {
       border-color: var(--accent); background: var(--accent-soft);
+    }
+    /* เมนูพิเศษเฉพาะวัน: วันอื่นเป็นสีจางแต่ยังมองเห็น */
+    .menu-card.unavailable-day {
+      opacity: 0.42;
+      filter: grayscale(65%);
+      background: #f9f9fb;
+    }
+    .menu-day-badge {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      z-index: 2;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      background: #ff9500;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+    .menu-card.unavailable-day .menu-day-badge {
+      background: rgba(60, 60, 67, 0.85);
+      color: #ffffff;
     }
     .menu-thumb {
       width: 100%; aspect-ratio: 1 / 1; background: var(--surface-alt);
@@ -805,6 +833,7 @@
       color: var(--text-secondary);
       line-height: 1.45;
       margin-bottom: 16px;
+      white-space: pre-line;
     }
     .thai-modal-warning {
       font-size: 13.5px;
@@ -890,7 +919,7 @@
   <div class="card">
     <h2>ร้านยายแต้ม</h2>
 
-    <!-- สไลด์ป้ายแบนเนอร์โฆษณา (ปัดมือซ้าย-ขวาได้ + วนซ้ายไปขวาไม่ย้อนกลับ) -->
+    <!-- สไลด์ป้ายแบนเนอร์โฆษณา (ปัดมือซ้าย-ขวาได้ + วนซ้ายไปขวาไม่ย้อนกลับ + แตะลิ้งค์ไปเมนูได้) -->
     <div id="promoCarousel" class="promo-carousel">
       <div id="promoTrack" class="promo-track"></div>
       <div id="promoDots" class="promo-dots"></div>
@@ -1095,11 +1124,11 @@
   <script>
     var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkvyDA_DmR77QLnwnXOC7-gEKd02AUkTiyqyTHqf3v7lS-rwPawmgYTsE-WQ8h77ygVQ/exec";
 
-    // รายการรูปแบนเนอร์โฆษณา (สามารถเพิ่มหรือลบชื่อไฟล์รูปในอาเรย์นี้ได้ตามต้องการ)
+    // รายการรูปแบนเนอร์โฆษณา พร้อมลิงก์กดเข้าไปเลือกเมนูอัตโนมัติ
     var PROMO_BANNERS = [
-      "images/promo-banner-1.jpeg",
-      "images/promo-banner-2.jpeg",
-      "images/promo-banner-3.jpeg"
+      { src: "images/promo-banner-1.jpeg", targetMenu: "" },
+      { src: "images/promo-banner-2.jpeg", targetMenu: "ก๋วยเตี๋ยวไก่ฉีกมะระ" },
+      { src: "images/promo-banner-3.jpeg", targetMenu: "ผัดไทยกุ้งสด" }
     ];
 
     var QUEUE_STORAGE_KEY = "yaytaem_pending_orders_v1";
@@ -1157,15 +1186,17 @@
       { name: "สุกี้น้ำทะเล", cat: "rice", cook: "cook2", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "skip", spicy: false, hasSize: true, tags: "สุกี้ น้ำ กุ้ง ปลาหมึก ซีฟู้ด วุ้นเส้น ข้าว", img: "images/suki-soup-talay.jpeg" },
 
       // หมวดก๋วยเตี๋ยว (ก๋วยเตี๋ยว / เกาเหลา / ต้มเลือดหมู / ข้าวเปล่า) -> แม่ครัว 1
+      { name: "ก๋วยเตี๋ยวไก่ฉีกมะระ", cat: "noodle", cook: "cook1", allowedDays: [1, 2], dayTagLabel: "เฉพาะ จ.-อ.", activeDayBadge: "พิเศษ จ.-อ.", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว ไก่ฉีก มะระ ก๋วยเตี๋ยวไก่ ไก่ตุ๋น เส้น มาม่า พิเศษ จันทร์ อังคาร", img: "images/noodle-kaicheek-mara.jpeg" },
       { name: "ก๋วยเตี๋ยวต้มยำหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: true, hasSize: true, tags: "ก๋วยเตี๋ยว เส้น มาม่า ต้มยำ หมู", img: "images/noodle-tomyum-moo.jpeg" },
       { name: "ก๋วยเตี๋ยวหมูน้ำใส", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เส้น มาม่า น้ำใส หมู", img: "images/noodle-clear-moo.jpeg" },
       { name: "ก๋วยเตี๋ยวเนื้อน้ำใส", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เส้น มาม่า เนื้อวัว เนื้อเปื่อย เนื้อสด น้ำใส", img: "images/noodle-clear-neua.jpeg" },
       { name: "ก๋วยเตี๋ยวน้ำตกหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว น้ำตก หมู เส้น มาม่า", img: "images/noodle-namtok-moo.jpeg" },
       { name: "ก๋วยเตี๋ยวเนื้อน้ำตก", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เนื้อน้ำตก น้ำตก เนื้อวัว เนื้อเปื่อย เนื้อสด เส้น มาม่า", img: "images/noodle-namtok-neua.jpeg" },
-      { name: "ก๋วยเตี๋ยวเย็นตาโฟ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เย็นตาโฟ เส้น มาม่า", img: "images/noodle-yentafo.jpeg" },
-      { name: "เกี๊ยวน้ำหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวน้ำ หมู เส้น", img: "images/wonton-soup-moo.jpeg" },
       { name: "เกี๊ยวแห้งหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวแห้ง หมู เส้น", img: "images/wonton-dry-moo.jpeg" },
-      { name: "บะหมี่แห้งหมูกรอบ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-mookrob.jpeg" },
+            { name: "เกี๊ยวน้ำหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวน้ำ หมู เส้น", img: "images/wonton-soup-moo.jpeg" },
+            { name: "ก๋วยเตี๋ยวแห้งหมูแดง", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-moo.jpeg" },
+      { name: "ก๋วยเตี๋ยวแห้งหมูกรอบ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-mookrob.jpeg" },
+            { name: "ก๋วยเตี๋ยวเย็นตาโฟ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เย็นตาโฟ เส้น มาม่า", img: "images/noodle-yentafo.jpeg" },
       { name: "เกาเหลาหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกาเหลา ต้ม ซุป น้ำใส หมู ก๋วยเตี๋ยว", img: "images/kaolao-moo.jpeg" },
       { name: "เกาเหลาเนื้อ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกาเหลา เนื้อวัว เนื้อเปื่อย เนื้อสด ต้ม ซุป น้ำใส ก๋วยเตี๋ยว", img: "images/kaolao-neua.jpeg" },
       { name: "ต้มเลือดหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ต้มเลือดหมู เลือดหมู ต้ม ซุป หมู ก๋วยเตี๋ยว", img: "images/tom-luad-moo.jpeg" },
@@ -1185,12 +1216,33 @@
     var activeRecognition = null;
     var isFlushingQueue = false;
 
-    // ตัวแปรควบคุมสไลด์แบนเนอร์ (รองรับปัดนิ้วซ้าย-ขวา + วนซ้ายไปขวาไม่ย้อนกลับ)
-    var validBannerUrls = [];
-    var promoSlideIndex = 0; // ชี้ตำแหน่งใน track (มีสไลด์จำลองภาพแรกต่อท้ายอีก 1 ใบ)
+    // ตรวจสอบว่าเมนูพร้อมขายในวันนี้หรือไม่ (0=อาทิตย์, 1=จันทร์, 2=อังคาร, ...)
+    function isMenuAvailableToday(menuObj) {
+      if (!menuObj || !Array.isArray(menuObj.allowedDays) || menuObj.allowedDays.length === 0) {
+        return true;
+      }
+      var todayDow = new Date().getDay();
+      return menuObj.allowedDays.indexOf(todayDow) !== -1;
+    }
+
+    function findMenuByName(name) {
+      if (!name) return null;
+      var target = name.replace(/\n/g, "").trim();
+      for (var i = 0; i < MENU_LIST.length; i++) {
+        if (MENU_LIST[i].name === name || MENU_LIST[i].name.replace(/\n/g, "").trim() === target) {
+          return MENU_LIST[i];
+        }
+      }
+      return null;
+    }
+
+    // ตัวแปรควบคุมสไลด์แบนเนอร์ (รองรับปัดนิ้วซ้าย-ขวา + วนซ้ายไปขวาไม่ย้อนกลับ + แตะลิ้งค์ไปเมนูได้)
+    var validBanners = [];
+    var promoSlideIndex = 0;
     var promoAutoTimer = null;
     var promoSwipeReady = false;
     var promoIsDragging = false;
+    var promoHasMoved = false;
     var promoStartX = 0;
     var promoDeltaX = 0;
     var promoResetTimer = null;
@@ -1206,44 +1258,72 @@
         return;
       }
 
+      var normalizedList = [];
+      for (var n = 0; n < PROMO_BANNERS.length; n++) {
+        var entry = PROMO_BANNERS[n];
+        if (typeof entry === 'string') {
+          normalizedList.push({ src: entry, targetMenu: "" });
+        } else if (entry && entry.src) {
+          normalizedList.push({ src: entry.src, targetMenu: entry.targetMenu || "" });
+        }
+      }
+
+      if (normalizedList.length === 0) {
+        carousel.style.display = 'none';
+        return;
+      }
+
       var checkedCount = 0;
       var loadedMap = {};
 
       function finalizeBanners() {
-        validBannerUrls = [];
-        for (var k = 0; k < PROMO_BANNERS.length; k++) {
+        validBanners = [];
+        for (var k = 0; k < normalizedList.length; k++) {
           if (loadedMap[k]) {
-            validBannerUrls.push(loadedMap[k]);
+            validBanners.push(loadedMap[k]);
           }
         }
         buildPromoDOM();
       }
 
-      for (var i = 0; i < PROMO_BANNERS.length; i++) {
-        (function(srcUrl, idx) {
+      for (var i = 0; i < normalizedList.length; i++) {
+        (function(bannerObj, idx) {
           var probe = new Image();
           probe.onload = function() {
-            loadedMap[idx] = srcUrl;
+            loadedMap[idx] = bannerObj;
             checkedCount++;
-            if (checkedCount === PROMO_BANNERS.length) finalizeBanners();
+            if (checkedCount === normalizedList.length) finalizeBanners();
           };
           probe.onerror = function() {
             checkedCount++;
-            if (checkedCount === PROMO_BANNERS.length) finalizeBanners();
+            if (checkedCount === normalizedList.length) finalizeBanners();
           };
-          probe.src = srcUrl;
-        })(PROMO_BANNERS[i], i);
+          probe.src = bannerObj.src;
+        })(normalizedList[i], i);
       }
     }
 
-    function createPromoSlideNode(srcUrl, altText) {
+    function onBannerClick(bannerObj) {
+      if (!bannerObj || !bannerObj.targetMenu) return;
+      clearSearch();
+      filterCategory('all', document.querySelector('.cat-btn'));
+      selectMenu(bannerObj.targetMenu);
+    }
+
+    function createPromoSlideNode(bannerObj, altText) {
       var slide = document.createElement('div');
-      slide.className = 'promo-slide';
+      slide.className = 'promo-slide' + (bannerObj.targetMenu ? ' has-link' : '');
       var img = document.createElement('img');
-      img.src = srcUrl;
+      img.src = bannerObj.src;
       img.alt = altText;
       img.draggable = false;
       slide.appendChild(img);
+
+      slide.addEventListener('click', function() {
+        if (promoHasMoved) return;
+        onBannerClick(bannerObj);
+      });
+
       return slide;
     }
 
@@ -1253,7 +1333,7 @@
       var dotsWrap = document.getElementById('promoDots');
       if (!carousel || !track || !dotsWrap) return;
 
-      var total = validBannerUrls.length;
+      var total = validBanners.length;
       if (total === 0) {
         carousel.style.display = 'none';
         stopPromoAutoPlay();
@@ -1268,7 +1348,7 @@
       track.style.transform = 'translate3d(0%, 0, 0)';
 
       for (var i = 0; i < total; i++) {
-        track.appendChild(createPromoSlideNode(validBannerUrls[i], "โปรโมชั่นร้านยายแต้ม " + (i + 1)));
+        track.appendChild(createPromoSlideNode(validBanners[i], "โปรโมชั่นร้านยายแต้ม " + (i + 1)));
       }
 
       if (total <= 1) {
@@ -1278,7 +1358,7 @@
       }
 
       // ต่อท้ายด้วยภาพแรกจำลอง (Clone) เพื่อให้เลื่อนจากภาพสุดท้ายไปภาพแรกทางขวาได้แบบไร้รอยต่อ
-      track.appendChild(createPromoSlideNode(validBannerUrls[0], "โปรโมชั่นร้านยายแต้ม 1"));
+      track.appendChild(createPromoSlideNode(validBanners[0], "โปรโมชั่นร้านยายแต้ม 1"));
 
       dotsWrap.style.display = 'flex';
       for (var d = 0; d < total; d++) {
@@ -1301,7 +1381,7 @@
     }
 
     function updatePromoActiveDot() {
-      var total = validBannerUrls.length;
+      var total = validBanners.length;
       if (total === 0) return;
       var activeDotIdx = ((promoSlideIndex % total) + total) % total;
       var dots = document.querySelectorAll('#promoDots .promo-dot');
@@ -1317,12 +1397,11 @@
     // เลื่อนไปข้างหน้า (ซ้ายไปขวา) ทีละ 1 ภาพเสมอ ไม่มีย้อนกลับ
     function advancePromoForward() {
       var track = document.getElementById('promoTrack');
-      var total = validBannerUrls.length;
+      var total = validBanners.length;
       if (!track || total <= 1) return;
 
       clearTimeout(promoResetTimer);
 
-      // หากค้างอยู่ที่ตัว Clone ท้ายสุด ให้ดีดกลับตำแหน่ง 0 ทันทีก่อนสไลด์ไป 1
       if (promoSlideIndex >= total) {
         promoSlideIndex = 0;
         track.style.transition = 'none';
@@ -1335,7 +1414,6 @@
       track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
       updatePromoActiveDot();
 
-      // เมื่อเลื่อนถึงตัว Clone (ภาพแรกจำลอง) จบอนิเมชันแล้ว ให้ดีดกลับตำแหน่ง 0 แบบมองไม่เห็นรอยต่อ
       if (promoSlideIndex === total) {
         promoResetTimer = setTimeout(function() {
           track.style.transition = 'none';
@@ -1348,13 +1426,12 @@
     // เลื่อนถอยหลังเฉพาะตอนลูกค้าเอานิ้วปัดจากซ้ายไปขวา
     function movePromoBackwardBySwipe() {
       var track = document.getElementById('promoTrack');
-      var total = validBannerUrls.length;
+      var total = validBanners.length;
       if (!track || total <= 1) return;
 
       clearTimeout(promoResetTimer);
 
       if (promoSlideIndex <= 0) {
-        // ย้ายไปวางที่ตัว Clone ท้ายสุดแบบไร้รอยต่อ แล้วสไลด์ถอยมาภาพสุดท้าย
         track.style.transition = 'none';
         promoSlideIndex = total;
         track.style.transform = 'translate3d(-' + (total * 100) + '%, 0, 0)';
@@ -1369,13 +1446,12 @@
 
     function jumpPromoToIndex(targetIdx) {
       var track = document.getElementById('promoTrack');
-      var total = validBannerUrls.length;
+      var total = validBanners.length;
       if (!track || total <= 1) return;
 
       clearTimeout(promoResetTimer);
       var currentReal = promoSlideIndex % total;
 
-      // หากกดจากภาพสุดท้ายไปภาพแรก ให้เลื่อนเดินหน้าเข้าตัว Clone เพื่อคงทิศทางซ้ายไปขวา
       if (currentReal === total - 1 && targetIdx === 0) {
         advancePromoForward();
         return;
@@ -1395,7 +1471,7 @@
       promoSwipeReady = true;
 
       function onDragStart(clientX) {
-        var total = validBannerUrls.length;
+        var total = validBanners.length;
         if (total <= 1) return;
 
         clearTimeout(promoResetTimer);
@@ -1409,6 +1485,7 @@
         }
 
         promoIsDragging = true;
+        promoHasMoved = false;
         promoStartX = clientX;
         promoDeltaX = 0;
         track.style.transition = 'none';
@@ -1418,6 +1495,9 @@
         if (!promoIsDragging) return;
         var width = carousel.clientWidth || 1;
         promoDeltaX = clientX - promoStartX;
+        if (Math.abs(promoDeltaX) > 6) {
+          promoHasMoved = true;
+        }
         var basePercent = -(promoSlideIndex * 100);
         var dragPercent = (promoDeltaX / width) * 100;
         track.style.transform = 'translate3d(' + (basePercent + dragPercent) + '%, 0, 0)';
@@ -1430,22 +1510,21 @@
         var threshold = Math.min(45, width * 0.14);
 
         if (promoDeltaX < -threshold) {
-          // ปัดซ้าย -> ไปภาพถัดไป (ซ้ายไปขวา)
           advancePromoForward();
         } else if (promoDeltaX > threshold) {
-          // ปัดขวา -> ถอยกลับภาพก่อนหน้า
           movePromoBackwardBySwipe();
         } else {
-          // ปัดไม่ถึงระยะ -> ดีดกลับตำแหน่งเดิม
           track.style.transition = 'transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)';
           track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
         }
 
         promoDeltaX = 0;
+        setTimeout(function() {
+          promoHasMoved = false;
+        }, 50);
         restartPromoAutoPlay();
       }
 
-      // รองรับนิ้วสัมผัสมือถือ (Touch)
       carousel.addEventListener('touchstart', function(e) {
         if (e.touches && e.touches.length === 1) {
           onDragStart(e.touches[0].clientX);
@@ -1461,7 +1540,6 @@
       carousel.addEventListener('touchend', onDragEnd);
       carousel.addEventListener('touchcancel', onDragEnd);
 
-      // รองรับเมาส์ลากบนคอมพิวเตอร์ (Mouse)
       carousel.addEventListener('mousedown', function(e) {
         if (e.button !== 0) return;
         onDragStart(e.clientX);
@@ -1476,7 +1554,7 @@
 
     function startPromoAutoPlay() {
       stopPromoAutoPlay();
-      if (validBannerUrls.length <= 1) return;
+      if (validBanners.length <= 1) return;
       promoAutoTimer = setInterval(function() {
         advancePromoForward();
       }, 4000);
@@ -1831,6 +1909,9 @@
       s = s.replace(/ทเล|ทะเล|ซีฟู้ด|ซีฟูด/g, "ทะเล");
       s = s.replace(/ปลาดุก|ปลาดูก|ปลาดุค|ดุก/g, "ปลาดุก");
       s = s.replace(/แหนม|แหยม/g, "แหนม");
+
+      s = s.replace(/ไกฉีก|ไก่ฉีก|ฉีก/g, "ไก่ฉีก");
+      s = s.replace(/มระ|มะระ/g, "มะระ");
 
       s = s.replace(/ก๋วยเตียว|กวยเตียว|กวยเตี๋ยว|เตียว|เตี๋ยว/g, "ก๋วยเตี๋ยว");
       s = s.replace(/เย็นตาโฟ|เยนตาโฟ|เย็นตาโพ|เยนตาโพ|ตาโฟ|ตาโพ/g, "เย็นตาโฟ");
@@ -2233,12 +2314,21 @@
         if (!isMenuMatch(item, searchKeyword)) continue;
 
         matchCount++;
-        var isSelected = selectedMenuObj && selectedMenuObj.name === item.name;
+        var availableToday = isMenuAvailableToday(item);
+        var isSelected = availableToday && selectedMenuObj && selectedMenuObj.name === item.name;
         var card = document.createElement('div');
-        card.className = 'menu-card' + (isSelected ? ' selected' : '');
+        card.className = 'menu-card' + (isSelected ? ' selected' : '') + (!availableToday ? ' unavailable-day' : '');
+        card.setAttribute('data-menu-name', item.name);
         card.onclick = (function(name) {
           return function() { selectMenu(name); };
         })(item.name);
+
+        if (Array.isArray(item.allowedDays) && item.allowedDays.length > 0) {
+          var badge = document.createElement('span');
+          badge.className = 'menu-day-badge';
+          badge.innerText = availableToday ? (item.activeDayBadge || "พิเศษวันนี้") : (item.dayTagLabel || "เฉพาะบางวัน");
+          card.appendChild(badge);
+        }
 
         var thumb = document.createElement('div');
         thumb.className = 'menu-thumb';
@@ -2338,16 +2428,34 @@
       deselectMenuToInitial(true);
     }
 
-    function selectMenu(name) {
-      selectedMenuObj = null;
-      for (var i = 0; i < MENU_LIST.length; i++) {
-        if (MENU_LIST[i].name === name) {
-          selectedMenuObj = MENU_LIST[i];
+    function scrollGridToCard(menuName) {
+      var grid = document.getElementById('menuGrid');
+      if (!grid) return;
+      var cards = grid.querySelectorAll('.menu-card');
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i].getAttribute('data-menu-name') === menuName) {
+          grid.scrollTop = Math.max(0, cards[i].offsetTop - grid.offsetTop - 8);
           break;
         }
       }
-      if (!selectedMenuObj) return;
+    }
 
+    function selectMenu(name) {
+      var targetObj = findMenuByName(name);
+      if (!targetObj) return;
+
+      // หากเป็นเมนูเฉพาะวัน (เช่น ก๋วยเตี๋ยวไก่ฉีกมะระ เฉพาะ จ.-อ.) และวันนี้ไม่ใช่วันขาย
+      if (!isMenuAvailableToday(targetObj)) {
+        var anchor = document.getElementById('menuSectionAnchor');
+        if (anchor) {
+          anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        scrollGridToCard(targetObj.name);
+        showThaiAlert("เมนู \"" + targetObj.name.replace(/\n/g, "") + "\"\nขายเฉพาะวันจันทร์ และวันอังคาร เท่านั้นจ้า");
+        return;
+      }
+
+      selectedMenuObj = targetObj;
       clearAllOptionSelections();
       document.getElementById('menuSubOptions').style.display = 'block';
 
@@ -2381,6 +2489,7 @@
 
       renderTakeawayOptions();
       renderMenuGrid();
+      scrollGridToCard(selectedMenuObj.name);
 
       banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -2402,8 +2511,12 @@
         if (popular && popular.length > 0) {
           var listEl = document.getElementById('popularList');
           listEl.innerHTML = "";
+          var shownCount = 0;
           for (var i = 0; i < popular.length; i++) {
             var item = popular[i];
+            var menuObj = findMenuByName(item.name);
+            if (menuObj && !isMenuAvailableToday(menuObj)) continue;
+
             var badge = document.createElement('span');
             badge.className = 'popular-item';
             badge.innerText = item.name.replace(/\n/g, "");
@@ -2415,14 +2528,18 @@
               };
             })(item.name);
             listEl.appendChild(badge);
+            shownCount++;
           }
-          document.getElementById('popularBox').style.display = 'block';
+          if (shownCount > 0) {
+            document.getElementById('popularBox').style.display = 'block';
+          }
         }
       });
     };
 
     document.addEventListener("visibilitychange", function() {
       if (!document.hidden) {
+        renderMenuGrid();
         renderHistory();
         startPromoAutoPlay();
       } else {
@@ -2470,6 +2587,12 @@
         showThaiAlert("กรุณาเลือกเมนูอาหารก่อนจ้า", function() {
           document.getElementById('menuGrid').scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
+        return;
+      }
+
+      if (!isMenuAvailableToday(selectedMenuObj)) {
+        showThaiAlert("เมนู \"" + selectedMenuObj.name.replace(/\n/g, "") + "\"\nเปิดขายเฉพาะวันจันทร์ และวันอังคาร เท่านั้นจ้า");
+        deselectMenuToInitial(true);
         return;
       }
 
