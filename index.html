@@ -45,7 +45,7 @@
       font-size: 24px; font-weight: 700; letter-spacing: -0.02em;
     }
 
-    /* แบนเนอร์สไลด์โฆษณาใต้ชื่อร้าน */
+    /* แบนเนอร์สไลด์โฆษณาใต้ชื่อร้าน (ปัดมือได้ + วนซ้ายไปขวาไม่ย้อนกลับ) */
     .promo-carousel {
       position: relative;
       width: 100%;
@@ -57,33 +57,32 @@
       margin-bottom: 18px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
       display: none;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    .promo-carousel:active {
+      cursor: grabbing;
     }
     .promo-track {
       display: flex;
       width: 100%;
       height: 100%;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scroll-behavior: smooth;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-      touch-action: pan-x pan-y;
-    }
-    .promo-track::-webkit-scrollbar {
-      display: none;
+      will-change: transform;
+      transition: transform 0.38s cubic-bezier(0.25, 0.8, 0.25, 1);
     }
     .promo-slide {
       flex: 0 0 100%;
       width: 100%;
       height: 100%;
-      scroll-snap-align: start;
-      scroll-snap-stop: always;
     }
     .promo-slide img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+      pointer-events: none;
       user-select: none;
       -webkit-user-drag: none;
     }
@@ -891,7 +890,7 @@
   <div class="card">
     <h2>ร้านยายแต้ม</h2>
 
-    <!-- สไลด์ป้ายแบนเนอร์โฆษณา (เลื่อนอัตโนมัติ + ปัดซ้ายขวาได้ + จุดกลมบอกลำดับกลางล่าง) -->
+    <!-- สไลด์ป้ายแบนเนอร์โฆษณา (ปัดมือซ้าย-ขวาได้ + วนซ้ายไปขวาไม่ย้อนกลับ) -->
     <div id="promoCarousel" class="promo-carousel">
       <div id="promoTrack" class="promo-track"></div>
       <div id="promoDots" class="promo-dots"></div>
@@ -1186,10 +1185,15 @@
     var activeRecognition = null;
     var isFlushingQueue = false;
 
-    // ตัวแปรควบคุมสไลด์แบนเนอร์
-    var promoSlideIndex = 0;
+    // ตัวแปรควบคุมสไลด์แบนเนอร์ (รองรับปัดนิ้วซ้าย-ขวา + วนซ้ายไปขวาไม่ย้อนกลับ)
+    var validBannerUrls = [];
+    var promoSlideIndex = 0; // ชี้ตำแหน่งใน track (มีสไลด์จำลองภาพแรกต่อท้ายอีก 1 ใบ)
     var promoAutoTimer = null;
-    var promoScrollDebounce = null;
+    var promoSwipeReady = false;
+    var promoIsDragging = false;
+    var promoStartX = 0;
+    var promoDeltaX = 0;
+    var promoResetTimer = null;
 
     function initPromoCarousel() {
       var carousel = document.getElementById('promoCarousel');
@@ -1202,91 +1206,107 @@
         return;
       }
 
-      track.innerHTML = "";
-      dotsWrap.innerHTML = "";
-      var loadedCount = 0;
+      var checkedCount = 0;
+      var loadedMap = {};
 
-      function refreshDotsAndVisibility() {
-        var slides = track.querySelectorAll('.promo-slide');
-        if (slides.length === 0) {
-          carousel.style.display = 'none';
-          stopPromoAutoPlay();
-          return;
+      function finalizeBanners() {
+        validBannerUrls = [];
+        for (var k = 0; k < PROMO_BANNERS.length; k++) {
+          if (loadedMap[k]) {
+            validBannerUrls.push(loadedMap[k]);
+          }
         }
-        carousel.style.display = 'block';
-        dotsWrap.innerHTML = "";
-
-        if (slides.length <= 1) {
-          dotsWrap.style.display = 'none';
-          stopPromoAutoPlay();
-          return;
-        }
-
-        dotsWrap.style.display = 'flex';
-        for (var d = 0; d < slides.length; d++) {
-          var dot = document.createElement('button');
-          dot.type = 'button';
-          dot.className = 'promo-dot' + (d === promoSlideIndex ? ' active' : '');
-          dot.setAttribute('aria-label', 'แบนเนอร์ที่ ' + (d + 1));
-          dot.onclick = (function(idx) {
-            return function() {
-              goToPromoSlide(idx);
-              restartPromoAutoPlay();
-            };
-          })(d);
-          dotsWrap.appendChild(dot);
-        }
-        startPromoAutoPlay();
+        buildPromoDOM();
       }
 
       for (var i = 0; i < PROMO_BANNERS.length; i++) {
         (function(srcUrl, idx) {
-          var slide = document.createElement('div');
-          slide.className = 'promo-slide';
-          var img = document.createElement('img');
-          img.src = srcUrl;
-          img.alt = "โปรโมชั่นร้านยายแต้ม " + (idx + 1);
-
-          img.onload = function() {
-            loadedCount++;
-            refreshDotsAndVisibility();
+          var probe = new Image();
+          probe.onload = function() {
+            loadedMap[idx] = srcUrl;
+            checkedCount++;
+            if (checkedCount === PROMO_BANNERS.length) finalizeBanners();
           };
-          img.onerror = function() {
-            if (slide.parentNode === track) {
-              track.removeChild(slide);
-            }
-            refreshDotsAndVisibility();
+          probe.onerror = function() {
+            checkedCount++;
+            if (checkedCount === PROMO_BANNERS.length) finalizeBanners();
           };
-
-          slide.appendChild(img);
-          track.appendChild(slide);
+          probe.src = srcUrl;
         })(PROMO_BANNERS[i], i);
       }
+    }
 
-      // อัปเดตจุดกลมเมื่อลูกค้าปัดซ้าย-ขวาด้วยนิ้ว
-      track.addEventListener('scroll', function() {
-        clearTimeout(promoScrollDebounce);
-        promoScrollDebounce = setTimeout(function() {
-          var width = track.clientWidth;
-          if (width <= 0) return;
-          var newIdx = Math.round(track.scrollLeft / width);
-          var totalSlides = track.querySelectorAll('.promo-slide').length;
-          if (newIdx < 0) newIdx = 0;
-          if (newIdx >= totalSlides) newIdx = totalSlides - 1;
-          promoSlideIndex = newIdx;
-          updatePromoActiveDot();
-        }, 60);
-      }, { passive: true });
+    function createPromoSlideNode(srcUrl, altText) {
+      var slide = document.createElement('div');
+      slide.className = 'promo-slide';
+      var img = document.createElement('img');
+      img.src = srcUrl;
+      img.alt = altText;
+      img.draggable = false;
+      slide.appendChild(img);
+      return slide;
+    }
 
-      // หยุดเลื่อนอัตโนมัติชั่วคราวขณะนิ้วแตะค้างไว้
-      track.addEventListener('touchstart', stopPromoAutoPlay, { passive: true });
-      track.addEventListener('touchend', restartPromoAutoPlay, { passive: true });
+    function buildPromoDOM() {
+      var carousel = document.getElementById('promoCarousel');
+      var track = document.getElementById('promoTrack');
+      var dotsWrap = document.getElementById('promoDots');
+      if (!carousel || !track || !dotsWrap) return;
+
+      var total = validBannerUrls.length;
+      if (total === 0) {
+        carousel.style.display = 'none';
+        stopPromoAutoPlay();
+        return;
+      }
+
+      carousel.style.display = 'block';
+      track.innerHTML = "";
+      dotsWrap.innerHTML = "";
+      promoSlideIndex = 0;
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(0%, 0, 0)';
+
+      for (var i = 0; i < total; i++) {
+        track.appendChild(createPromoSlideNode(validBannerUrls[i], "โปรโมชั่นร้านยายแต้ม " + (i + 1)));
+      }
+
+      if (total <= 1) {
+        dotsWrap.style.display = 'none';
+        stopPromoAutoPlay();
+        return;
+      }
+
+      // ต่อท้ายด้วยภาพแรกจำลอง (Clone) เพื่อให้เลื่อนจากภาพสุดท้ายไปภาพแรกทางขวาได้แบบไร้รอยต่อ
+      track.appendChild(createPromoSlideNode(validBannerUrls[0], "โปรโมชั่นร้านยายแต้ม 1"));
+
+      dotsWrap.style.display = 'flex';
+      for (var d = 0; d < total; d++) {
+        var dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'promo-dot' + (d === 0 ? ' active' : '');
+        dot.setAttribute('aria-label', 'แบนเนอร์ที่ ' + (d + 1));
+        dot.onclick = (function(targetIdx) {
+          return function(e) {
+            e.stopPropagation();
+            jumpPromoToIndex(targetIdx);
+            restartPromoAutoPlay();
+          };
+        })(d);
+        dotsWrap.appendChild(dot);
+      }
+
+      bindPromoSwipeEvents();
+      startPromoAutoPlay();
     }
 
     function updatePromoActiveDot() {
+      var total = validBannerUrls.length;
+      if (total === 0) return;
+      var activeDotIdx = ((promoSlideIndex % total) + total) % total;
       var dots = document.querySelectorAll('#promoDots .promo-dot');
       for (var i = 0; i < dots.length; i++) {
-        if (i === promoSlideIndex) {
+        if (i === activeDotIdx) {
           dots[i].classList.add('active');
         } else {
           dots[i].classList.remove('active');
@@ -1294,26 +1314,171 @@
       }
     }
 
-    function goToPromoSlide(index) {
+    // เลื่อนไปข้างหน้า (ซ้ายไปขวา) ทีละ 1 ภาพเสมอ ไม่มีย้อนกลับ
+    function advancePromoForward() {
       var track = document.getElementById('promoTrack');
-      if (!track) return;
-      var totalSlides = track.querySelectorAll('.promo-slide').length;
-      if (totalSlides === 0) return;
+      var total = validBannerUrls.length;
+      if (!track || total <= 1) return;
 
-      promoSlideIndex = (index + totalSlides) % totalSlides;
-      track.scrollTo({
-        left: promoSlideIndex * track.clientWidth,
-        behavior: 'smooth'
-      });
+      clearTimeout(promoResetTimer);
+
+      // หากค้างอยู่ที่ตัว Clone ท้ายสุด ให้ดีดกลับตำแหน่ง 0 ทันทีก่อนสไลด์ไป 1
+      if (promoSlideIndex >= total) {
+        promoSlideIndex = 0;
+        track.style.transition = 'none';
+        track.style.transform = 'translate3d(0%, 0, 0)';
+        void track.offsetWidth;
+      }
+
+      promoSlideIndex += 1;
+      track.style.transition = 'transform 0.38s cubic-bezier(0.25, 0.8, 0.25, 1)';
+      track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
       updatePromoActiveDot();
+
+      // เมื่อเลื่อนถึงตัว Clone (ภาพแรกจำลอง) จบอนิเมชันแล้ว ให้ดีดกลับตำแหน่ง 0 แบบมองไม่เห็นรอยต่อ
+      if (promoSlideIndex === total) {
+        promoResetTimer = setTimeout(function() {
+          track.style.transition = 'none';
+          promoSlideIndex = 0;
+          track.style.transform = 'translate3d(0%, 0, 0)';
+        }, 400);
+      }
+    }
+
+    // เลื่อนถอยหลังเฉพาะตอนลูกค้าเอานิ้วปัดจากซ้ายไปขวา
+    function movePromoBackwardBySwipe() {
+      var track = document.getElementById('promoTrack');
+      var total = validBannerUrls.length;
+      if (!track || total <= 1) return;
+
+      clearTimeout(promoResetTimer);
+
+      if (promoSlideIndex <= 0) {
+        // ย้ายไปวางที่ตัว Clone ท้ายสุดแบบไร้รอยต่อ แล้วสไลด์ถอยมาภาพสุดท้าย
+        track.style.transition = 'none';
+        promoSlideIndex = total;
+        track.style.transform = 'translate3d(-' + (total * 100) + '%, 0, 0)';
+        void track.offsetWidth;
+      }
+
+      promoSlideIndex -= 1;
+      track.style.transition = 'transform 0.38s cubic-bezier(0.25, 0.8, 0.25, 1)';
+      track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
+      updatePromoActiveDot();
+    }
+
+    function jumpPromoToIndex(targetIdx) {
+      var track = document.getElementById('promoTrack');
+      var total = validBannerUrls.length;
+      if (!track || total <= 1) return;
+
+      clearTimeout(promoResetTimer);
+      var currentReal = promoSlideIndex % total;
+
+      // หากกดจากภาพสุดท้ายไปภาพแรก ให้เลื่อนเดินหน้าเข้าตัว Clone เพื่อคงทิศทางซ้ายไปขวา
+      if (currentReal === total - 1 && targetIdx === 0) {
+        advancePromoForward();
+        return;
+      }
+
+      promoSlideIndex = targetIdx;
+      track.style.transition = 'transform 0.38s cubic-bezier(0.25, 0.8, 0.25, 1)';
+      track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
+      updatePromoActiveDot();
+    }
+
+    function bindPromoSwipeEvents() {
+      if (promoSwipeReady) return;
+      var carousel = document.getElementById('promoCarousel');
+      var track = document.getElementById('promoTrack');
+      if (!carousel || !track) return;
+      promoSwipeReady = true;
+
+      function onDragStart(clientX) {
+        var total = validBannerUrls.length;
+        if (total <= 1) return;
+
+        clearTimeout(promoResetTimer);
+        stopPromoAutoPlay();
+
+        if (promoSlideIndex >= total) {
+          promoSlideIndex = 0;
+          track.style.transition = 'none';
+          track.style.transform = 'translate3d(0%, 0, 0)';
+          void track.offsetWidth;
+        }
+
+        promoIsDragging = true;
+        promoStartX = clientX;
+        promoDeltaX = 0;
+        track.style.transition = 'none';
+      }
+
+      function onDragMove(clientX) {
+        if (!promoIsDragging) return;
+        var width = carousel.clientWidth || 1;
+        promoDeltaX = clientX - promoStartX;
+        var basePercent = -(promoSlideIndex * 100);
+        var dragPercent = (promoDeltaX / width) * 100;
+        track.style.transform = 'translate3d(' + (basePercent + dragPercent) + '%, 0, 0)';
+      }
+
+      function onDragEnd() {
+        if (!promoIsDragging) return;
+        promoIsDragging = false;
+        var width = carousel.clientWidth || 1;
+        var threshold = Math.min(45, width * 0.14);
+
+        if (promoDeltaX < -threshold) {
+          // ปัดซ้าย -> ไปภาพถัดไป (ซ้ายไปขวา)
+          advancePromoForward();
+        } else if (promoDeltaX > threshold) {
+          // ปัดขวา -> ถอยกลับภาพก่อนหน้า
+          movePromoBackwardBySwipe();
+        } else {
+          // ปัดไม่ถึงระยะ -> ดีดกลับตำแหน่งเดิม
+          track.style.transition = 'transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)';
+          track.style.transform = 'translate3d(-' + (promoSlideIndex * 100) + '%, 0, 0)';
+        }
+
+        promoDeltaX = 0;
+        restartPromoAutoPlay();
+      }
+
+      // รองรับนิ้วสัมผัสมือถือ (Touch)
+      carousel.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches.length === 1) {
+          onDragStart(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      carousel.addEventListener('touchmove', function(e) {
+        if (promoIsDragging && e.touches && e.touches.length === 1) {
+          onDragMove(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      carousel.addEventListener('touchend', onDragEnd);
+      carousel.addEventListener('touchcancel', onDragEnd);
+
+      // รองรับเมาส์ลากบนคอมพิวเตอร์ (Mouse)
+      carousel.addEventListener('mousedown', function(e) {
+        if (e.button !== 0) return;
+        onDragStart(e.clientX);
+      });
+      window.addEventListener('mousemove', function(e) {
+        if (promoIsDragging) onDragMove(e.clientX);
+      });
+      window.addEventListener('mouseup', function() {
+        if (promoIsDragging) onDragEnd();
+      });
     }
 
     function startPromoAutoPlay() {
       stopPromoAutoPlay();
-      var track = document.getElementById('promoTrack');
-      if (!track || track.querySelectorAll('.promo-slide').length <= 1) return;
+      if (validBannerUrls.length <= 1) return;
       promoAutoTimer = setInterval(function() {
-        goToPromoSlide(promoSlideIndex + 1);
+        advancePromoForward();
       }, 4000);
     }
 
