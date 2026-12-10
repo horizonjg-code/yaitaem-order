@@ -30,19 +30,19 @@
 
     body { 
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
-      padding: 14px; max-width: 480px; margin: auto; 
+      padding: 12px; max-width: 480px; margin: auto; 
       background: var(--bg); color: var(--text-primary); 
       font-size: 16px; line-height: 1.4;
     }
 
     .card { 
-      background: var(--surface); padding: 20px 16px; 
+      background: var(--surface); padding: 18px 14px; 
       border-radius: var(--radius-lg); 
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04); 
     }
 
     h2 { 
-      text-align: center; margin: 0 0 14px 0; 
+      text-align: center; margin: 0 0 12px 0; 
       font-size: 23px; font-weight: 700; letter-spacing: -0.02em;
     }
 
@@ -121,13 +121,13 @@
     }
 
     .section-title { 
-      display: block; margin: 20px 0 8px 0; 
+      display: block; margin: 18px 0 8px 0; 
       font-weight: 600; color: var(--text-primary); 
       font-size: 16px; letter-spacing: -0.01em;
     }
 
     .sub-hint {
-      font-weight: 400; color: var(--text-secondary); font-size: 13px;
+      font-weight: 400; color: var(--text-secondary); font-size: 12.5px;
     }
 
     input[type="text"], textarea { 
@@ -374,24 +374,26 @@
       white-space: pre-line; word-break: keep-all;
     }
 
-    /* ส่วนย่อยทั้งหมด (ปรับขนาดให้กะทัดรัด จบครบใน 1 หน้าจอมือถือ) */
+    /* =================================================================
+       ส่วนย่อยทั้งหมด (ปรับให้จบครบใน 1 หน้าจอแม้เมนูที่มีตัวเลือกเยอะสุด)
+       ================================================================= */
     #menuSubOptions {
       display: none;
-      margin-top: 14px;
+      margin-top: 12px;
     }
 
     #menuSubOptions .section-title {
-      margin: 12px 0 6px 0;
-      font-size: 15px;
+      margin: 9px 0 5px 0;
+      font-size: 14px;
     }
 
     /* ปุ่มวงกลมกากบาทเล็กๆ มุมขวาบนของกรอบเมนูที่เลือก */
     .btn-deselect-badge {
       position: absolute;
-      top: -10px;
-      right: -8px;
-      width: 26px;
-      height: 26px;
+      top: -9px;
+      right: -7px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: #ff3b30;
       color: #ffffff;
@@ -410,13 +412,13 @@
       background: #d92b21;
     }
 
-    /* พรีวิวรูปเมนูด้านบนสุดของกล่องตัวเลือกย่อย (ย่อให้พอดีสายตา) */
+    /* พรีวิวรูปเมนูด้านบนสุดของกล่องตัวเลือกย่อย */
     .selected-preview-header {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding-bottom: 10px;
-      margin-bottom: 10px;
+      gap: 9px;
+      padding-bottom: 7px;
+      margin-bottom: 7px;
       border-bottom: 1px solid var(--border);
     }
     .selected-preview-header.no-sub-options {
@@ -425,9 +427,9 @@
       border-bottom: none;
     }
     .selected-preview-thumb {
-      width: 56px;
-      height: 56px;
-      border-radius: 10px;
+      width: 46px;
+      height: 46px;
+      border-radius: 9px;
       overflow: hidden;
       flex-shrink: 0;
       background: var(--surface-alt);
@@ -443,48 +445,51 @@
       display: block;
     }
     .selected-preview-fallback {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 600;
       color: var(--text-secondary);
       text-align: center;
-      padding: 3px;
-      line-height: 1.2;
+      padding: 2px;
+      line-height: 1.15;
     }
     .selected-preview-info {
       flex: 1;
       min-width: 0;
-      padding-right: 12px;
+      padding-right: 14px;
     }
     .selected-preview-badge {
       display: inline-block;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       color: #047a35;
       background: var(--accent-soft);
       border: 1px solid rgba(5, 150, 66, 0.35);
-      padding: 0 7px;
+      padding: 0 6px;
       border-radius: 999px;
-      margin-bottom: 2px;
+      margin-bottom: 1px;
     }
     .selected-preview-title {
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--text-primary);
       line-height: 1.2;
       word-break: keep-all;
     }
     .selected-preview-sub {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-secondary);
-      margin-top: 2px;
+      margin-top: 1px;
+    }
+    #menuSubOptions.ultra-compact .selected-preview-sub {
+      display: none;
     }
 
     /* ปุ่มตัวเลือกแบบ Pill */
-    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
     .chip { 
-      display: inline-flex; align-items: center; gap: 8px; 
-      background: var(--surface-alt); padding: 8px 12px; 
-      border-radius: 11px; font-size: 15px; font-weight: 500; 
+      display: inline-flex; align-items: center; gap: 6px; 
+      background: var(--surface-alt); padding: 6px 10px; 
+      border-radius: 10px; font-size: 14px; font-weight: 500; 
       cursor: pointer; border: 2px solid transparent; transition: all 0.15s ease;
       user-select: none; white-space: nowrap;
     }
@@ -495,7 +500,7 @@
       font-weight: 700;
     }
     .chip input { 
-      margin: 0; accent-color: var(--accent-dark); width: 16px; height: 16px; flex-shrink: 0; 
+      margin: 0; accent-color: var(--accent-dark); width: 15px; height: 15px; flex-shrink: 0; 
     }
 
     /* ช่องติ๊กสี่เหลี่ยมสำหรับตัวเลือกย่อย */
@@ -521,8 +526,8 @@
     #menuSpecificCard .chip input[type="checkbox"]:checked::before,
     #takeawayPackWrap .chip input[type="radio"]:checked::before {
       content: "";
-      width: 8px;
-      height: 4.5px;
+      width: 7.5px;
+      height: 4px;
       border-left: 2px solid #ffffff;
       border-bottom: 2px solid #ffffff;
       transform: rotate(-45deg) translate(0.5px, -0.5px);
@@ -531,24 +536,24 @@
     /* กล่องการ์ดรวมตัวเลือกย่อยของเมนู */
     .context-panel {
       position: relative;
-      margin-top: 10px; padding: 11px 12px;
+      margin-top: 8px; padding: 9px 10px;
       background: #fbfbfd; border: 1.5px solid var(--border);
       border-radius: var(--radius-md); display: none;
-      scroll-margin-top: 12px;
+      scroll-margin-top: 8px;
     }
     #menuSpecificCard {
       margin-top: 0;
     }
     #menuSpecificCard .section-title {
-      margin: 0 0 6px 0;
-      font-size: 14.5px;
+      margin: 0 0 4px 0;
+      font-size: 13.5px;
     }
     .context-sub-section {
       display: none;
     }
     .context-sub-section.has-divider {
-      margin-top: 10px;
-      padding-top: 10px;
+      margin-top: 7px;
+      padding-top: 7px;
       border-top: 1px solid var(--border);
     }
 
@@ -556,34 +561,34 @@
     .kaprao-veg-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
+      gap: 4px;
     }
     .kaprao-veg-row .chip {
       justify-content: center;
-      padding: 7px 3px;
-      font-size: 12.5px;
-      gap: 4px;
+      padding: 5px 2px;
+      font-size: 12px;
+      gap: 3px;
     }
     .kaprao-veg-row .chip input {
-      width: 13px;
-      height: 13px;
+      width: 12px;
+      height: 12px;
     }
 
     /* ท็อปปิ้ง 3 ช่องพอดีแถวในการ์ด */
     .topping-row-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
+      gap: 4px;
     }
     .topping-row-3 .chip {
       justify-content: center;
-      padding: 7px 3px;
-      font-size: 13px;
+      padding: 5px 2px;
+      font-size: 12.5px;
       gap: 4px;
     }
     .topping-row-3 .chip input {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
 
     /* กล่องเลือกเส้น จัดกึ่งกลางทุกจำนวนตัวเลือก */
@@ -593,47 +598,47 @@
     .noodle-grid-6 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
+      gap: 4px;
       justify-items: center;
     }
     .noodle-grid-6 .chip {
       width: 100%;
       justify-content: center;
-      padding: 7px 4px;
-      font-size: 13.5px;
+      padding: 5px 4px;
+      font-size: 13px;
       gap: 4px;
     }
     .noodle-grid-6 .chip input {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
     .noodle-row-3 {
       flex-wrap: nowrap;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
     }
     .noodle-row-3 .chip {
       flex: 1;
       justify-content: center;
-      padding: 7px 4px;
-      font-size: 13.5px;
+      padding: 6px 4px;
+      font-size: 13px;
       gap: 4px;
     }
     .noodle-row-3 .chip input {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
     .noodle-row-2 {
       flex-wrap: nowrap;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
     }
     .noodle-row-2 .chip {
       flex: 1;
       max-width: 200px;
       justify-content: center;
-      padding: 8px 8px;
-      font-size: 14.5px;
+      padding: 7px 8px;
+      font-size: 14px;
       gap: 5px;
     }
 
@@ -641,19 +646,19 @@
     .order-type-row {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
     .order-type-row .chip {
       justify-content: center;
-      padding: 8px 6px;
-      font-size: 15px;
-      gap: 7px;
+      padding: 6px 6px;
+      font-size: 14px;
+      gap: 6px;
     }
 
     /* กล่องย่อยเมื่อกดกลับบ้าน */
     .takeaway-pack-panel {
-      margin-top: 8px;
-      padding: 9px;
+      margin-top: 6px;
+      padding: 7px;
       background: #fbfbfd;
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -666,79 +671,79 @@
     }
     .takeaway-pack-grid .chip {
       justify-content: center;
-      padding: 8px 5px;
-      font-size: 13.5px;
-      gap: 5px;
+      padding: 6px 4px;
+      font-size: 13px;
+      gap: 4px;
     }
     .takeaway-pack-grid .chip input {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
 
     /* ธรรมดา / พิเศษ & ชนิดเนื้อ */
     .size-row {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
     .size-row .chip {
       justify-content: center;
-      padding: 8px 6px;
-      font-size: 15px;
-      gap: 7px;
+      padding: 6px 6px;
+      font-size: 14px;
+      gap: 6px;
     }
     .beef-row-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
+      gap: 4px;
     }
     .beef-row-3 .chip {
       justify-content: center;
-      padding: 7px 4px;
-      font-size: 13.5px;
+      padding: 5px 4px;
+      font-size: 13px;
       gap: 4px;
     }
     .beef-row-3 .chip input {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
     .beef-row-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
     .beef-row-2 .chip {
       justify-content: center;
-      padding: 8px 6px;
-      font-size: 14.5px;
+      padding: 6px 6px;
+      font-size: 13.5px;
     }
 
     /* ความเผ็ดแถวเดียว 4 ช่อง */
     .spicy-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      gap: 4px;
     }
     .spicy-row .chip { 
       justify-content: center; 
-      padding: 7px 2px; 
-      font-size: 12.5px; 
-      gap: 4px; 
+      padding: 5px 2px; 
+      font-size: 12px; 
+      gap: 3px; 
       white-space: nowrap;
     }
-    .spicy-row .chip input { width: 13px; height: 13px; }
+    .spicy-row .chip input { width: 12px; height: 12px; }
 
     /* ช่องหมายเหตุแบบกะทัดรัด */
     .note-label {
       display: block;
-      margin: 12px 0 4px 0;
-      font-size: 13px;
+      margin: 9px 0 3px 0;
+      font-size: 12.5px;
       font-weight: 500;
       color: var(--text-secondary);
     }
     input[type="text"].note-compact {
-      padding: 8px 11px;
-      font-size: 13.5px;
+      padding: 7px 10px;
+      font-size: 13px;
       border-width: 1px;
       border-radius: var(--radius-sm);
       background: #fbfbfd;
@@ -746,32 +751,32 @@
     }
     input[type="text"].note-compact::placeholder {
       color: #a1a1a6;
-      font-size: 13px;
+      font-size: 12.5px;
     }
 
-    /* ปุ่มบวกลบจำนวน (กะทัดรัดขึ้น) */
+    /* ปุ่มบวกลบจำนวน (กะทัดรัดสุด) */
     .qty-box {
       display: flex; align-items: center; justify-content: space-between;
       background: var(--surface-alt); border-radius: var(--radius-md);
-      padding: 7px 14px; margin-top: 12px;
+      padding: 5px 12px; margin-top: 8px;
     }
-    .qty-label { font-weight: 600; font-size: 15.5px; }
-    .qty-controls { display: flex; align-items: center; gap: 14px; }
+    .qty-label { font-weight: 600; font-size: 14.5px; }
+    .qty-controls { display: flex; align-items: center; gap: 12px; }
     .btn-qty {
-      width: 32px; height: 32px; border-radius: 50%; border: none;
-      background: var(--surface); font-size: 20px; font-weight: 500;
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: var(--surface); font-size: 18px; font-weight: 500;
       color: var(--text-primary); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 1px 4px rgba(0,0,0,0.08); user-select: none;
     }
     .btn-qty.plus { background: var(--text-primary); color: #fff; }
-    .qty-value { font-size: 18px; font-weight: 700; min-width: 22px; text-align: center; }
+    .qty-value { font-size: 16.5px; font-weight: 700; min-width: 20px; text-align: center; }
 
     /* ปุ่มหลัก */
     .btn-add {
-      width: 100%; padding: 13px; background: var(--text-primary); color: #fff; 
-      border: none; border-radius: var(--radius-md); font-size: 16.5px; 
-      font-weight: 600; margin-top: 10px; cursor: pointer;
+      width: 100%; padding: 11px; background: var(--text-primary); color: #fff; 
+      border: none; border-radius: var(--radius-md); font-size: 16px; 
+      font-weight: 600; margin-top: 8px; cursor: pointer;
     }
     .btn-submit { 
       width: 100%; padding: 15px; background: var(--accent-dark); color: #fff; 
@@ -1059,7 +1064,7 @@
       <div id="menuSpecificCard" class="context-panel">
         <!-- ปุ่มวงกลมกากบาทเล็กๆ มุมขวาบนสำหรับยกเลิกเมนูที่เลือก -->
         <button type="button" class="btn-deselect-badge" onclick="deselectMenuToInitial(true)" aria-label="ยกเลิกเมนูที่เลือก" title="ยกเลิกเมนูที่เลือก">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
@@ -2338,6 +2343,7 @@
     }
 
     function syncMenuSpecificCard() {
+      var subWrap = document.getElementById('menuSubOptions');
       var card = document.getElementById('menuSpecificCard');
       var previewHeader = document.getElementById('selectedPreviewHeader');
       var previewSub = document.getElementById('selectedPreviewSub');
@@ -2366,6 +2372,12 @@
 
       if (selectedMenuObj) {
         card.style.display = 'block';
+        if (visibleCount >= 3) {
+          subWrap.classList.add('ultra-compact');
+        } else {
+          subWrap.classList.remove('ultra-compact');
+        }
+
         if (visibleCount === 0) {
           previewHeader.classList.add('no-sub-options');
           previewSub.innerText = 'เลือกรูปแบบการสั่งและจำนวนด้านล่าง';
@@ -2375,6 +2387,7 @@
         }
       } else {
         card.style.display = 'none';
+        subWrap.classList.remove('ultra-compact');
       }
     }
 
@@ -2527,7 +2540,9 @@
     function deselectMenuToInitial(scrollToMenuTop) {
       selectedMenuObj = null;
       clearAllOptionSelections();
-      document.getElementById('menuSubOptions').style.display = 'none';
+      var subWrap = document.getElementById('menuSubOptions');
+      subWrap.style.display = 'none';
+      subWrap.classList.remove('ultra-compact');
       document.getElementById('menuSpecificCard').style.display = 'none';
       document.getElementById('beefTypeSection').style.display = 'none';
       document.getElementById('noodleTypeSection').style.display = 'none';
