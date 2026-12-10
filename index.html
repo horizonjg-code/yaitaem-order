@@ -1127,6 +1127,22 @@
       existingMemberNames.push(clean);
     }
 
+    function syncExistingMembersFromServer(onDone) {
+      fetch(SCRIPT_URL + "?t=" + Date.now())
+        .then(function(res) { return res.json(); })
+        .then(function(result) {
+          if (result && Array.isArray(result.members)) {
+            for (var m = 0; m < result.members.length; m++) {
+              registerKnownMemberName(result.members[m]);
+            }
+          }
+          if (typeof onDone === "function") onDone(result);
+        })
+        .catch(function(err) {
+          console.log(err);
+        });
+    }
+
     function isDuplicateMemberName(candidateName) {
       var normCandidate = normalizeMemberName(candidateName);
       if (!normCandidate) return false;
@@ -1227,6 +1243,11 @@
     }
 
     function openProfileNameModal() {
+      // ดึงรายชื่อล่าสุดจากชีตอีกครั้งตอนเปิดหน้าต่างตั้งชื่อ ป้องกันชื่อชนกันข้ามเครื่อง
+      syncExistingMembersFromServer(function() {
+        onProfileNameTyping();
+      });
+
       var profile = getMemberProfile();
       var modalTitle = document.getElementById('profileModalTitle');
       var modalNotice = document.getElementById('profileModalNotice');
@@ -1957,38 +1978,28 @@
       renderMenuGrid();
       flushPendingOrders();
 
-      fetch(SCRIPT_URL)
-        .then(function(res) { return res.json(); })
-        .then(function(result) {
-          // โหลดรายชื่อลูกค้าที่มีในระบบแล้วมาเก็บไว้เช็กซ้ำ
-          if (result && Array.isArray(result.members)) {
-            for (var m = 0; m < result.members.length; m++) {
-              registerKnownMemberName(result.members[m]);
-            }
+      syncExistingMembersFromServer(function(result) {
+        var popular = result ? result.popular : null;
+        if (popular && popular.length > 0) {
+          var listEl = document.getElementById('popularList');
+          listEl.innerHTML = "";
+          for (var i = 0; i < popular.length; i++) {
+            var item = popular[i];
+            var badge = document.createElement('span');
+            badge.className = 'popular-item';
+            badge.innerText = (i+1) + ". " + item.name.replace(/\n/g, "");
+            badge.onclick = (function(menuName) {
+              return function() {
+                clearSearch();
+                filterCategory('all', document.querySelector('.cat-btn'));
+                selectMenu(menuName);
+              };
+            })(item.name);
+            listEl.appendChild(badge);
           }
-
-          var popular = result.popular;
-          if (popular && popular.length > 0) {
-            var listEl = document.getElementById('popularList');
-            listEl.innerHTML = "";
-            for (var i = 0; i < popular.length; i++) {
-              var item = popular[i];
-              var badge = document.createElement('span');
-              badge.className = 'popular-item';
-              badge.innerText = (i+1) + ". " + item.name.replace(/\n/g, "");
-              badge.onclick = (function(menuName) {
-                return function() {
-                  clearSearch();
-                  filterCategory('all', document.querySelector('.cat-btn'));
-                  selectMenu(menuName);
-                };
-              })(item.name);
-              listEl.appendChild(badge);
-            }
-            document.getElementById('popularBox').style.display = 'block';
-          }
-        })
-        .catch(function(err) { console.log(err); });
+          document.getElementById('popularBox').style.display = 'block';
+        }
+      });
     };
 
     // อัปเดตการจัดกลุ่มวันนี้ / วันก่อนหน้าอัตโนมัติเมื่อเปิดหน้าจอค้างไว้ข้ามคืน
