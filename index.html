@@ -1280,7 +1280,9 @@
     }
 
     function saveProfileNameFromModal() {
-      var newName = document.getElementById('profileNameInput').value.replace(/\s+/g, " ").trim();
+      var inputEl = document.getElementById('profileNameInput');
+      var confirmBtn = document.getElementById('profileModalConfirmBtn');
+      var newName = inputEl.value.replace(/\s+/g, " ").trim();
       if (!newName) {
         closeProfileNameModal();
         return;
@@ -1293,24 +1295,52 @@
 
       var profile = getMemberProfile();
       var oldName = (profile.name || "").trim();
+      var targetDeviceId = (oldName && normalizeMemberName(oldName) !== normalizeMemberName(newName))
+        ? generateNewDeviceId()
+        : profile.deviceId;
 
-      // หากเปลี่ยนเป็นชื่อใหม่ (ไม่ตรงกับชื่อเดิม) ให้รีเซตประวัติเมมเบอร์และสร้างรหัสเมมเบอร์ใหม่
-      if (oldName && normalizeMemberName(oldName) !== normalizeMemberName(newName)) {
-        var freshDeviceId = generateNewDeviceId();
-        profile = {
-          deviceId: freshDeviceId,
+      var originalBtnText = confirmBtn.innerText;
+      confirmBtn.disabled = true;
+      confirmBtn.innerText = "กำลังตรวจสอบชื่อ...";
+
+      // ส่งจองชื่อไปที่ Google Sheet ทันที (LockService กันชนกันเสี้ยววินาที)
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "registerMember",
+          memberName: newName,
+          deviceId: targetDeviceId
+        })
+      })
+      .then(function(res) { return res.text(); })
+      .then(function(text) {
+        var result = {};
+        try { result = JSON.parse(text); } catch (e) {}
+
+        confirmBtn.innerText = originalBtnText;
+
+        if (result && result.status === "duplicate") {
+          registerKnownMemberName(newName);
+          onProfileNameTyping();
+          return;
+        }
+
+        var updatedProfile = {
+          deviceId: targetDeviceId,
           name: newName,
-          yearlyStats: {}
+          yearlyStats: (oldName && normalizeMemberName(oldName) !== normalizeMemberName(newName)) ? {} : (profile.yearlyStats || {})
         };
-      } else {
-        profile.name = newName;
-        if (!profile.yearlyStats) profile.yearlyStats = {};
-      }
-
-      registerKnownMemberName(newName);
-      saveMemberProfile(profile);
-      updateCustomerSelectionUI();
-      closeProfileNameModal();
+        registerKnownMemberName(newName);
+        saveMemberProfile(updatedProfile);
+        updateCustomerSelectionUI();
+        closeProfileNameModal();
+      })
+      .catch(function() {
+        confirmBtn.disabled = false;
+        confirmBtn.innerText = originalBtnText;
+        showThaiAlert("เชื่อมต่อระบบไม่สำเร็จ กรุณาลองกดยืนยันอีกครั้งครับ");
+      });
     }
 
     function recordYearlyMemberStats(items) {
