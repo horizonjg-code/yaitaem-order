@@ -1531,6 +1531,7 @@
         .then(function(res) { return res.json(); })
         .then(function(result) {
           if (result && Array.isArray(result.members)) {
+            existingMemberNames = [];
             for (var m = 0; m < result.members.length; m++) {
               registerKnownMemberName(result.members[m]);
             }
@@ -1613,7 +1614,6 @@
         editBtn.classList.add('secondary');
         memberBar.classList.add('active');
         selectedCustomer = profile.name;
-        registerKnownMemberName(profile.name);
       } else {
         nameLabel.innerText = "ยังไม่ได้ตั้งชื่อ (แตะตั้งชื่อ)";
         editBtn.innerText = "ตั้งชื่อ";
@@ -1794,9 +1794,6 @@
           for (var i = 0; i < parsed.items.length; i++) {
             if (!parsed.items[i].orderDate) {
               parsed.items[i].orderDate = fallbackDate;
-            }
-            if (parsed.items[i].customer) {
-              registerKnownMemberName(parsed.items[i].customer);
             }
           }
           orderedItems = parsed.items;
