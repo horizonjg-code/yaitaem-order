@@ -345,7 +345,7 @@
       border-radius: var(--radius-md); overflow: hidden; cursor: pointer;
       display: flex; flex-direction: column; transition: all 0.15s ease;
     }
-    /* กรอบเขียวการ์ดเมนูที่เลือก: หนาและเข้มขึ้น */
+    /* กรอบเขียวการ์ดเมนูที่เลือก: หนาและเข้ม */
     .menu-card.selected {
       border: 3px solid var(--accent-dark);
       background: var(--accent-soft);
@@ -399,39 +399,35 @@
       white-space: pre-line; word-break: keep-all;
     }
 
-    /* แถบเมนูที่เลือก / ปุ่มทางลัดกดเพื่อยกเลิก (กรอบเขียวหนาและเข้มขึ้น) */
-    .selected-banner {
-      width: 100%;
-      margin-top: 12px;
-      padding: 11px 14px;
-      background: var(--surface-alt);
-      border: 2.5px solid transparent;
-      border-radius: var(--radius-sm);
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-align: center;
-      transition: all 0.15s ease;
-      font-family: inherit;
-      cursor: default;
-      scroll-margin-top: 12px;
-    }
-    .selected-banner.active {
-      background: var(--accent-soft);
-      border: 2.5px solid var(--accent-dark);
-      color: #047a35;
-      font-weight: 700;
-      box-shadow: 0 2px 10px rgba(5, 150, 66, 0.15);
-      cursor: pointer;
-    }
-    .selected-banner.active:active {
-      transform: scale(0.99);
-      background: #d5f4e2;
-    }
-
     /* ส่วนย่อยทั้งหมด ซ่อนไว้ก่อนจนกว่าจะเลือกเมนู */
     #menuSubOptions {
       display: none;
+      margin-top: 18px;
+    }
+
+    /* ปุ่มวงกลมกากบาทเล็กๆ มุมขวาบนของกรอบเมนูที่เลือก คล้ายไอคอนแจ้งเตือนข้อความ */
+    .btn-deselect-badge {
+      position: absolute;
+      top: -11px;
+      right: -9px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ff3b30;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      z-index: 5;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+    .btn-deselect-badge:active {
+      transform: scale(0.9);
+      background: #d92b21;
     }
 
     /* พรีวิวรูปเมนูด้านบนสุดของกล่องตัวเลือกย่อย */
@@ -477,6 +473,7 @@
     .selected-preview-info {
       flex: 1;
       min-width: 0;
+      padding-right: 10px;
     }
     .selected-preview-badge {
       display: inline-block;
@@ -553,9 +550,14 @@
 
     /* กล่องการ์ดรวมตัวเลือกย่อยของเมนู */
     .context-panel {
+      position: relative;
       margin-top: 12px; padding: 14px 16px;
       background: #fbfbfd; border: 1.5px solid var(--border);
       border-radius: var(--radius-md); display: none;
+      scroll-margin-top: 16px;
+    }
+    #menuSpecificCard {
+      margin-top: 0;
     }
     .context-panel .section-title { margin-top: 0; font-size: 16px; }
     .context-sub-section {
@@ -1044,15 +1046,18 @@
 
     <div class="menu-grid" id="menuGrid"></div>
 
-    <!-- ปุ่มแถบเมนูที่เลือก -->
-    <button type="button" id="selectedBanner" class="selected-banner" onclick="onSelectedBannerClick()">
-      แตะเลือกรายการอาหารด้านบน (กดเพื่อยกเลิก)
-    </button>
-
     <!-- ส่วนย่อยทั้งหมด (ซ่อนอยู่จนกว่าจะเลือกเมนู) -->
     <div id="menuSubOptions">
       <!-- การ์ดรวมรูปเมนู + ตัวเลือกย่อยเฉพาะรายการอาหาร -->
       <div id="menuSpecificCard" class="context-panel">
+        <!-- ปุ่มวงกลมกากบาทเล็กๆ มุมขวาบนสำหรับยกเลิกเมนูที่เลือก -->
+        <button type="button" class="btn-deselect-badge" onclick="deselectMenuToInitial(true)" aria-label="ยกเลิกเมนูที่เลือก" title="ยกเลิกเมนูที่เลือก">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+
         <!-- พรีวิวรูปเมนูที่เลือก -->
         <div id="selectedPreviewHeader" class="selected-preview-header">
           <div id="selectedPreviewThumb" class="selected-preview-thumb"></div>
@@ -2525,9 +2530,6 @@
       document.getElementById('toppingSection').style.display = 'none';
       document.getElementById('takeawaySection').style.display = 'none';
 
-      var banner = document.getElementById('selectedBanner');
-      banner.innerText = "แตะเลือกรายการอาหารด้านบน (กดเพื่อยกเลิก)";
-      banner.classList.remove('active');
       renderMenuGrid();
 
       if (scrollToMenuTop) {
@@ -2536,11 +2538,6 @@
           anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }
-    }
-
-    function onSelectedBannerClick() {
-      if (!selectedMenuObj) return;
-      deselectMenuToInitial(true);
     }
 
     function scrollGridToCard(menuName) {
@@ -2573,10 +2570,6 @@
       clearAllOptionSelections();
       document.getElementById('menuSubOptions').style.display = 'block';
 
-      var banner = document.getElementById('selectedBanner');
-      banner.innerText = "เลือก: " + selectedMenuObj.name.replace(/\n/g, "") + " (กดเพื่อยกเลิก)";
-      banner.classList.add('active');
-
       renderSelectedPreviewHeader(selectedMenuObj);
       renderBeefOptions(selectedMenuObj);
       renderNoodleOptions(selectedMenuObj);
@@ -2606,7 +2599,10 @@
       renderMenuGrid();
       scrollGridToCard(selectedMenuObj.name);
 
-      banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var specificCard = document.getElementById('menuSpecificCard');
+      if (specificCard) {
+        specificCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     window.onload = function() {
