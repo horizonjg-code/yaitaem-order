@@ -347,10 +347,13 @@
     .menu-card.selected {
       border-color: var(--accent); background: var(--accent-soft);
     }
-    /* เมนูพิเศษเฉพาะวัน: วันอื่นเป็นสีจางแต่ยังมองเห็น */
-    .menu-card.unavailable-day {
+    /* เมนูพิเศษเฉพาะวัน: วันอื่นเป็นสีจางแต่ยังมองเห็น ส่วนป้าย จ.-อ. เป็นสีเขียวชัด */
+    .menu-card.unavailable-day .menu-thumb,
+    .menu-card.unavailable-day .menu-card-name {
       opacity: 0.42;
       filter: grayscale(65%);
+    }
+    .menu-card.unavailable-day {
       background: #f9f9fb;
     }
     .menu-day-badge {
@@ -363,12 +366,12 @@
       font-size: 11px;
       font-weight: 700;
       line-height: 1.2;
-      background: #ff9500;
+      background: var(--accent);
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
     }
     .menu-card.unavailable-day .menu-day-badge {
-      background: rgba(60, 60, 67, 0.85);
+      background: var(--accent);
       color: #ffffff;
     }
     .menu-thumb {
@@ -650,17 +653,10 @@
       justify-content: center; 
       padding: 11px 2px; 
       font-size: 13px; 
-      gap: 3px; 
+      gap: 4px; 
       white-space: nowrap;
     }
     .spicy-row .chip input { width: 14px; height: 14px; }
-    .spicy-bar {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 700;
-      font-size: 11px;
-      opacity: 0.75;
-      white-space: nowrap;
-    }
 
     /* ปุ่มบวกลบจำนวน */
     .qty-box {
@@ -987,24 +983,24 @@
           <div class="chip-group" id="noodleOptions"></div>
         </div>
 
-        <!-- 3. ผักในผัดกะเพรา -->
+        <!-- 3. ระดับความเผ็ด (ลำดับสองของเมนูข้าว) -->
+        <div id="spicySection" class="context-sub-section">
+          <label class="section-title">ระดับความเผ็ด</label>
+          <div class="spicy-row">
+            <label class="chip"><input type="radio" name="spicy" value="เผ็ดมาก"> มาก</label>
+            <label class="chip"><input type="radio" id="defaultSpicy" name="spicy" value="เผ็ดปกติ" checked> ปกติ</label>
+            <label class="chip"><input type="radio" name="spicy" value="เผ็ดน้อย"> น้อย</label>
+            <label class="chip"><input type="radio" name="spicy" value="ไม่เผ็ด"> ไม่เผ็ด</label>
+          </div>
+        </div>
+
+        <!-- 4. ผักในผัดกะเพรา -->
         <div id="kapraoOptionSection" class="context-sub-section">
           <label class="section-title">ผักในผัดกะเพรา <span class="sub-hint">(ค่าปกติ: ใบกะเพราล้วน)</span></label>
           <div class="kaprao-veg-row">
             <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่ถั่วฝักยาว"> ใส่ถั่วฝักยาว</label>
             <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่หน่อไม้"> ใส่หน่อไม้</label>
             <label class="chip"><input type="checkbox" name="kapraoVeg" value="ไม่ใส่ใบกะเพรา"> ไม่ใส่ใบกะเพรา</label>
-          </div>
-        </div>
-
-        <!-- 4. ระดับความเผ็ด -->
-        <div id="spicySection" class="context-sub-section">
-          <label class="section-title">ระดับความเผ็ด</label>
-          <div class="spicy-row">
-            <label class="chip"><input type="radio" name="spicy" value="เผ็ดมาก"> มาก <span class="spicy-bar">[3]</span></label>
-            <label class="chip"><input type="radio" id="defaultSpicy" name="spicy" value="เผ็ดปกติ" checked> ปกติ <span class="spicy-bar">[2]</span></label>
-            <label class="chip"><input type="radio" name="spicy" value="เผ็ดน้อย"> น้อย <span class="spicy-bar">[1]</span></label>
-            <label class="chip"><input type="radio" name="spicy" value="ไม่เผ็ด"> ไม่เผ็ด <span class="spicy-bar">[0]</span></label>
           </div>
         </div>
 
@@ -1192,11 +1188,10 @@
       { name: "ก๋วยเตี๋ยวเนื้อน้ำใส", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เส้น มาม่า เนื้อวัว เนื้อเปื่อย เนื้อสด น้ำใส", img: "images/noodle-clear-neua.jpeg" },
       { name: "ก๋วยเตี๋ยวน้ำตกหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว น้ำตก หมู เส้น มาม่า", img: "images/noodle-namtok-moo.jpeg" },
       { name: "ก๋วยเตี๋ยวเนื้อน้ำตก", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เนื้อน้ำตก น้ำตก เนื้อวัว เนื้อเปื่อย เนื้อสด เส้น มาม่า", img: "images/noodle-namtok-neua.jpeg" },
+      { name: "ก๋วยเตี๋ยวเย็นตาโฟ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เย็นตาโฟ เส้น มาม่า", img: "images/noodle-yentafo.jpeg" },
+      { name: "เกี๊ยวน้ำหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวน้ำ หมู เส้น", img: "images/wonton-soup-moo.jpeg" },
       { name: "เกี๊ยวแห้งหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวแห้ง หมู เส้น", img: "images/wonton-dry-moo.jpeg" },
-            { name: "เกี๊ยวน้ำหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกี๊ยว เกี๊ยวน้ำ หมู เส้น", img: "images/wonton-soup-moo.jpeg" },
-            { name: "ก๋วยเตี๋ยวแห้งหมูแดง", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-moo.jpeg" },
-      { name: "ก๋วยเตี๋ยวแห้งหมูกรอบ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-mookrob.jpeg" },
-            { name: "ก๋วยเตี๋ยวเย็นตาโฟ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: true, noodleOptions: DEFAULT_NOODLES, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ก๋วยเตี๋ยว เย็นตาโฟ เส้น มาม่า", img: "images/noodle-yentafo.jpeg" },
+      { name: "บะหมี่แห้งหมูกรอบ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "บะหมี่ แห้ง หมูกรอบ ก๋วยเตี๋ยว เส้น", img: "images/noodle-dry-mookrob.jpeg" },
       { name: "เกาเหลาหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกาเหลา ต้ม ซุป น้ำใส หมู ก๋วยเตี๋ยว", img: "images/kaolao-moo.jpeg" },
       { name: "เกาเหลาเนื้อ", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: OTHER_BEEF_OPTIONS, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "เกาเหลา เนื้อวัว เนื้อเปื่อย เนื้อสด ต้ม ซุป น้ำใส ก๋วยเตี๋ยว", img: "images/kaolao-neua.jpeg" },
       { name: "ต้มเลือดหมู", cat: "noodle", cook: "cook1", isKaprao: false, hasNoodle: false, beefOptions: null, canAsDish: false, toppingType: "none", condimentType: "noodle_only", spicy: false, hasSize: true, tags: "ต้มเลือดหมู เลือดหมู ต้ม ซุป หมู ก๋วยเตี๋ยว", img: "images/tom-luad-moo.jpeg" },
@@ -1236,7 +1231,7 @@
       return null;
     }
 
-    // ตัวแปรควบคุมสไลด์แบนเนอร์ (รองรับปัดนิ้วซ้าย-ขวา + วนซ้ายไปขวาไม่ย้อนกลับ + แตะลิ้งค์ไปเมนูได้)
+    // ตัวแปรควบคุมสไลด์แบนเนอร์
     var validBanners = [];
     var promoSlideIndex = 0;
     var promoAutoTimer = null;
@@ -1357,7 +1352,6 @@
         return;
       }
 
-      // ต่อท้ายด้วยภาพแรกจำลอง (Clone) เพื่อให้เลื่อนจากภาพสุดท้ายไปภาพแรกทางขวาได้แบบไร้รอยต่อ
       track.appendChild(createPromoSlideNode(validBanners[0], "โปรโมชั่นร้านยายแต้ม 1"));
 
       dotsWrap.style.display = 'flex';
@@ -1394,7 +1388,6 @@
       }
     }
 
-    // เลื่อนไปข้างหน้า (ซ้ายไปขวา) ทีละ 1 ภาพเสมอ ไม่มีย้อนกลับ
     function advancePromoForward() {
       var track = document.getElementById('promoTrack');
       var total = validBanners.length;
@@ -1423,7 +1416,6 @@
       }
     }
 
-    // เลื่อนถอยหลังเฉพาะตอนลูกค้าเอานิ้วปัดจากซ้ายไปขวา
     function movePromoBackwardBySwipe() {
       var track = document.getElementById('promoTrack');
       var total = validBanners.length;
@@ -2229,8 +2221,8 @@
       var subIds = [
         'beefTypeSection',
         'noodleTypeSection',
-        'kapraoOptionSection',
         'spicySection',
+        'kapraoOptionSection',
         'toppingSection'
       ];
 
@@ -2405,8 +2397,8 @@
       document.getElementById('menuSpecificCard').style.display = 'none';
       document.getElementById('beefTypeSection').style.display = 'none';
       document.getElementById('noodleTypeSection').style.display = 'none';
-      document.getElementById('kapraoOptionSection').style.display = 'none';
       document.getElementById('spicySection').style.display = 'none';
+      document.getElementById('kapraoOptionSection').style.display = 'none';
       document.getElementById('toppingSection').style.display = 'none';
       document.getElementById('takeawaySection').style.display = 'none';
 
@@ -2444,14 +2436,13 @@
       var targetObj = findMenuByName(name);
       if (!targetObj) return;
 
-      // หากเป็นเมนูเฉพาะวัน (เช่น ก๋วยเตี๋ยวไก่ฉีกมะระ เฉพาะ จ.-อ.) และวันนี้ไม่ใช่วันขาย
       if (!isMenuAvailableToday(targetObj)) {
         var anchor = document.getElementById('menuSectionAnchor');
         if (anchor) {
           anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         scrollGridToCard(targetObj.name);
-        showThaiAlert("เมนู \"" + targetObj.name.replace(/\n/g, "") + "\"\nขายเฉพาะวันจันทร์ และวันอังคาร เท่านั้นจ้า");
+        showThaiAlert("เมนู \"" + targetObj.name.replace(/\n/g, "") + "\"\nเปิดขายเฉพาะวันจันทร์ และวันอังคาร เท่านั้นจ้า");
         return;
       }
 
@@ -2466,18 +2457,18 @@
       renderBeefOptions(selectedMenuObj);
       renderNoodleOptions(selectedMenuObj);
 
-      var kapraoSec = document.getElementById('kapraoOptionSection');
-      if (selectedMenuObj.isKaprao) {
-        kapraoSec.style.display = 'block';
-      } else {
-        kapraoSec.style.display = 'none';
-      }
-
       var spicySec = document.getElementById('spicySection');
       if (selectedMenuObj.spicy) {
         spicySec.style.display = 'block';
       } else {
         spicySec.style.display = 'none';
+      }
+
+      var kapraoSec = document.getElementById('kapraoOptionSection');
+      if (selectedMenuObj.isKaprao) {
+        kapraoSec.style.display = 'block';
+      } else {
+        kapraoSec.style.display = 'none';
       }
 
       renderToppingOptions();
