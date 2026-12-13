@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 10, 45, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 11, 55, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,13 +121,42 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== ตัวแปรสำหรับ Pull-to-Refresh ====================
+// ==================== ตัวแปรสำหรับ Pull-to-Refresh และซ่อนแถบล่างเวลาเลื่อน ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var isPullingRefresh = false;
 var pullReadyToTrigger = false;
 var isPtrRefreshingNow = false;
 var lastStretchStep = 0;
+var lastWindowScrollY = 0;
+
+function setupDockAutoHideOnScroll() {
+  lastWindowScrollY = window.scrollY || window.pageYOffset || 0;
+  window.addEventListener("scroll", function() {
+    var dockEl = document.querySelector(".fb-floating-dock-wrap");
+    if (!dockEl) return;
+
+    var curY = window.scrollY || window.pageYOffset || 0;
+    var diff = curY - lastWindowScrollY;
+
+    if (curY <= 24) {
+      dockEl.classList.remove("is-dock-hidden");
+    } else if (diff > 8) {
+      dockEl.classList.add("is-dock-hidden");
+    } else if (diff < -6) {
+      dockEl.classList.remove("is-dock-hidden");
+    }
+
+    lastWindowScrollY = Math.max(0, curY);
+  }, { passive: true });
+}
+
+function showBottomDockNow() {
+  var dockEl = document.querySelector(".fb-floating-dock-wrap");
+  if (dockEl) {
+    dockEl.classList.remove("is-dock-hidden");
+  }
+}
 
 // ==================== เลือกเสียงภาษาไทยโทนเดียวที่ชัดเจนที่สุดในเครื่อง ====================
 var lockedThaiVoice = null;
@@ -377,6 +406,7 @@ if ("serviceWorker" in navigator) {
 function initSettingsUI() {
   setupUnreadIntersectionObserver();
   setupPullToRefresh();
+  setupDockAutoHideOnScroll();
 
   var volSlider = document.getElementById("volumeSlider");
   var volLabel = document.getElementById("volumeLabel");
@@ -567,6 +597,7 @@ function setupPullToRefresh() {
 
     if (scrollTop <= 2 && dy > 12) {
       isPullingRefresh = true;
+      showBottomDockNow();
 
       if (!soundEnabled) {
         unlockAudioCore(false, false);
@@ -1391,7 +1422,7 @@ function scheduleNextIncomingChime() {
   }, waitMs);
 }
 
-// แจ้งเตือนนับเป็นรายคน: ดัง 1 ครั้งต่อคน แต่ถ้าคนเดิมสั่งซ้ำหลังผ่านไป 3 นาที จะดังแจ้งเตือนใหม่ได้
+// แจ้งเตือนนับเป็นรายคน
 function triggerIncomingOrderChime(newlyArrivedOrders) {
   if (!soundEnabled || !Array.isArray(newlyArrivedOrders) || newlyArrivedOrders.length === 0) return;
 
@@ -1615,7 +1646,7 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
   return batchableMap;
 }
 
-// ==================== จัดกลุ่มเมนูของคนเดียวกัน (ซ่อนชื่อและเวลาที่ซ้ำกันในกลุ่ม) ====================
+// ==================== เรียงตามเวลาสั่งจริง (FIFO ล้วน) และรวมเฉพาะรายการที่อยู่ติดกันในคิวจริง ====================
 function getCustomerPaletteMapForToday(ordersList) {
   var map = {};
   var idx = 0;
@@ -1634,60 +1665,45 @@ function getCustomerPaletteMapForToday(ordersList) {
   return map;
 }
 
-function groupEntriesByCustomerFifo(entriesList, customerPaletteMap) {
+function attachAdjacentRunMetadata(entriesList, customerPaletteMap) {
   if (!Array.isArray(entriesList) || entriesList.length === 0) return [];
 
-  var groupedList = [];
-  var customerGroupIndex = {};
-  var groupCounter = 0;
-
-  for (var i = 0; i < entriesList.length; i++) {
-    var ent = entriesList[i];
-    var rawCust = (ent.order && ent.order.customer) ? String(ent.order.customer).trim() : "ไม่ระบุโต๊ะ";
-    var custKey = rawCust.toLowerCase();
-
-    if (customerGroupIndex[custKey] === undefined) {
-      customerGroupIndex[custKey] = groupCounter;
-      var pal = (customerPaletteMap && customerPaletteMap[custKey])
-        ? customerPaletteMap[custKey]
-        : CUSTOMER_GROUP_PALETTES[groupCounter % CUSTOMER_GROUP_PALETTES.length];
-      groupedList.push({
-        custKey: custKey,
-        customerName: rawCust,
-        palette: pal,
-        items: []
-      });
-      groupCounter += 1;
+  var i = 0;
+  while (i < entriesList.length) {
+    var curCustKey = String((entriesList[i].order && entriesList[i].order.customer) || "ไม่ระบุโต๊ะ").trim().toLowerCase();
+    var j = i + 1;
+    while (j < entriesList.length) {
+      var nextCustKey = String((entriesList[j].order && entriesList[j].order.customer) || "ไม่ระบุโต๊ะ").trim().toLowerCase();
+      if (nextCustKey !== curCustKey) break;
+      j += 1;
     }
 
-    groupedList[customerGroupIndex[custKey]].items.push(ent);
-  }
-
-  var flatResult = [];
-  for (var g = 0; g < groupedList.length; g++) {
-    var grp = groupedList[g];
-    var totalInGroup = grp.items.length;
+    var runLen = j - i;
+    var pal = (customerPaletteMap && customerPaletteMap[curCustKey])
+      ? customerPaletteMap[curCustKey]
+      : CUSTOMER_GROUP_PALETTES[0];
     var lastShownTime = "";
 
-    for (var idx = 0; idx < totalInGroup; idx++) {
-      var itemEntry = grp.items[idx];
-      var curTime = (itemEntry.order && itemEntry.order._timeLabel) ? itemEntry.order._timeLabel : "";
-      var showTime = (idx === 0 || curTime !== lastShownTime);
+    for (var k = 0; k < runLen; k++) {
+      var ent = entriesList[i + k];
+      var curTime = (ent.order && ent.order._timeLabel) ? ent.order._timeLabel : "";
+      var showTime = (k === 0 || curTime !== lastShownTime);
       if (curTime) lastShownTime = curTime;
 
-      itemEntry.groupInfo = {
-        isGrouped: totalInGroup > 1,
-        isFirst: idx === 0,
-        isLast: idx === totalInGroup - 1,
-        totalInGroup: totalInGroup,
-        palette: grp.palette,
+      ent.groupInfo = {
+        isGrouped: runLen > 1,
+        isFirst: k === 0,
+        isLast: k === runLen - 1,
+        totalInGroup: runLen,
+        palette: pal,
         showTime: showTime
       };
-      flatResult.push(itemEntry);
     }
+
+    i = j;
   }
 
-  return flatResult;
+  return entriesList;
 }
 
 function getDisplayUnitWord(item) {
@@ -1717,7 +1733,7 @@ function formatSpeechDishTitle(item) {
     .trim();
 }
 
-// ==================== อ่านออกเสียงเป็นโทนเดียวทั้งหมด (รวมเป็นประโยคเดียวไม่ตัดแยกจนเปลี่ยนเสียง) ====================
+// ==================== อ่านออกเสียงเป็นโทนเดียวทั้งหมด ====================
 function buildOrderSpeechPhrases(targetOrder, isAutoIncoming) {
   if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return [];
 
@@ -1793,7 +1809,6 @@ function buildZoneSpeechPhrases(zoneType) {
     itemTexts.push(line);
   }
 
-  // พูดต่อเนื่องเป็น Utterance เดียวด้วยเสียงเดียวกันตลอดทั้งประโยค
   var combinedText = zoneHeader + " ... " + itemTexts.join(" ... ");
   return [{ text: combinedText, pauseAfterMs: 350 }];
 }
@@ -2046,6 +2061,7 @@ function fetchOrdersFromFirebase() {
 function setFilter(filterKey, btnEl, shouldPlayTone) {
   var isChanged = (currentFilter !== filterKey);
   currentFilter = filterKey;
+  showBottomDockNow();
   var btns = document.querySelectorAll(".fb-nav-pill");
   for (var i = 0; i < btns.length; i++) {
     btns[i].classList.remove("active");
@@ -2277,7 +2293,7 @@ function finishSingleDishToBilling(orderKey, itemIndex) {
   }).catch(function() {});
 }
 
-// ==================== แตะปกติ: เอาขอบแดงรายการใหม่ออกเท่านั้น (ไม่มีระบบขีดฆ่าแล้ว) ====================
+// ==================== แตะปกติ: เอาขอบแดงรายการใหม่ออกเท่านั้น ====================
 function onKdsDishRowTap(orderKey, ev) {
   if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
 
@@ -2523,7 +2539,7 @@ function createPaperBillCardElement(ord) {
   return card;
 }
 
-// ==================== การ์ดในหน้า "บิลรายคน" (หัวข้อสีเดียวตามกลุ่มในหน้ากำลังทำ) ====================
+// ==================== การ์ดในหน้า "บิลรายคน" ====================
 function createCustomerSummaryBillCard(customerGroup, paletteObj) {
   if (customerGroup.isPaperBill && customerGroup.orders.length === 1) {
     return createPaperBillCardElement(customerGroup.orders[0]);
@@ -2667,7 +2683,6 @@ function renderOrders() {
     }
   }
 
-  // ซ่อนป้ายเลขสีแดงหากไม่มีรายการค้าง (เป็น 0)
   var countActiveEl = document.getElementById("countActive");
   if (countActiveEl) {
     var activeCountNum = activeTodayList.length;
@@ -2682,6 +2697,7 @@ function renderOrders() {
   grid.innerHTML = "";
 
   if (currentFilter === "active") {
+    // เรียงตามเวลาสั่งจริงจากบนลงล่าง (FIFO ล้วน ไม่ดึงข้ามเวลามารวมกลุ่ม)
     var fifoActiveList = activeTodayList.slice().sort(function(a, b) {
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
@@ -2714,16 +2730,16 @@ function renderOrders() {
       }
     }
 
-    var groupedRiceEntries = groupEntriesByCustomerFifo(rawRiceEntries, customerPaletteMap);
-    var groupedNoodleEntries = groupEntriesByCustomerFifo(rawNoodleEntries, customerPaletteMap);
+    var orderedRiceEntries = attachAdjacentRunMetadata(rawRiceEntries, customerPaletteMap);
+    var orderedNoodleEntries = attachAdjacentRunMetadata(rawNoodleEntries, customerPaletteMap);
 
     if (showRiceZone) {
-      var riceBatchMap = computeTopBatchableRiceKeys(groupedRiceEntries);
-      grid.appendChild(createKdsZonePanel("rice", "ข้าว", groupedRiceEntries, riceBatchMap));
+      var riceBatchMap = computeTopBatchableRiceKeys(orderedRiceEntries);
+      grid.appendChild(createKdsZonePanel("rice", "ข้าว", orderedRiceEntries, riceBatchMap));
     }
 
     if (showNoodleZone) {
-      grid.appendChild(createKdsZonePanel("noodle", "ก๋วยเตี๋ยว", groupedNoodleEntries, null));
+      grid.appendChild(createKdsZonePanel("noodle", "ก๋วยเตี๋ยว", orderedNoodleEntries, null));
     }
 
     if (paperBills.length > 0) {
