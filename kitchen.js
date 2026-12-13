@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 1, 56, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 8, 2, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -45,6 +45,7 @@ var unreadOrderKeys = {};
 var unreadReadTimers = {};
 var unreadCardObserver = null;
 var UNREAD_HOLD_MS = 10000;
+var revertedItemKeys = {};
 var expandedPastDates = {};
 var isFirstLoad = true;
 var soundEnabled = false;
@@ -85,6 +86,10 @@ var activeHoldTimer = null;
 var activeHoldBtn = null;
 var activeHoldDefaultText = "";
 
+var activeItemRevertTimer = null;
+var activeItemRevertRow = null;
+var activeItemRevertPointerId = null;
+
 var storedVolRaw = localStorage.getItem("yt_kitchen_volume");
 var speechVolume = storedVolRaw !== null ? Number(storedVolRaw) : 1;
 if (isNaN(speechVolume) || speechVolume < 0.3 || speechVolume > 1) speechVolume = 1;
@@ -94,7 +99,6 @@ if (isNaN(speechRate) || speechRate < 0.6 || speechRate > 1.5) speechRate = 1;
 
 var autoPlayOrders = localStorage.getItem("yt_kitchen_autoplay") === "1";
 var speakZoneCustomerName = localStorage.getItem("yt_kitchen_speak_zone_customer") !== "0";
-var showBatchTag = localStorage.getItem("yt_kitchen_batch_tag") !== "0";
 
 // ==================== ระบบติดตามการมองเห็นรายการใหม่ค้างอย่างน้อย 10 วินาที ====================
 function setupUnreadIntersectionObserver() {
@@ -317,7 +321,6 @@ function initSettingsUI() {
   var spdLabel = document.getElementById("speedLabel");
   var autoToggle = document.getElementById("autoPlayToggle");
   var speakCustToggle = document.getElementById("speakZoneCustomerToggle");
-  var batchToggle = document.getElementById("batchTagToggle");
   var verBadge = document.getElementById("appVersionBadge");
 
   var volPct = Math.max(30, Math.min(100, Math.round(speechVolume * 100)));
@@ -334,7 +337,6 @@ function initSettingsUI() {
 
   if (autoToggle) autoToggle.checked = autoPlayOrders;
   if (speakCustToggle) speakCustToggle.checked = speakZoneCustomerName;
-  if (batchToggle) batchToggle.checked = showBatchTag;
   if (verBadge) verBadge.innerText = APP_VERSION;
 
   if ("Notification" in window && Notification.permission === "granted") {
@@ -630,12 +632,6 @@ function onAutoPlayToggleChange(isChecked) {
 function onSpeakZoneCustomerToggleChange(isChecked) {
   speakZoneCustomerName = Boolean(isChecked);
   localStorage.setItem("yt_kitchen_speak_zone_customer", speakZoneCustomerName ? "1" : "0");
-}
-
-function onBatchTagToggleChange(isChecked) {
-  showBatchTag = Boolean(isChecked);
-  localStorage.setItem("yt_kitchen_batch_tag", showBatchTag ? "1" : "0");
-  renderOrders();
 }
 
 function previewVoiceSetting(sampleText) {
@@ -1103,7 +1099,7 @@ function detectDishCategory(item) {
   return "rice";
 }
 
-// ==================== วิเคราะห์เมนูข้าวที่ผัดร่วมกันได้ (ก๋วยเตี๋ยวไม่ใช้ฟังก์ชันนี้) ====================
+// ==================== วิเคราะห์เมนูข้าวที่ผัดร่วมกันได้ (แสดงตลอดเวลาในโซนข้าว) ====================
 function extractDishCoreSignature(item) {
   var clean = formatCleanDishTitle(item);
   var core = clean
@@ -1169,10 +1165,10 @@ function canCookDishesTogether(sigA, sigB) {
   return aSubsetOfB || bSubsetOfA;
 }
 
-// มาร์คเฉพาะรายการแรกที่อยู่ด้านบนสุดในโซนข้าวเท่านั้น
+// มาร์คเฉพาะรายการแรกที่อยู่ด้านบนสุดในโซนข้าวตลอดเวลา
 function computeTopBatchableRiceKeys(sortedRiceEntries) {
   var batchableMap = {};
-  if (!showBatchTag || !Array.isArray(sortedRiceEntries) || sortedRiceEntries.length < 2) {
+  if (!Array.isArray(sortedRiceEntries) || sortedRiceEntries.length < 2) {
     return batchableMap;
   }
 
@@ -1300,7 +1296,6 @@ function buildZoneSpeechPhrases(zoneType) {
     var unit = getDisplayUnitWord(ent.item);
     var customerName = ent.order.customer || "ไม่ระบุโต๊ะ";
 
-    // เช็กสวิตช์เปิด-ปิดการเรียกชื่อคนระหว่างอ่านรายการรวม
     var line = speakZoneCustomerName
       ? (title + " " + qty + " " + unit + " ของ " + customerName)
       : (title + " " + qty + " " + unit);
@@ -1520,12 +1515,12 @@ function formatOrderTimeFallback(ord) {
 }
 
 function fetchOrdersFromFirebase() {
-  if (activeHoldTimer || isClearingDoneOrders) return;
+  if (activeHoldTimer || activeItemRevertTimer || isClearingDoneOrders) return;
 
   fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
     .then(function(res) { return res.json(); })
     .then(function(data) {
-      if (isClearingDoneOrders) return;
+      if (isClearingDoneOrders || activeItemRevertTimer) return;
       var today = getTodayDateKey();
       var list = [];
       var newlyArrivedOrders = [];
@@ -1618,7 +1613,104 @@ function cancelHoldAction(isCompleted) {
   }
 }
 
-// ==================== แตะเมนู: ครั้งแรกเอาขอบแดงออก ครั้งที่สองถึงขีดฆ่า ====================
+// ==================== กดค้างที่แถวเมนูในหน้า "บิลรายคน" เพื่อย้อนกลับทีละจาน ====================
+function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
+  if (!rowEl) return;
+  if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+  cancelRevertDishHold(false);
+
+  activeItemRevertRow = rowEl;
+  if (ev && ev.pointerId !== undefined) {
+    activeItemRevertPointerId = ev.pointerId;
+    try {
+      rowEl.setPointerCapture(ev.pointerId);
+    } catch (e) {}
+  }
+
+  var badgeEl = rowEl.querySelector(".done-status-badge");
+  if (badgeEl) {
+    badgeEl.innerText = "กดค้างเพื่อย้อนกลับ...";
+  }
+
+  void rowEl.offsetWidth;
+  rowEl.classList.add("is-holding-revert");
+
+  activeItemRevertTimer = setTimeout(function() {
+    cancelRevertDishHold(true);
+    revertSingleDishToActive(orderKey, itemIndex);
+  }, 600);
+}
+
+function checkRevertDishMove(rowEl, ev) {
+  if (!activeItemRevertTimer || !rowEl || !ev) return;
+  var rect = rowEl.getBoundingClientRect();
+  var margin = 25;
+  var isOutside =
+    ev.clientX < rect.left - margin ||
+    ev.clientX > rect.right + margin ||
+    ev.clientY < rect.top - margin ||
+    ev.clientY > rect.bottom + margin;
+
+  if (isOutside) {
+    cancelRevertDishHold(false, ev);
+  }
+}
+
+function cancelRevertDishHold(isCompleted, ev) {
+  if (activeItemRevertTimer) {
+    clearTimeout(activeItemRevertTimer);
+    activeItemRevertTimer = null;
+  }
+  if (activeItemRevertRow) {
+    if (activeItemRevertPointerId !== null) {
+      try {
+        activeItemRevertRow.releasePointerCapture(activeItemRevertPointerId);
+      } catch (e) {}
+      activeItemRevertPointerId = null;
+    }
+    activeItemRevertRow.classList.remove("is-holding-revert");
+    if (!isCompleted) {
+      var badgeEl = activeItemRevertRow.querySelector(".done-status-badge");
+      if (badgeEl) {
+        badgeEl.innerText = "✓ เสร็จ";
+      }
+    }
+    activeItemRevertRow = null;
+  }
+}
+
+function revertSingleDishToActive(orderKey, itemIndex) {
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+  if (!targetOrder || !Array.isArray(targetOrder.items) || !targetOrder.items[itemIndex]) return;
+
+  targetOrder.status = "pending";
+  targetOrder.items[itemIndex].done = false;
+  targetOrder.items[itemIndex].reverted = true;
+  revertedItemKeys[orderKey + "_" + itemIndex] = true;
+
+  playActionChimeEffect("reopen");
+  renderOrders();
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify("pending")
+  }).catch(function() {});
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/done.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(false)
+  }).catch(function() {});
+}
+
+// ==================== แตะเมนูในหน้า "กำลังทำ": ครั้งแรกเอาขอบแดงออก ครั้งที่สองถึงขีดฆ่า ====================
 function onKdsDishRowTap(orderKey, itemIndex, ev) {
   if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
 
@@ -1644,6 +1736,12 @@ function toggleDishDone(orderKey, itemIndex, ev) {
 
   var nextItemDone = !Boolean(targetOrder.items[itemIndex].done);
   targetOrder.items[itemIndex].done = nextItemDone;
+
+  // เมื่อกดทำเสร็จแล้ว ล้างสถานะ "ย้อนกลับ" ของจานนี้ออก
+  if (nextItemDone) {
+    targetOrder.items[itemIndex].reverted = false;
+    delete revertedItemKeys[orderKey + "_" + itemIndex];
+  }
 
   var allItemsFinished = targetOrder.items.every(function(it) {
     return Boolean(it && it.done);
@@ -1686,6 +1784,10 @@ function markOrderStatus(orderKey, nextStatus) {
   if (Array.isArray(targetOrder.items)) {
     for (var j = 0; j < targetOrder.items.length; j++) {
       targetOrder.items[j].done = (nextStatus === "done");
+      if (nextStatus === "done") {
+        targetOrder.items[j].reverted = false;
+        delete revertedItemKeys[orderKey + "_" + j];
+      }
     }
   }
 
@@ -1711,19 +1813,22 @@ function createKdsZoneDishRow(entry, batchableMap) {
   var ord = entry.order;
   var it = entry.item;
   var itemIndex = entry.itemIndex;
+  var itemUid = ord._key + "_" + itemIndex;
 
   var isUnread = Boolean(unreadOrderKeys[ord._key]);
   var isItemDone = Boolean(it.done);
+  var isReverted = !isItemDone && (Boolean(it.reverted) || Boolean(revertedItemKeys[itemUid]));
   var title = formatCleanDishTitle(it);
   var qty = it.qty || 1;
   var unit = getDisplayUnitWord(it);
   var hasNote = it.note && it.note.trim() !== "" && it.note.trim() !== "-";
-  var isBatchMatch = !isItemDone && batchableMap && Boolean(batchableMap[ord._key + "_" + itemIndex]);
+  var isBatchMatch = !isItemDone && batchableMap && Boolean(batchableMap[itemUid]);
 
   var row = document.createElement("div");
   row.setAttribute("data-order-key", ord._key);
   row.className = "kds-dish-row" +
     (isUnread ? " is-unread" : "") +
+    (isReverted ? " is-reverted" : "") +
     (isItemDone ? " is-item-done" : "");
 
   row.onclick = function(ev) {
@@ -1731,13 +1836,15 @@ function createKdsZoneDishRow(entry, batchableMap) {
   };
 
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
+  var revertedTagHTML = isReverted ? '<span class="reverted-item-tag">↩ ย้อนกลับ</span>' : '';
   var batchTagHTML = isBatchMatch ? '<span class="batch-match-tag">ผัดร่วมได้</span>' : '';
 
-  // บรรทัดที่ 1: ชื่ออาหาร + ป้ายผัดร่วมได้ | บรรทัดที่ 2: จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ
+  // บรรทัดที่ 1: ชื่ออาหาร + ป้ายย้อนกลับ + ป้ายผัดร่วมได้ | บรรทัดที่ 2: จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ
   row.innerHTML =
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
         '<span class="kds-dish-title">' + title + '</span>' +
+        revertedTagHTML +
         batchTagHTML +
       '</div>' +
       '<div class="kds-dish-qty-line">' +
@@ -1771,17 +1878,32 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap) {
 
   var isSpeakingZone = (speakingZoneType === zoneType && isSpeakingQueueActive);
 
-  // ปุ่มจำนวนรายการรวม (ไม่มีสามเหลี่ยม แต่แตะที่ปุ่มเพื่อฟังรายการรวมได้)
-  var countSpeakBtnHTML = remainingCount > 0
-    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
-        '<span>' + remainingCount + ' รายการ</span>' +
+  // ไอคอนลำโพงคลื่นเสียงทันสมัย (แสดงข้างป้ายจำนวนรายการรวม)
+  var speakerWaveSVG =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+      '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+      '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>' +
+    '</svg>';
+
+  var stopSquareSVG =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">' +
+      '<rect x="5" y="5" width="14" height="14" rx="2.5"></rect>' +
+    '</svg>';
+
+  var speakBtnHTML = remainingCount > 0
+    ? '<button type="button" class="btn-zone-speak-modern' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="อ่านรายการ' + zoneTitle + 'ทั้งหมด" aria-label="อ่านรายการ' + zoneTitle + 'ทั้งหมด">' +
+        (isSpeakingZone ? stopSquareSVG : speakerWaveSVG) +
       '</button>'
-    : '<button type="button" class="btn-zone-count-speak" disabled><span>0 รายการ</span></button>';
+    : '';
 
   panel.innerHTML =
     '<div class="kds-zone-header">' +
       '<span class="kds-zone-title">' + zoneTitle + '</span>' +
-      countSpeakBtnHTML +
+      '<div class="kds-zone-header-right">' +
+        speakBtnHTML +
+        '<span class="kds-zone-count-badge">' + remainingCount + ' รายการ</span>' +
+      '</div>' +
     '</div>' +
     '<div class="kds-zone-body"></div>';
 
@@ -1835,7 +1957,7 @@ function createPaperBillCardElement(ord) {
   return card;
 }
 
-// ==================== การ์ดในหน้า "บิลรายคน": แสดงทุกคนทันที รายการเสร็จแล้วเป็นสีเทาไม่มีเส้นขีด ====================
+// ==================== การ์ดในหน้า "บิลรายคน": ไม่มีปุ่มย้อนกลับด้านล่าง กดค้างที่เมนูเพื่อย้อนกลับได้ทันที ====================
 function createCustomerSummaryBillCard(customerGroup) {
   if (customerGroup.isPaperBill && customerGroup.orders.length === 1) {
     return createPaperBillCardElement(customerGroup.orders[0]);
@@ -1858,30 +1980,22 @@ function createCustomerSummaryBillCard(customerGroup) {
     var qty = it.qty || 1;
     var unit = getDisplayUnitWord(it);
 
+    var holdAttrs = isItemFinished
+      ? ' title="กดค้างที่เมนูนี้เพื่อย้อนกลับไปหน้ากำลังทำ"' +
+        ' onpointerdown="startRevertDishHold(this, \'' + entry.orderKey + '\', ' + entry.itemIndex + ', event)"' +
+        ' onpointermove="checkRevertDishMove(this, event)"' +
+        ' onpointerup="cancelRevertDishHold(false, event)"' +
+        ' onpointercancel="cancelRevertDishHold(false, event)"' +
+        ' oncontextmenu="return false;"'
+      : '';
+
     dishesHTML +=
-      '<div class="done-dish-row ' + (isItemFinished ? 'is-finished' : 'is-still-cooking') + '">' +
+      '<div class="done-dish-row ' + (isItemFinished ? 'is-finished' : 'is-still-cooking') + '"' + holdAttrs + '>' +
+        (isItemFinished ? '<span class="dish-revert-fill"></span>' : '') +
         '<span class="done-dish-text">' + title + ' ' + qty + ' ' + unit + '</span>' +
         (isItemFinished
           ? '<span class="done-status-badge">✓ เสร็จ</span>'
           : '<span class="cooking-status-badge">กำลังทำอยู่</span>') +
-      '</div>';
-  }
-
-  var doneOrderKeys = customerGroup.doneOrderKeys;
-  var footerHTML = "";
-  if (doneOrderKeys.length === 1 && !hasPending) {
-    var defaultReopenText = "↩ ย้อนกลับ";
-    footerHTML =
-      '<div class="order-card-footer">' +
-        '<button type="button" class="btn-hold-action btn-hold-reopen" ' +
-          'onpointerdown="startHoldAction(this, \'' + doneOrderKeys[0] + '\', \'pending\', \'' + defaultReopenText + '\')" ' +
-          'onpointerup="cancelHoldAction(false)" ' +
-          'onpointerleave="cancelHoldAction(false)" ' +
-          'onpointercancel="cancelHoldAction(false)" ' +
-          'oncontextmenu="return false;">' +
-          '<span class="hold-progress-fill"></span>' +
-          '<span class="hold-btn-label">' + defaultReopenText + '</span>' +
-        '</button>' +
       '</div>';
   }
 
@@ -1895,8 +2009,7 @@ function createCustomerSummaryBillCard(customerGroup) {
         '<div class="time-tag">' + customerGroup.latestTimeLabel + '</div>' +
       '</div>' +
     '</div>' +
-    '<div class="done-dish-list">' + dishesHTML + '</div>' +
-    footerHTML;
+    '<div class="done-dish-list">' + dishesHTML + '</div>';
 
   return card;
 }
@@ -1938,6 +2051,8 @@ function buildCustomerBillingGroups(ordersForDate) {
     for (var j = 0; j < items.length; j++) {
       var isDoneItem = Boolean(items[j].done) || ord.status === "done";
       grp.allItems.push({
+        orderKey: ord._key,
+        itemIndex: j,
         item: items[j],
         orderStatus: ord.status
       });
@@ -1954,7 +2069,6 @@ function buildCustomerBillingGroups(ordersForDate) {
 }
 
 function renderOrders() {
-  // จำตำแหน่งเลื่อนหน้าจอปัจจุบันไว้ เพื่อไม่ให้หน้าจอเด้งกลับด้านบนเวลารีเฟรช
   var savedScrollY = window.scrollY || window.pageYOffset || 0;
 
   var todayKey = getTodayDateKey();
