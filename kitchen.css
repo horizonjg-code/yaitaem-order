@@ -609,7 +609,7 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* ==================== แถบเมนูด้านล่าง (ลดซ้าย-ขวาลงข้างละ 15% เหลือ 70% + โค้งรับมุมจอ) ==================== */
+/* ==================== แถบเมนูด้านล่าง ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -839,19 +839,48 @@ h1 {
   filter: brightness(0.97);
 }
 
+/* กลุ่มลูกค้าเดียวกันหลายรายการติดกัน: ใส่พื้นหลังโทนเดียวกันและเส้นตั้งเชื่อมกลุ่มซ้ายสุด */
 .kds-dish-row.is-grouped-member {
-  background-color: var(--group-bg, #ffffff);
+  background-color: var(--group-bg, #f8fafc);
+  padding-left: 20px;
+}
+
+.kds-dish-row.is-grouped-member::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  width: 3.5px;
+  background: var(--group-accent, #64748b);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.kds-dish-row.is-grouped-member.is-group-first::before {
+  top: 12px;
+  bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.kds-dish-row.is-grouped-member.is-group-middle::before {
+  top: 0;
+  bottom: 0;
+}
+
+.kds-dish-row.is-grouped-member.is-group-last::before {
+  top: 0;
+  bottom: 12px;
+  border-radius: 0 0 999px 999px;
 }
 
 .kds-dish-row.is-grouped-member.is-group-first,
 .kds-dish-row.is-grouped-member.is-group-middle {
-  border-bottom: none;
-  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.22);
+  padding-bottom: 11px;
 }
 
 .kds-dish-row.is-grouped-member.is-group-middle,
 .kds-dish-row.is-grouped-member.is-group-last {
-  padding-top: 10px;
+  padding-top: 11px;
 }
 
 /* ไฮไลต์คิวปัจจุบัน (รายการแรกสุดที่กำลังทำอยู่ในแต่ละโซน) */
@@ -860,14 +889,12 @@ h1 {
   padding-bottom: 17px;
 }
 
-.kds-zone-panel.zone-rice .kds-dish-row.is-current-focus:not(.is-unread) {
+.kds-zone-panel.zone-rice .kds-dish-row.is-current-focus:not(.is-unread):not(.is-grouped-member) {
   background: linear-gradient(90deg, #fff7ed 0%, #ffffff 78%);
-  box-shadow: inset 4px 0 0 var(--rice-head);
 }
 
-.kds-zone-panel.zone-noodle .kds-dish-row.is-current-focus:not(.is-unread) {
+.kds-zone-panel.zone-noodle .kds-dish-row.is-current-focus:not(.is-unread):not(.is-grouped-member) {
   background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 78%);
-  box-shadow: inset 4px 0 0 var(--noodle-head);
 }
 
 .kds-dish-row.is-current-focus .kds-dish-title {
@@ -898,7 +925,7 @@ h1 {
   background: var(--noodle-head);
 }
 
-/* แถบวิ่งสีเขียวตอนกดค้างครั้งที่ 2 เพื่อส่งไปหน้าบิลรายคน */
+/* แถบวิ่งสีเขียวตอนกดค้างเพื่อส่งไปหน้าบิลรายคน */
 .kds-dish-row .dish-complete-fill {
   position: absolute;
   top: 0;
@@ -966,10 +993,11 @@ h1 {
 .kds-group-count-pill {
   font-size: 11.5px;
   font-weight: 800;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: #ffffff;
-  background: var(--group-accent, #64748b);
+  padding: 1px 8px;
+  border-radius: 6px;
+  color: var(--group-accent, #334155);
+  background: #ffffff;
+  border: 1px solid var(--group-accent, #cbd5e1);
   white-space: nowrap;
 }
 
@@ -1299,10 +1327,17 @@ h1 {
   flex-shrink: 0;
 }
 
+/* ป้าย "เสร็จ" อยู่ในกรอบเหมือนป้าย "กำลังทำอยู่" และไม่มีเครื่องหมายถูก */
 .done-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #dcfce7;
+  border: 1px solid #22c55e;
+  color: #15803d;
   font-size: 13px;
-  font-weight: 700;
-  color: #059642;
+  font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1460,6 +1495,9 @@ h1 {
   .kds-dish-row {
     padding: 13px 12px;
     gap: 8px;
+  }
+  .kds-dish-row.is-grouped-member {
+    padding-left: 17px;
   }
   .kds-dish-row.is-current-focus {
     padding-top: 15px;
