@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 9, 30, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 9, 49, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -97,8 +97,9 @@ if (isNaN(speechVolume) || speechVolume < 0.3 || speechVolume > 1) speechVolume 
 var speechRate = Number(localStorage.getItem("yt_kitchen_rate") || "1");
 if (isNaN(speechRate) || speechRate < 0.6 || speechRate > 1.5) speechRate = 1;
 
+// ตั้งค่าเริ่มต้นเป็นปิด ("0") ค้างไว้เสมอ
 var autoPlayOrders = localStorage.getItem("yt_kitchen_autoplay") === "1";
-var speakZoneCustomerName = localStorage.getItem("yt_kitchen_speak_zone_customer") !== "0";
+var speakZoneCustomerName = localStorage.getItem("yt_kitchen_speak_zone_customer") === "1";
 
 var showRiceZone = localStorage.getItem("yt_kitchen_show_rice") !== "0";
 var showNoodleZone = localStorage.getItem("yt_kitchen_show_noodle") !== "0";
@@ -107,8 +108,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== ตัวแปรสำหรับ Pull-to-Refresh แบบหมุนตามนิ้วและปัดซ้าย-ขวา ====================
-var gestureStartX = 0;
+// ==================== ตัวแปรสำหรับ Pull-to-Refresh แบบหมุนตามนิ้ว ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var isPullingRefresh = false;
@@ -348,7 +348,7 @@ if ("serviceWorker" in navigator) {
 
 function initSettingsUI() {
   setupUnreadIntersectionObserver();
-  setupPullAndSwipeGestures();
+  setupPullToRefresh();
 
   var volSlider = document.getElementById("volumeSlider");
   var volLabel = document.getElementById("volumeLabel");
@@ -498,7 +498,7 @@ function playUiFeedbackTone(toneType) {
 }
 
 // ==================== ระบบดึงลงเพื่อรีเฟรช (ปลดล็อกเปิดเสียงให้อัตโนมัติ + หมุนตามนิ้วลื่นๆ) ====================
-function setupPullAndSwipeGestures() {
+function setupPullToRefresh() {
   var slotEl = document.getElementById("pullRefreshSlot");
   var circleEl = document.getElementById("pullRefreshCircle");
   var svgEl = document.getElementById("pullRefreshSpinner");
@@ -509,7 +509,7 @@ function setupPullAndSwipeGestures() {
     slotEl.classList.remove("is-active", "is-ready", "is-refreshing");
     slotEl.style.height = "0px";
     if (circleEl) {
-      circleEl.style.transform = "scale(0.5)";
+      circleEl.style.transform = "scale(0.55)";
     }
     if (svgEl) {
       svgEl.style.transform = "rotate(0deg)";
@@ -522,7 +522,6 @@ function setupPullAndSwipeGestures() {
     if (activeHoldTimer || activeItemRevertTimer || isPtrRefreshingNow) return;
     if (!ev.touches || ev.touches.length !== 1) return;
 
-    gestureStartX = ev.touches[0].clientX;
     gestureStartY = ev.touches[0].clientY;
     gestureTracking = true;
     isPullingRefresh = false;
@@ -534,17 +533,13 @@ function setupPullAndSwipeGestures() {
     if (!gestureTracking || !ev.touches || ev.touches.length !== 1) return;
     if (document.body.classList.contains("modal-open")) return;
 
-    var curX = ev.touches[0].clientX;
     var curY = ev.touches[0].clientY;
-    var dx = curX - gestureStartX;
     var dy = curY - gestureStartY;
-
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    if (scrollTop <= 2 && dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+    if (scrollTop <= 2 && dy > 12) {
       isPullingRefresh = true;
 
-      // ปลดล็อกระบบเสียงทันทีที่เริ่มลากนิ้วลง
       if (!soundEnabled) {
         unlockAudioCore(false, false);
       }
@@ -584,60 +579,42 @@ function setupPullAndSwipeGestures() {
     }
   }, { passive: true });
 
-  document.addEventListener("touchend", function(ev) {
+  document.addEventListener("touchend", function() {
     if (!gestureTracking) return;
     gestureTracking = false;
 
-    if (isPullingRefresh) {
-      isPullingRefresh = false;
-      if (pullReadyToTrigger && !isPtrRefreshingNow) {
-        pullReadyToTrigger = false;
-        isPtrRefreshingNow = true;
+    if (!isPullingRefresh) return;
+    isPullingRefresh = false;
 
-        // บังคับปลดล็อกเสียงให้เปิดใช้งานทันทีตอนปล่อยนิ้วรีเฟรช
-        userManuallyMuted = false;
-        hasPlayedWelcomeChime = true;
-        unlockAudioCore(false, false);
-        setTimeout(function() {
-          playUiFeedbackTone("refresh");
-        }, 30);
+    if (pullReadyToTrigger && !isPtrRefreshingNow) {
+      pullReadyToTrigger = false;
+      isPtrRefreshingNow = true;
 
-        if (slotEl) {
-          slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
-          slotEl.classList.remove("is-ready");
-          slotEl.style.height = "60px";
-          if (circleEl) {
-            circleEl.style.transform = "scale(1)";
-          }
-          if (svgEl) {
-            svgEl.style.transform = "";
-          }
+      userManuallyMuted = false;
+      hasPlayedWelcomeChime = true;
+      unlockAudioCore(false, false);
+      setTimeout(function() {
+        playUiFeedbackTone("refresh");
+      }, 30);
+
+      if (slotEl) {
+        slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
+        slotEl.classList.remove("is-ready");
+        slotEl.style.height = "58px";
+        if (circleEl) {
+          circleEl.style.transform = "scale(1)";
         }
-        fetchOrdersFromFirebase();
-        setTimeout(function() {
-          isPtrRefreshingNow = false;
-          resetPullSlot();
-        }, 620);
-      } else {
-        resetPullSlot();
+        if (svgEl) {
+          svgEl.style.transform = "";
+        }
       }
-      return;
-    }
-
-    // ปัดซ้ายหรือขวาทั้งหน้าจอเพื่อสลับโหมดวนลูปพร้อมเสียงคลิก
-    if (document.body.classList.contains("modal-open")) return;
-    if (activeHoldTimer || activeItemRevertTimer) return;
-    if (!ev.changedTouches || ev.changedTouches.length === 0) return;
-
-    var endX = ev.changedTouches[0].clientX;
-    var endY = ev.changedTouches[0].clientY;
-    var deltaX = endX - gestureStartX;
-    var deltaY = endY - gestureStartY;
-
-    if (Math.abs(deltaX) >= 72 && Math.abs(deltaX) > Math.abs(deltaY) * 1.6) {
-      var nextMode = (currentFilter === "active") ? "done" : "active";
-      var targetBtn = document.querySelector('.fb-nav-pill[data-filter="' + nextMode + '"]');
-      setFilter(nextMode, targetBtn, true);
+      fetchOrdersFromFirebase();
+      setTimeout(function() {
+        isPtrRefreshingNow = false;
+        resetPullSlot();
+      }, 620);
+    } else {
+      resetPullSlot();
     }
   }, { passive: true });
 }
