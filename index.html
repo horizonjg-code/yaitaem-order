@@ -72,7 +72,7 @@
 
     <!-- โซนเลือกโต๊ะ 1-6 + ช่องพิมพ์ชื่อ (เลือกได้อย่างใดอย่างหนึ่ง) -->
     <div id="customerSection">
-      <label class="section-title" style="margin-top: 0;">โต๊ะ / ชื่อผู้สั่ง <span class="sub-hint">(เลือกอย่างใดอย่างหนึ่ง)</span></label>
+      <label class="section-title" style="margin-top: 0;">โต๊ะ / ชื่อผู้สั่ง</label>
 
       <div class="table-grid-6" id="tableGrid">
         <button type="button" class="table-btn" data-table="โต๊ะ 1" onclick="toggleTableSelect('โต๊ะ 1')">โต๊ะ 1</button>
@@ -131,14 +131,14 @@
 
         <!-- 1. เลือกวัตถุดิบ -->
         <div id="ingredientSection" class="context-sub-section">
-          <label class="section-title" id="ingredientTitle">เลือกวัตถุดิบ <span class="sub-hint">(เลือกได้ 1-2 อย่าง)</span></label>
+          <label class="section-title" id="ingredientTitle">เลือกวัตถุดิบ</label>
           <div class="chip-group" id="ingredientOptions"></div>
           <div id="ingredientInlineNotice" class="inline-notice"></div>
         </div>
 
         <!-- 2. เลือกเส้น -->
         <div id="noodleTypeSection" class="context-sub-section">
-          <label class="section-title">เลือกเส้น <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
+          <label class="section-title">เลือกเส้น</label>
           <div class="chip-group" id="noodleOptions"></div>
           <div id="noodleInlineNotice" class="inline-notice"></div>
         </div>
@@ -156,7 +156,7 @@
 
         <!-- 4. ผักในผัดกะเพรา -->
         <div id="kapraoOptionSection" class="context-sub-section">
-          <label class="section-title">ผักในผัดกะเพรา <span class="sub-hint">(ค่าปกติ: ใบกะเพราล้วน)</span></label>
+          <label class="section-title">ผักในผัดกะเพรา</label>
           <div class="kaprao-veg-row">
             <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่ถั่วฝักยาว" onchange="scrollElementToCenter('kapraoOptionSection')"> ใส่ถั่วฝักยาว</label>
             <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่หน่อไม้" onchange="scrollElementToCenter('kapraoOptionSection')"> ใส่หน่อไม้</label>
@@ -166,14 +166,14 @@
 
         <!-- 5. ท็อปปิ้ง -->
         <div id="toppingSection" class="context-sub-section">
-          <label class="section-title" id="toppingTitle">ท็อปปิ้ง <span class="sub-hint">(ไข่เลือกได้ 1 อย่าง)</span></label>
+          <label class="section-title" id="toppingTitle">ท็อปปิ้ง</label>
           <div class="topping-row-3" id="toppingOptions"></div>
         </div>
       </div>
 
       <!-- ย้ายขนาดมาอยู่เหนือรูปแบบการสั่ง -->
       <div id="sizeSection">
-        <label class="section-title">ขนาด <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
+        <label class="section-title">ขนาด</label>
         <div class="size-row">
           <label class="chip">
             <input type="radio" name="portionSize" value="ธรรมดา" onchange="onPortionSizeChange()">
@@ -188,7 +188,7 @@
       </div>
 
       <div id="orderTypeSection">
-        <label class="section-title">รูปแบบการสั่ง <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
+        <label class="section-title">รูปแบบการสั่ง</label>
         <div class="order-type-row">
           <label class="chip">
             <input type="radio" name="orderType" value="ทานที่ร้าน" onchange="onOrderTypeChange()">
@@ -217,7 +217,7 @@
       </div>
 
       <div id="takeawaySection" class="context-panel">
-        <label class="section-title">สำหรับกลับบ้าน <span class="sub-hint">(ปกติใส่ให้ หากไม่รับให้เลือก)</span></label>
+        <label class="section-title">สำหรับกลับบ้าน</label>
         <div class="chip-group" id="takeawayOptions"></div>
       </div>
 
@@ -229,7 +229,7 @@
 
       <!-- แถบปรับจำนวน ระหว่างเลือกเมนู -->
       <div class="qty-selector-row" id="qtySelectorSection">
-        <span class="qty-selector-label" id="formQtyUnitLabel">จำนวน (รายการ)</span>
+        <span class="qty-selector-label" id="formQtyUnitLabel">จำนวน</span>
         <div class="qty-controls-box">
           <button type="button" id="btnFormQtyMinus" class="btn-qty-step" onclick="changeFormQty(-1)" aria-label="ลดจำนวน" disabled>−</button>
           <span id="formQtyDisplay" class="qty-step-value">1</span>
@@ -241,7 +241,7 @@
       <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="deselectMenuToInitial(true, false)">ยกเลิกการแก้ไข</button>
     </div>
 
-    <!-- ตะกร้าสินค้า (มินิมอล แสดงเฉพาะเมื่อเปิดหน้าตะกร้า) -->
+    <!-- ตะกร้าสินค้า (มินิมอล + ประวัติที่ส่งสำเร็จแล้วในหน้าเดียวกัน) -->
     <div id="cartBox" class="cart-box" style="display: none;">
       <div class="cart-title">
         <span>รายการ (<span id="cartCount">0</span>)</span>
@@ -252,6 +252,12 @@
       </div>
       <div id="cartInlineNotice" class="inline-notice" style="margin-bottom: 6px;"></div>
       <button type="button" id="submitBtn" class="btn-submit" onclick="openConfirmOrderModal()" style="display: none;">ส่งออเดอร์เข้าครัว</button>
+
+      <!-- ประวัติที่ส่งสำเร็จแล้วในหน้าตะกร้า -->
+      <div id="cartSentHistorySection" class="cart-sent-history" style="display: none;">
+        <div class="cart-sent-title">ส่งสำเร็จแล้ว</div>
+        <div id="cartSentHistoryList"></div>
+      </div>
     </div>
   </div>
 
@@ -281,7 +287,7 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปยืนยันก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) + แสดงผลส่งสำเร็จในหน้าต่างเดียวกัน -->
+  <!-- ป๊อปอัปยืนยันก่อนส่ง + แสดง "ส่งเรียบร้อยแล้วจ้า" ในหน้าต่างเดียวกัน -->
   <div id="confirmOrderModal" class="thai-modal-backdrop" onclick="closeConfirmOrderModal()">
     <div class="thai-modal-box" onclick="event.stopPropagation()">
       <div id="confirmReviewStep">
@@ -296,24 +302,23 @@
 
       <div id="confirmSuccessStep" class="confirm-success-state">
         <div class="confirm-success-icon">✓</div>
-        <div class="confirm-success-title">ส่งเรียบร้อย</div>
+        <div class="confirm-success-title">ส่งเรียบร้อยแล้วจ้า</div>
         <div id="confirmSuccessMsg" class="confirm-success-desc"></div>
         <button type="button" class="thai-modal-btn" style="width: 100%;" onclick="closeConfirmOrderModal()">ตกลง</button>
       </div>
     </div>
   </div>
 
-  <!-- ป๊อปอัปล็อกอินหลังบ้านแบบลากนิ้วผ่านตัวเลข (รหัส 123568 ลากครบเข้าตั้งค่าทันที) -->
+  <!-- ป๊อปอัปล็อกอินหลังบ้านแบบลากนิ้วผ่านตัวเลข (ไม่มีกรอบครอบ ไม่มีข้อความใต้หัวข้อ ลากครบเข้าตั้งค่าทันที) -->
   <div id="adminLoginModal" class="thai-modal-backdrop" onclick="closeAdminLoginModal()">
     <div class="thai-modal-box pattern-login-box" id="adminLoginBox" onclick="event.stopPropagation()">
       <div class="pattern-header-row">
         <div class="thai-modal-title" style="margin: 0;">ปลดล็อกตั้งค่า</div>
         <button type="button" class="btn-mini-pill" onclick="closeAdminLoginModal()">ปิด</button>
       </div>
-      <div class="pattern-subtitle">ลากนิ้วเชื่อมตัวเลข (ลากครบเข้าทันที)</div>
 
       <div id="patternPadArea" class="pattern-pad-area">
-        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 288 288" aria-hidden="true">
+        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 312 312" aria-hidden="true">
           <polyline id="patternBoltPolyline" class="pattern-bolt-line" points=""></polyline>
         </svg>
         <div class="pattern-grid-3x3" id="patternGrid">
