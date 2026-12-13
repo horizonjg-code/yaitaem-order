@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 8, 40, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 8, 56, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -389,10 +389,74 @@ function initSettingsUI() {
   }, 350);
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรช + ปัดซ้าย-ขวาเพื่อสลับโหมดวนลูป ====================
+// ==================== เสียงเอฟเฟกต์นุ่มๆ ตอนเปลี่ยนโหมดหรือดึงรีเฟรช ====================
+function playUiFeedbackTone(toneType) {
+  if (!soundEnabled || speechVolume <= 0) return;
+
+  function runTone(ctx) {
+    if (!ctx) return;
+    var now = ctx.currentTime + 0.005;
+    var gainScale = Math.min(1.0, calculateActualChimeGain(speechVolume) * 0.35);
+
+    var masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(gainScale, now);
+    masterGain.connect(ctx.destination);
+
+    if (toneType === "refresh") {
+      var notes = [
+        { freq: 523.25, start: 0.00, dur: 0.09, vol: 0.38 },
+        { freq: 783.99, start: 0.07, dur: 0.16, vol: 0.44 }
+      ];
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i];
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        g.gain.setValueAtTime(0.0001, now + n.start);
+        g.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.015);
+      }
+    } else {
+      // เสียงคลิกสลับโหมดนุ่มๆ สไตล์แอปสมัยใหม่
+      var clickOsc = ctx.createOscillator();
+      var clickGain = ctx.createGain();
+      clickOsc.type = "sine";
+      clickOsc.frequency.setValueAtTime(460, now);
+      clickOsc.frequency.exponentialRampToValueAtTime(620, now + 0.055);
+
+      clickGain.gain.setValueAtTime(0.0001, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.45, now + 0.01);
+      clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+      clickOsc.connect(clickGain);
+      clickGain.connect(masterGain);
+
+      clickOsc.start(now);
+      clickOsc.stop(now + 0.085);
+    }
+  }
+
+  try {
+    var ctx = getOrCreateAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "running") {
+      runTone(ctx);
+    } else if (typeof ctx.resume === "function") {
+      ctx.resume().then(function() {
+        runTone(ctx);
+      }).catch(function() {});
+    }
+  } catch (e) {}
+}
+
+// ==================== ระบบดึงลงเพื่อรีเฟรช (มินิมอลไม่มีข้อความ) + ปัดซ้าย-ขวา ====================
 function setupPullAndSwipeGestures() {
   var banner = document.getElementById("pullRefreshBanner");
-  var bannerText = document.getElementById("pullRefreshText");
 
   document.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
@@ -417,21 +481,18 @@ function setupPullAndSwipeGestures() {
 
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    // ตรวจจับการดึงลงเมื่ออยู่บนสุดของหน้าจอ (Pull to Refresh)
     if (scrollTop <= 2 && dy > 16 && Math.abs(dy) > Math.abs(dx) * 1.4) {
       isPullingRefresh = true;
       var pullDist = Math.min(110, dy - 16);
       if (banner) {
         banner.classList.add("is-visible");
-        banner.style.top = Math.min(18, -40 + pullDist * 0.65) + "px";
+        banner.style.top = Math.min(20, -44 + pullDist * 0.68) + "px";
         if (pullDist >= 62) {
           pullReadyToTrigger = true;
           banner.classList.add("is-ready");
-          if (bannerText) bannerText.innerText = "ปล่อยเพื่อรีเฟรช";
         } else {
           pullReadyToTrigger = false;
           banner.classList.remove("is-ready");
-          if (bannerText) bannerText.innerText = "ดึงลงเพื่อรีเฟรช";
         }
       }
     }
@@ -446,30 +507,31 @@ function setupPullAndSwipeGestures() {
       if (pullReadyToTrigger && !isPtrRefreshingNow) {
         pullReadyToTrigger = false;
         isPtrRefreshingNow = true;
+        playUiFeedbackTone("refresh");
+
         if (banner) {
-          banner.style.top = "18px";
+          banner.style.top = "20px";
           banner.classList.remove("is-ready");
           banner.classList.add("is-refreshing");
-          if (bannerText) bannerText.innerText = "กำลังอัปเดตออเดอร์...";
         }
         fetchOrdersFromFirebase();
         setTimeout(function() {
           isPtrRefreshingNow = false;
           if (banner) {
             banner.classList.remove("is-visible", "is-refreshing", "is-ready");
-            banner.style.top = "-54px";
+            banner.style.top = "-56px";
           }
         }, 650);
       } else {
         if (banner) {
           banner.classList.remove("is-visible", "is-ready");
-          banner.style.top = "-54px";
+          banner.style.top = "-56px";
         }
       }
       return;
     }
 
-    // ตรวจจับการปัดซ้ายหรือปัดขวาทั้งหน้าจอเพื่อสลับโหมดวนลูป (กำลังทำ <-> บิลรายคน)
+    // ปัดซ้ายหรือขวาทั้งหน้าจอเพื่อสลับโหมดวนลูปพร้อมเสียงคลิก
     if (document.body.classList.contains("modal-open")) return;
     if (activeHoldTimer || activeItemRevertTimer) return;
     if (!ev.changedTouches || ev.changedTouches.length === 0) return;
@@ -481,8 +543,8 @@ function setupPullAndSwipeGestures() {
 
     if (Math.abs(deltaX) >= 72 && Math.abs(deltaX) > Math.abs(deltaY) * 1.6) {
       var nextMode = (currentFilter === "active") ? "done" : "active";
-      var targetBtn = document.querySelector('.filter-btn[data-filter="' + nextMode + '"]');
-      setFilter(nextMode, targetBtn);
+      var targetBtn = document.querySelector('.fb-nav-pill[data-filter="' + nextMode + '"]');
+      setFilter(nextMode, targetBtn, true);
     }
   }, { passive: true });
 }
@@ -599,6 +661,7 @@ function manualRefreshOrders() {
     void btn.offsetWidth;
     btn.classList.add("is-spinning");
   }
+  playUiFeedbackTone("refresh");
   setTimeout(forceReloadPageNow, 250);
 }
 
@@ -1286,7 +1349,7 @@ function detectDishCategory(item) {
   return "rice";
 }
 
-// ==================== จัดรูปแบบชื่อเมนู: เอาวงเล็บออกจากเส้น/ไข่/เนื้อ และย้าย (พิเศษ)/(ธรรมดา) ไปหน้าหน่วยนับ ====================
+// ==================== จัดรูปแบบชื่อเมนู: เอาวงเล็บออกทั้งหมด รวมถึง พิเศษ/ธรรมดา ====================
 function parseDishDisplayParts(item) {
   if (!item) return { title: "", portionTag: "" };
   var raw = item.menuLabel || item.menu || "";
@@ -1296,10 +1359,10 @@ function parseDishDisplayParts(item) {
     .trim();
 
   var portionTag = "";
-  if (/\(พิเศษ\)|พิเศษ/.test(cleaned)) {
-    portionTag = "(พิเศษ)";
-  } else if (/\(ธรรมดา\)|ธรรมดา/.test(cleaned)) {
-    portionTag = "(ธรรมดา)";
+  if (/\(\s*พิเศษ\s*\)|พิเศษ/.test(cleaned)) {
+    portionTag = "พิเศษ";
+  } else if (/\(\s*ธรรมดา\s*\)|ธรรมดา/.test(cleaned)) {
+    portionTag = "ธรรมดา";
   }
 
   // ลบคำว่า พิเศษ / ธรรมดา ออกจากชื่อเมนูหลัก
@@ -1440,7 +1503,7 @@ function getDisplayUnitWord(item) {
 
 function formatSpeechDishTitle(item) {
   var parts = parseDishDisplayParts(item);
-  var portionWord = parts.portionTag ? (" " + parts.portionTag.replace(/[()]/g, "")) : "";
+  var portionWord = parts.portionTag ? (" " + parts.portionTag) : "";
   return (parts.title + portionWord)
     .replace(/\s*\+\s*/g, " ")
     .replace(/\s+/g, " ")
@@ -1785,13 +1848,23 @@ function fetchOrdersFromFirebase() {
     .catch(function() {});
 }
 
-function setFilter(filterKey, btnEl) {
+function setFilter(filterKey, btnEl, shouldPlayTone) {
+  var isChanged = (currentFilter !== filterKey);
   currentFilter = filterKey;
-  var btns = document.querySelectorAll(".filter-btn");
+  var btns = document.querySelectorAll(".fb-nav-pill");
   for (var i = 0; i < btns.length; i++) {
     btns[i].classList.remove("active");
   }
-  if (btnEl) btnEl.classList.add("active");
+  if (btnEl) {
+    btnEl.classList.add("active");
+  } else {
+    var fallbackBtn = document.querySelector('.fb-nav-pill[data-filter="' + filterKey + '"]');
+    if (fallbackBtn) fallbackBtn.classList.add("active");
+  }
+
+  if (shouldPlayTone && isChanged) {
+    playUiFeedbackTone("tab");
+  }
   renderOrders();
 }
 
@@ -2043,7 +2116,7 @@ function createKdsZoneDishRow(entry, batchableMap) {
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
   var batchTagHTML = isBatchMatch ? '<span class="batch-match-tag">ผัดร่วมได้</span>' : '';
 
-  // บรรทัดที่ 1: ชื่ออาหาร (ไม่มีวงเล็บเส้น/ไข่) | บรรทัดที่ 2: (พิเศษ)/(ธรรมดา) + จำนวน + หน่วย + ป้าย "ใหม่"
+  // บรรทัดที่ 1: ชื่ออาหาร (ไม่มีวงเล็บ) | บรรทัดที่ 2: พิเศษ/ธรรมดา (ไม่มีวงเล็บ) + จำนวน + หน่วย + ป้าย "ใหม่"
   row.innerHTML =
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
