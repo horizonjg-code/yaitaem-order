@@ -49,7 +49,7 @@ body.modal-open {
   touch-action: none;
 }
 
-/* ==================== ช่องดึงลงเพื่อรีเฟรชแบบดันเนื้อหาลง (ไม่ลอยบังกล่องด้านบน) ==================== */
+/* ==================== ช่องดึงลงเพื่อรีเฟรชแบบดันเนื้อหาลง (หมุนตามนิ้วลื่นๆ) ==================== */
 .pull-refresh-slot {
   width: 100%;
   height: 0px;
@@ -61,23 +61,23 @@ body.modal-open {
 }
 
 .pull-refresh-slot.is-snapping {
-  transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pull-refresh-circle {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #ffffff;
-  color: #475569;
+  color: #64748b;
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform: scale(0.6);
+  transform: scale(0.5);
   opacity: 0;
-  transition: opacity 0.14s ease, color 0.14s ease;
+  transition: opacity 0.14s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .pull-refresh-slot.is-active .pull-refresh-circle {
@@ -86,18 +86,15 @@ body.modal-open {
 
 .pull-refresh-slot.is-ready .pull-refresh-circle {
   color: #0866ff;
+  box-shadow: 0 6px 18px rgba(8, 102, 255, 0.24);
 }
 
 .pull-refresh-svg {
-  transition: transform 0.16s ease;
-}
-
-.pull-refresh-slot.is-ready .pull-refresh-svg {
-  transform: rotate(180deg);
+  will-change: transform;
 }
 
 .pull-refresh-slot.is-refreshing .pull-refresh-svg {
-  animation: spinPtr 0.65s linear infinite;
+  animation: spinPtr 0.6s linear infinite;
   color: #0866ff;
 }
 
@@ -134,7 +131,7 @@ body.modal-open {
   justify-content: center;
   gap: 10px;
   width: 100%;
-  padding: 0 76px;
+  padding: 0 54px;
 }
 
 h1 {
@@ -162,14 +159,13 @@ h1 {
   50% { opacity: 0.45; transform: scale(0.85); }
 }
 
-/* กลุ่มไอคอนมุมขวาบนแบบไร้กรอบ */
+/* ไอคอนตั้งค่ามุมขวาบน */
 .corner-icons-group {
   position: absolute;
   top: 12px;
   right: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
 }
 
 .btn-icon-plain {
@@ -215,15 +211,6 @@ h1 {
 
 .icon-alert-dot.is-visible {
   display: block;
-}
-
-@keyframes spinOnce {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.btn-icon-plain.is-spinning svg {
-  animation: spinOnce 0.55s ease;
 }
 
 /* หน้าต่างป๊อปอัปตั้งค่า */
@@ -1312,7 +1299,7 @@ h1 {
     padding: 14px 12px;
   }
   .brand-row {
-    padding: 0 68px;
+    padding: 0 46px;
   }
   h1 {
     font-size: 18.5px;
@@ -1320,7 +1307,6 @@ h1 {
   .corner-icons-group {
     top: 10px;
     right: 10px;
-    gap: 2px;
   }
   .btn-icon-plain {
     width: 34px;
