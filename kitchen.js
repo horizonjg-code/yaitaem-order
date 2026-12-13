@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 15, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 25, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,18 +121,22 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh และแอนิเมชันแถบด้านล่างแบบ Facebook ====================
+// ==================== Pull-to-Refresh ระยะคงที่ + แถบด้านล่างซ่อนอัตโนมัติตาม Facebook ====================
 var gestureStartY = 0;
 var gestureTracking = false;
+var ptrTopAnchorY = null;
 var isPullingRefresh = false;
 var pullReadyToTrigger = false;
 var isPtrRefreshingNow = false;
 var lastStretchStep = 0;
+var PTR_TRIGGER_PULL_PX = 66;
 
 var lastDockScrollY = 0;
 var dockHiddenOffsetPx = 0;
 var dockSnapTimer = null;
+var dockIdleHideTimer = null;
 var DOCK_MAX_HIDE_PX = 96;
+var DOCK_IDLE_HIDE_DELAY_MS = 3500;
 
 function setDockOffsetSmooth(offsetPx, shouldSnap) {
   var dockEl = document.querySelector(".fb-floating-dock-wrap");
@@ -152,15 +156,38 @@ function setDockOffsetSmooth(offsetPx, shouldSnap) {
   dockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.7) ? "none" : "";
 }
 
+function scheduleDockIdleAutoHide() {
+  if (dockIdleHideTimer) {
+    clearTimeout(dockIdleHideTimer);
+  }
+  dockIdleHideTimer = setTimeout(function() {
+    dockIdleHideTimer = null;
+    if (document.body.classList.contains("modal-open")) return;
+    setDockOffsetSmooth(DOCK_MAX_HIDE_PX, true);
+  }, DOCK_IDLE_HIDE_DELAY_MS);
+}
+
+function showBottomDockNow() {
+  if (dockSnapTimer) {
+    clearTimeout(dockSnapTimer);
+    dockSnapTimer = null;
+  }
+  setDockOffsetSmooth(0, true);
+  scheduleDockIdleAutoHide();
+}
+
 function setupDockAutoHideOnScroll() {
-  lastDockScrollY = window.scrollY || window.pageYOffset || 0;
+  lastDockScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+  scheduleDockIdleAutoHide();
+
   window.addEventListener("scroll", function() {
     var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
     var deltaY = curY - lastDockScrollY;
     lastDockScrollY = curY;
 
-    if (curY <= 16) {
+    if (curY <= 12) {
       setDockOffsetSmooth(0, true);
+      scheduleDockIdleAutoHide();
       return;
     }
 
@@ -176,17 +203,10 @@ function setupDockAutoHideOnScroll() {
         setDockOffsetSmooth(DOCK_MAX_HIDE_PX, true);
       } else {
         setDockOffsetSmooth(0, true);
+        scheduleDockIdleAutoHide();
       }
     }, 140);
   }, { passive: true });
-}
-
-function showBottomDockNow() {
-  if (dockSnapTimer) {
-    clearTimeout(dockSnapTimer);
-    dockSnapTimer = null;
-  }
-  setDockOffsetSmooth(0, true);
 }
 
 // ==================== เลือกเสียงภาษาไทยโทนเดียวที่ชัดเจนที่สุดในเครื่อง ====================
@@ -586,7 +606,7 @@ function playUiFeedbackTone(toneType) {
   } catch (e) {}
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรช ====================
+// ==================== ระบบดึงลงเพื่อรีเฟรช (ระยะคงที่สม่ำเสมอทุกครั้ง) ====================
 function setupPullToRefresh() {
   var slotEl = document.getElementById("pullRefreshSlot");
   var circleEl = document.getElementById("pullRefreshCircle");
@@ -612,6 +632,8 @@ function setupPullToRefresh() {
     if (!ev.touches || ev.touches.length !== 1) return;
 
     gestureStartY = ev.touches[0].clientY;
+    var scrollTop = window.scrollY || window.pageYOffset || 0;
+    ptrTopAnchorY = scrollTop <= 1 ? gestureStartY : null;
     gestureTracking = true;
     isPullingRefresh = false;
     pullReadyToTrigger = false;
@@ -623,10 +645,20 @@ function setupPullToRefresh() {
     if (document.body.classList.contains("modal-open")) return;
 
     var curY = ev.touches[0].clientY;
-    var dy = curY - gestureStartY;
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    if (scrollTop <= 2 && dy > 12) {
+    // หากเพิ่งเลื่อนจอขึ้นจนแตะขอบบนสุด ให้เริ่มนับระยะดึงจากจุดที่แตะขอบบนทันที
+    if (scrollTop <= 1 && ptrTopAnchorY === null) {
+      ptrTopAnchorY = curY;
+    } else if (scrollTop > 2 && !isPullingRefresh) {
+      ptrTopAnchorY = null;
+      return;
+    }
+
+    if (ptrTopAnchorY === null) return;
+    var dy = curY - ptrTopAnchorY;
+
+    if (scrollTop <= 1 && dy > 6) {
       isPullingRefresh = true;
       showBottomDockNow();
 
@@ -634,9 +666,10 @@ function setupPullToRefresh() {
         unlockAudioCore(false, false);
       }
 
-      var rawPull = dy - 12;
-      var elasticHeight = Math.min(82, Math.round(Math.pow(rawPull, 0.84) * 1.55));
-      var progress = Math.min(1, elasticHeight / 58);
+      var rawPull = dy - 6;
+      var progress = Math.min(1, rawPull / PTR_TRIGGER_PULL_PX);
+      var elasticHeight = Math.round(progress * 58 + Math.max(0, rawPull - PTR_TRIGGER_PULL_PX) * 0.22);
+      elasticHeight = Math.min(76, elasticHeight);
 
       var currentStep = Math.floor(progress * 4);
       if (currentStep > lastStretchStep) {
@@ -658,7 +691,7 @@ function setupPullToRefresh() {
           svgEl.style.transform = "rotate(" + degVal + "deg)";
         }
 
-        if (elasticHeight >= 56) {
+        if (progress >= 1) {
           pullReadyToTrigger = true;
           slotEl.classList.add("is-ready");
         } else {
@@ -672,6 +705,7 @@ function setupPullToRefresh() {
   document.addEventListener("touchend", function() {
     if (!gestureTracking) return;
     gestureTracking = false;
+    ptrTopAnchorY = null;
 
     if (!isPullingRefresh) return;
     isPullingRefresh = false;
@@ -832,6 +866,7 @@ function closeSettingsModal() {
   document.body.classList.remove("modal-open");
   if (backdrop) backdrop.classList.remove("is-visible");
   if (btn) btn.classList.remove("is-open");
+  scheduleDockIdleAutoHide();
 }
 
 function onSettingsBackdropClick(ev) {
@@ -1297,6 +1332,11 @@ function handleScreenGesture(ev) {
   var wasIdleLongTime = (nowMs - lastUserInteractionAt) >= IDLE_WAKE_THRESHOLD_MS;
   lastUserInteractionAt = nowMs;
 
+  // แตะหน้าจอเมื่อไหร่ ให้แถบเมนูล่างเด้งกลับมาและเริ่มนับถอยหลังซ่อนใหม่
+  if (ev && (ev.type === "touchstart" || ev.type === "pointerdown" || ev.type === "click")) {
+    showBottomDockNow();
+  }
+
   if (keepAwakeMinutes > 0) {
     refreshScreenWakeLockTimer();
   }
@@ -1481,8 +1521,6 @@ function triggerIncomingOrderChime(newlyArrivedOrders) {
 }
 
 // ==================== แยกหมวดตรงตาม menu-data.js ของร้านยายแต้ม ====================
-// หมวดข้าว / ตามสั่ง (cook2): kaprao, prikgaeng, prikpao, khaopad, garlic, kana, omelet, padseeew, radna, padthai, suki
-// หมวดก๋วยเตี๋ยว (cook1): noodle-*, wonton (เกี๊ยวหมู), kaolao (เกาเหลา), tom-luad-moo (ต้มเลือดหมู), rice (ข้าวเปล่า)
 var NOODLE_ZONE_MENU_IDS = {
   "noodle-kaicheek": true,
   "noodle-tomyum": true,
