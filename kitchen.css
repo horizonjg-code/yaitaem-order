@@ -116,28 +116,25 @@ body.modal-open {
   background: var(--surface);
   border-radius: var(--kds-radius);
   border: 1.5px solid var(--border);
-  padding: 16px 20px;
+  padding: 15px 18px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: flex-start;
   margin-bottom: 14px;
-  text-align: center;
 }
 
 .brand-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  padding: 0 54px;
+  padding-right: 88px;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(21px, 2.6vw, 26px);
+  font-size: clamp(20px, 2.5vw, 25px);
   font-weight: 800;
   color: #334155;
   letter-spacing: -0.02em;
@@ -160,13 +157,15 @@ h1 {
   50% { opacity: 0.45; transform: scale(0.85); }
 }
 
-/* ไอคอนตั้งค่ามุมขวาบน */
+/* ไอคอนเปิดเสียง + ตั้งค่า มุมขวาบนทรงเข้าชุดกัน */
 .corner-icons-group {
   position: absolute;
-  top: 12px;
+  top: 50%;
   right: 12px;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
+  gap: 4px;
 }
 
 .btn-icon-plain {
@@ -196,6 +195,35 @@ h1 {
 
 .btn-icon-plain.is-open {
   color: var(--text-primary);
+}
+
+/* สถานะไอคอนเสียงที่มุมขวาบน */
+.btn-icon-plain .sound-svg-on,
+.btn-icon-plain .sound-svg-off {
+  display: none;
+}
+
+.btn-icon-plain.is-sound-on {
+  color: #334155;
+}
+
+.btn-icon-plain.is-sound-on .sound-svg-on {
+  display: block;
+}
+
+.btn-icon-plain.is-sound-off {
+  color: var(--unread-red);
+  background: #fff1f2;
+  animation: soundIconPulse 1.8s infinite;
+}
+
+.btn-icon-plain.is-sound-off .sound-svg-off {
+  display: block;
+}
+
+@keyframes soundIconPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.25); }
+  50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, 0); }
 }
 
 .icon-alert-dot {
@@ -562,54 +590,7 @@ h1 {
   border-radius: 8px;
 }
 
-/* ปุ่มเปิดเสียงหลักโทนเรียบ */
-.sound-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-}
-
-.btn-sound {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 210px;
-  padding: 9px 20px;
-  border-radius: var(--kds-sub-radius);
-  border: 1.5px solid var(--border);
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.btn-sound:active {
-  transform: scale(0.96);
-}
-
-.btn-sound.is-on {
-  background: #f1f5f9;
-  border-color: #94a3b8;
-  color: #334155;
-}
-
-.btn-sound.is-off {
-  background: #fff2f0;
-  border-color: #dc2626;
-  color: #b91c1c;
-  animation: gentleAttention 2s infinite;
-}
-
-@keyframes gentleAttention {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.22); }
-  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
-}
-
-/* ==================== แถบเมนูด้านล่าง ==================== */
+/* ==================== แถบเมนูด้านล่าง (พร้อมแถบไฮไลต์สีฟ้าเลื่อนตามนิ้วแบบเรียลไทม์) ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -636,6 +617,7 @@ h1 {
 }
 
 .fb-floating-pill-bar {
+  position: relative;
   pointer-events: auto;
   width: 70%;
   max-width: 480px;
@@ -655,8 +637,30 @@ h1 {
   pointer-events: none;
 }
 
+/* แถบไฮไลต์สีฟ้าที่ขยับตามนิ้วเวลาปัดซ้าย-ขวา */
+.fb-nav-active-pill-bg {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc(50% - 7.5px);
+  border-radius: 28px;
+  background: #e7f3ff;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0%, 0, 0);
+  -webkit-transform: translate3d(0%, 0, 0);
+}
+
+.fb-nav-active-pill-bg.is-animating {
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transition: -webkit-transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .fb-nav-pill {
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -667,11 +671,11 @@ h1 {
   padding: 0 10px;
   border: none;
   border-radius: 28px;
-  background: #ffffff;
+  background: transparent;
   color: #1c1e21;
   cursor: pointer;
   font-family: inherit;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease;
+  transition: color 0.18s ease, transform 0.14s ease;
 }
 
 .fb-nav-pill:active {
@@ -679,7 +683,6 @@ h1 {
 }
 
 .fb-nav-pill.active {
-  background: #e7f3ff;
   color: #0866ff;
 }
 
@@ -724,7 +727,12 @@ h1 {
   display: none !important;
 }
 
-/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram (2 หน้าเลื่อนต่อกัน) ==================== */
+/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram (ล็อกขอบซ้าย-ขวา + ความสูงพอดีหน้า) ==================== */
+.orders-grid {
+  width: 100%;
+  overflow-anchor: none;
+}
+
 .ig-pager-viewport {
   width: 100%;
   overflow: hidden;
@@ -754,12 +762,18 @@ h1 {
   gap: 18px;
 }
 
+/* หน้าไม่ถูกเลือกให้ซ่อนความสูงส่วนเกิน เพื่อไม่ให้เลื่อนลงยาวเกินจริง */
+.ig-pager-page.is-inactive-collapsed {
+  max-height: 75vh;
+  overflow: hidden;
+}
+
 .ig-pager-page-left {
-  padding-right: 7px;
+  padding-right: 6px;
 }
 
 .ig-pager-page-right {
-  padding-left: 7px;
+  padding-left: 6px;
 }
 
 @media (orientation: landscape) and (min-width: 640px), (min-width: 820px) {
@@ -859,7 +873,7 @@ h1 {
   font-weight: 600;
 }
 
-/* ==================== แถวรายการเดี่ยว และ กลุ่มสั่งพร้อมกัน (ชื่ออยู่กึ่งกลาง + เส้นประคั่นเมนู) ==================== */
+/* ==================== แถวรายการเดี่ยว และ กลุ่มสั่งพร้อมกัน ==================== */
 .kds-dish-row {
   position: relative;
   overflow: hidden;
@@ -1110,24 +1124,26 @@ h1 {
   color: var(--noodle-head);
 }
 
-/* ป้ายทำร่วมกันได้ และ ป้ายทอดต่อเนื่องได้ · รวม X จาน */
-.batch-match-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 8px;
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
-  color: #92400e;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
+/* จุดสีเล็กๆ แทนป้าย "ทำร่วมกันได้ / ทอดต่อเนื่องได้" เพื่อให้แม่ครัวเห็นแล้วนึกออกทันที */
+.batch-match-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+  flex-shrink: 0;
+  animation: batchDotPulse 1.8s ease-in-out infinite;
 }
 
-.batch-match-tag.is-continuous-fry {
-  background: #e0f2fe;
-  border-color: #0284c7;
-  color: #075985;
+.batch-match-dot.is-continuous-fry {
+  background: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+}
+
+@keyframes batchDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.82); opacity: 0.55; }
 }
 
 /* คำว่าใหม่ กะพริบแบบติด-ดับหายไปเลย */
@@ -1162,7 +1178,7 @@ h1 {
   gap: 8px;
 }
 
-/* ==================== การ์ดบิลในหน้า "บิลรายคน" (หัวข้อสรุปแบบ Minimal ไม่มีกรอบเล็กข้างใน) ==================== */
+/* ==================== การ์ดบิลในหน้า "บิลรายคน" (หัวข้อสรุปแบบ Minimal) ==================== */
 .date-group-header {
   display: flex;
   flex-direction: column;
@@ -1503,17 +1519,17 @@ h1 {
     font-size: 17px;
   }
   .topbar {
-    padding: 14px 12px;
+    padding: 13px 12px;
   }
   .brand-row {
-    padding: 0 46px;
+    padding-right: 76px;
   }
   h1 {
-    font-size: 18.5px;
+    font-size: 18px;
   }
   .corner-icons-group {
-    top: 10px;
     right: 10px;
+    gap: 2px;
   }
   .btn-icon-plain {
     width: 34px;
