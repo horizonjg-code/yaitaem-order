@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 56, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 13, 10, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,7 +121,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh + แอนิเมชันแถบล่างซ่อนเร็วขึ้น 50% ====================
+// ==================== Pull-to-Refresh + แอนิเมชันแถบล่างทึบสนิทไม่จางใส ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -135,7 +135,7 @@ var lastDockScrollY = 0;
 var dockHiddenOffsetPx = 0;
 var dockSnapTimer = null;
 var dockIdleHideTimer = null;
-var DOCK_MAX_HIDE_PX = 86;
+var DOCK_MAX_HIDE_PX = 92;
 var DOCK_SCROLL_DAMPING = 0.68;
 var DOCK_IDLE_HIDE_DELAY_MS = 2750;
 
@@ -152,10 +152,8 @@ function setDockOffsetSmooth(offsetPx, mode) {
     dockEl.classList.add("is-idle-hiding");
   }
 
-  var ratio = 1 - (clamped / DOCK_MAX_HIDE_PX);
-  var scaleVal = 0.96 + (0.04 * ratio);
-  dockEl.style.transform = "translate3d(0, " + clamped.toFixed(1) + "px, 0) scale(" + scaleVal.toFixed(3) + ")";
-  dockEl.style.opacity = Math.max(0, Math.pow(ratio, 0.85)).toFixed(3);
+  dockEl.style.transform = "translate3d(0, " + clamped.toFixed(1) + "px, 0)";
+  dockEl.style.opacity = "1";
   dockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.72) ? "none" : "";
 }
 
