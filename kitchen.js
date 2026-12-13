@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 20, 12, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 20, 40, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -89,7 +89,7 @@ var chimeDelayTimer = null;
 var lastChimeFinishedAt = 0;
 var CHIME_STAGGER_DELAY_MS = 2500;
 var lastCustomerChimeAt = {};
-var CUSTOMER_CHIME_COOLDOWN_MS = 3 * 60 * 1000;
+var CUSTOMER_CHIME_COOLDOWN_MS = 0;
 
 var activeHoldTimer = null;
 var activeHoldBtn = null;
@@ -207,7 +207,6 @@ function setIgPagerTrackPercent(percentX, animated) {
     els.track.style.webkitTransform = "translate3d(" + clampedPercent.toFixed(3) + "%, 0, 0)";
   }
 
-  // เลื่อนแถบสีฟ้าในเมนูด้านล่างตามสัดส่วนระยะปัด (0% -> 100% + gap)
   var progressRatio = Math.abs(clampedPercent) / 50;
   var pillBgEl = document.getElementById("fbNavActivePillBg");
   if (pillBgEl) {
@@ -217,7 +216,6 @@ function setIgPagerTrackPercent(percentX, animated) {
     pillBgEl.style.webkitTransform = "translate3d(" + moveCalc + ", 0, 0)";
   }
 
-  // สลับสีตัวอักษรปุ่มด้านล่างทันทีเมื่อเลื่อนผ่านครึ่งทาง
   var previewFilter = progressRatio >= 0.5 ? "billing" : "active";
   syncNavPillActiveUI(previewFilter);
 }
@@ -316,7 +314,6 @@ function setupInstagramHorizontalSwipe() {
     var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
     var passedThreshold = Math.abs(dx) > (vpWidth * 0.22) || (velocity > 0.42 && Math.abs(dx) > 28);
 
-    // รองรับเลื่อนวนรอบ: จาก "กำลังทำ" ปัดซ้าย หรือ จาก "บิลรายคน" ปัดขวา จะสลับไปยังอีกหัวข้อแบบวนรอบ
     if (passedThreshold) {
       if (currentFilter === "active") {
         switchToFilterPage("billing", true);
@@ -1069,7 +1066,6 @@ function onSettingsBackdropClick(ev) {
   }
 }
 
-// เช็กว่ามีบิลที่ทำเสร็จแล้ว หรือ บิลของวันที่ผ่านมา (เก่ากว่าวันนี้) ที่ต้องล้างหรือไม่
 function isOrderEligibleForClear(ord, todayKey) {
   if (!ord) return false;
   if (ord.status === "done") return true;
@@ -1288,7 +1284,7 @@ function previewVoiceSetting(sampleText) {
   } catch (e) {}
 }
 
-// ==================== ระบบเสียงระฆังและคิวเสียงแจ้งเตือนรายคน ====================
+// ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ ====================
 function getOrCreateAudioContext() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
@@ -1296,6 +1292,44 @@ function getOrCreateAudioContext() {
     audioCtx = new AudioContextClass();
   }
   return audioCtx;
+}
+
+function ensureAudioContextAwake(callback) {
+  try {
+    var ctx = getOrCreateAudioContext();
+    if (!ctx) {
+      if (typeof callback === "function") callback(null);
+      return;
+    }
+    if (ctx.state === "running") {
+      if (typeof callback === "function") callback(ctx);
+      return;
+    }
+    if (typeof ctx.resume === "function") {
+      var settled = false;
+      var fallbackTimer = setTimeout(function() {
+        if (settled) return;
+        settled = true;
+        if (typeof callback === "function") callback(ctx);
+      }, 220);
+
+      ctx.resume().then(function() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        if (typeof callback === "function") callback(ctx);
+      }).catch(function() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        if (typeof callback === "function") callback(ctx);
+      });
+    } else if (typeof callback === "function") {
+      callback(ctx);
+    }
+  } catch (e) {
+    if (typeof callback === "function") callback(null);
+  }
 }
 
 function playActionChimeEffect(effectType) {
@@ -1358,17 +1392,7 @@ function playActionChimeEffect(effectType) {
     }
   }
 
-  try {
-    var ctx = getOrCreateAudioContext();
-    if (!ctx) return;
-    if (ctx.state === "running") {
-      runEffectWithContext(ctx);
-    } else if (typeof ctx.resume === "function") {
-      ctx.resume().then(function() {
-        runEffectWithContext(ctx);
-      }).catch(function() {});
-    }
-  } catch (e) {}
+  ensureAudioContextAwake(runEffectWithContext);
 }
 
 function scheduleThreeToneChime(ctx, onFinishedCallback) {
@@ -1612,7 +1636,6 @@ function stopChimeQueueNow() {
   syncForegroundStateToServiceWorker();
 }
 
-// อัปเดตสถานะไอคอนลำโพงมุมขวาบนให้เข้าชุดกับปุ่มตั้งค่าแบบโทนจืด
 function updateSoundUI() {
   var btn = document.getElementById("soundToggleBtn");
   if (!btn) return;
@@ -1635,24 +1658,13 @@ function playSingleChimeOnce(onFinishedCallback) {
     return;
   }
 
-  try {
-    var ctx = getOrCreateAudioContext();
+  ensureAudioContextAwake(function(ctx) {
     if (!ctx) {
       if (typeof onFinishedCallback === "function") onFinishedCallback();
       return;
     }
-    if (ctx.state !== "running" && typeof ctx.resume === "function") {
-      ctx.resume().then(function() {
-        scheduleThreeToneChime(ctx, onFinishedCallback);
-      }).catch(function() {
-        if (typeof onFinishedCallback === "function") onFinishedCallback();
-      });
-      return;
-    }
     scheduleThreeToneChime(ctx, onFinishedCallback);
-  } catch (e) {
-    if (typeof onFinishedCallback === "function") onFinishedCallback();
-  }
+  });
 }
 
 function scheduleNextIncomingChime() {
@@ -1702,7 +1714,7 @@ function scheduleNextIncomingChime() {
   }, waitMs);
 }
 
-// แจ้งเตือนนับเป็นรายคน
+// แจ้งเตือนทุกออเดอร์ที่เข้าใหม่ (ปิดคูลดาวน์ 3 นาทีแล้ว)
 function triggerIncomingOrderChime(newlyArrivedOrders) {
   if (!soundEnabled || !Array.isArray(newlyArrivedOrders) || newlyArrivedOrders.length === 0) return;
 
@@ -1715,7 +1727,7 @@ function triggerIncomingOrderChime(newlyArrivedOrders) {
     var custNorm = String(ord.customer || ord._key).trim().toLowerCase();
     var lastAt = lastCustomerChimeAt[custNorm] || 0;
 
-    if ((nowMs - lastAt) >= CUSTOMER_CHIME_COOLDOWN_MS) {
+    if (CUSTOMER_CHIME_COOLDOWN_MS <= 0 || (nowMs - lastAt) >= CUSTOMER_CHIME_COOLDOWN_MS) {
       lastCustomerChimeAt[custNorm] = nowMs;
       keysToRing.push(ord._key);
     }
@@ -2107,22 +2119,42 @@ function buildZoneSpeechPhrases(zoneType) {
     : ("รายการข้าวทั้งหมด " + totalZoneQty + " รายการ");
 
   var itemTexts = [];
-  for (var k = 0; k < zoneEntries.length; k++) {
-    var ent = zoneEntries[k];
-    var title = formatSpeechDishTitle(ent.item);
-    var qty = ent.item.qty || 1;
-    var unit = getDisplayUnitWord(ent.item);
-    var customerName = ent.order.customer || "ไม่ระบุโต๊ะ";
 
-    var line = speakZoneCustomerName
-      ? (title + " " + qty + " " + unit + " ของ " + customerName)
-      : (title + " " + qty + " " + unit);
+  if (speakZoneCustomerName) {
+    // รวมรายการที่สั่งติดกันของคนเดียวกัน แล้วพูดชื่อคนสั่งปิดท้ายครั้งเดียว
+    var runs = groupAdjacentTimedRuns(zoneEntries, null);
+    for (var r = 0; r < runs.length; r++) {
+      var run = runs[r];
+      var runDishTexts = [];
+      for (var d = 0; d < run.entries.length; d++) {
+        var subEnt = run.entries[d];
+        var subTitle = formatSpeechDishTitle(subEnt.item);
+        var subQty = subEnt.item.qty || 1;
+        var subUnit = getDisplayUnitWord(subEnt.item);
+        var subLine = subTitle + " " + subQty + " " + subUnit;
 
-    if (ent.item.note && ent.item.note.trim() !== "" && ent.item.note.trim() !== "-") {
-      var cleanNote = ent.item.note.trim().replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ");
-      line += " หมายเหตุ " + cleanNote;
+        if (subEnt.item.note && subEnt.item.note.trim() !== "" && subEnt.item.note.trim() !== "-") {
+          var subCleanNote = subEnt.item.note.trim().replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ");
+          subLine += " หมายเหตุ " + subCleanNote;
+        }
+        runDishTexts.push(subLine);
+      }
+      itemTexts.push(runDishTexts.join(" ... ") + " ของ " + (run.customerName || "ไม่ระบุโต๊ะ"));
     }
-    itemTexts.push(line);
+  } else {
+    for (var k = 0; k < zoneEntries.length; k++) {
+      var ent = zoneEntries[k];
+      var title = formatSpeechDishTitle(ent.item);
+      var qty = ent.item.qty || 1;
+      var unit = getDisplayUnitWord(ent.item);
+      var line = title + " " + qty + " " + unit;
+
+      if (ent.item.note && ent.item.note.trim() !== "" && ent.item.note.trim() !== "-") {
+        var cleanNote = ent.item.note.trim().replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ");
+        line += " หมายเหตุ " + cleanNote;
+      }
+      itemTexts.push(line);
+    }
   }
 
   var combinedText = zoneHeader + " ... " + itemTexts.join(" ... ");
