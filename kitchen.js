@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 9, 49, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 10, 20, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -90,6 +90,11 @@ var activeItemRevertTimer = null;
 var activeItemRevertRow = null;
 var activeItemRevertPointerId = null;
 
+var activeDishCompleteTimer = null;
+var activeDishCompleteRow = null;
+var activeDishCompletePointerId = null;
+var didJustCompleteDishHold = false;
+
 var storedVolRaw = localStorage.getItem("yt_kitchen_volume");
 var speechVolume = storedVolRaw !== null ? Number(storedVolRaw) : 1;
 if (isNaN(speechVolume) || speechVolume < 0.3 || speechVolume > 1) speechVolume = 1;
@@ -97,7 +102,6 @@ if (isNaN(speechVolume) || speechVolume < 0.3 || speechVolume > 1) speechVolume 
 var speechRate = Number(localStorage.getItem("yt_kitchen_rate") || "1");
 if (isNaN(speechRate) || speechRate < 0.6 || speechRate > 1.5) speechRate = 1;
 
-// ตั้งค่าเริ่มต้นเป็นปิด ("0") ค้างไว้เสมอ
 var autoPlayOrders = localStorage.getItem("yt_kitchen_autoplay") === "1";
 var speakZoneCustomerName = localStorage.getItem("yt_kitchen_speak_zone_customer") === "1";
 
@@ -519,7 +523,7 @@ function setupPullToRefresh() {
 
   document.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
-    if (activeHoldTimer || activeItemRevertTimer || isPtrRefreshingNow) return;
+    if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isPtrRefreshingNow) return;
     if (!ev.touches || ev.touches.length !== 1) return;
 
     gestureStartY = ev.touches[0].clientY;
@@ -1520,7 +1524,7 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
   var activeEntries = [];
   for (var i = 0; i < sortedRiceEntries.length; i++) {
     var ent = sortedRiceEntries[i];
-    if (!ent || !ent.order || !ent.item || Boolean(ent.item.done)) continue;
+    if (!ent || !ent.order || !ent.item || Boolean(ent.item.done) || Boolean(ent.item.crossed)) continue;
     activeEntries.push({
       uid: ent.order._key + "_" + ent.itemIndex,
       orderKey: ent.order._key,
@@ -1575,7 +1579,7 @@ function buildOrderSpeechPhrases(targetOrder, isAutoIncoming) {
 
   for (var j = 0; j < itemsList.length; j++) {
     var it = itemsList[j];
-    if (Boolean(it.done)) continue;
+    if (Boolean(it.done) || Boolean(it.crossed)) continue;
 
     var title = formatSpeechDishTitle(it);
     var qty = it.qty || 1;
@@ -1619,7 +1623,7 @@ function buildZoneSpeechPhrases(zoneType) {
     if (!ord || ord.status === "done" || ord.isPaperBill || ord._dateKey !== todayKey) continue;
     var items = Array.isArray(ord.items) ? ord.items : [];
     for (var j = 0; j < items.length; j++) {
-      if (Boolean(items[j].done)) continue;
+      if (Boolean(items[j].done) || Boolean(items[j].crossed)) continue;
       var cat = detectDishCategory(items[j]);
       if (cat === zoneType) {
         zoneEntries.push({ order: ord, item: items[j] });
@@ -1854,12 +1858,12 @@ function formatOrderTimeFallback(ord) {
 }
 
 function fetchOrdersFromFirebase() {
-  if (activeHoldTimer || activeItemRevertTimer || isClearingDoneOrders) return;
+  if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isClearingDoneOrders) return;
 
   fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
     .then(function(res) { return res.json(); })
     .then(function(data) {
-      if (isClearingDoneOrders || activeItemRevertTimer) return;
+      if (isClearingDoneOrders || activeItemRevertTimer || activeDishCompleteTimer) return;
       var today = getTodayDateKey();
       var list = [];
       var newlyArrivedOrders = [];
@@ -2039,6 +2043,7 @@ function revertSingleDishToActive(orderKey, itemIndex) {
 
   targetOrder.status = "pending";
   targetOrder.items[itemIndex].done = false;
+  targetOrder.items[itemIndex].crossed = false;
 
   playActionChimeEffect("reopen");
   renderOrders();
@@ -2049,27 +2054,62 @@ function revertSingleDishToActive(orderKey, itemIndex) {
     body: JSON.stringify("pending")
   }).catch(function() {});
 
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/done.json", {
-    method: "PUT",
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
+    method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(false)
+    body: JSON.stringify({ done: false, crossed: false })
   }).catch(function() {});
 }
 
-// ==================== แตะเมนูในหน้า "กำลังทำ": ครั้งแรกเอาขอบแดงออก ครั้งที่สองถึงขีดฆ่า ====================
-function onKdsDishRowTap(orderKey, itemIndex, ev) {
-  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+// ==================== กดค้าง 1 วินาที เพื่อย้ายรายการไปฝั่ง "บิลรายคน" ====================
+function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
+  if (!rowEl) return;
+  cancelCompleteDishHold(false);
+  didJustCompleteDishHold = false;
 
-  if (unreadOrderKeys[orderKey]) {
-    markOrderAsRead(orderKey);
-    return;
+  activeDishCompleteRow = rowEl;
+  if (ev && ev.pointerId !== undefined) {
+    activeDishCompletePointerId = ev.pointerId;
   }
 
-  toggleDishDone(orderKey, itemIndex, ev);
+  void rowEl.offsetWidth;
+  rowEl.classList.add("is-holding-complete");
+
+  activeDishCompleteTimer = setTimeout(function() {
+    didJustCompleteDishHold = true;
+    cancelCompleteDishHold(true);
+    finishSingleDishToBilling(orderKey, itemIndex);
+  }, 1000);
 }
 
-function toggleDishDone(orderKey, itemIndex, ev) {
-  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+function checkCompleteDishMove(rowEl, ev) {
+  if (!activeDishCompleteTimer || !rowEl || !ev) return;
+  var rect = rowEl.getBoundingClientRect();
+  var margin = 24;
+  var isOutside =
+    ev.clientX < rect.left - margin ||
+    ev.clientX > rect.right + margin ||
+    ev.clientY < rect.top - margin ||
+    ev.clientY > rect.bottom + margin;
+
+  if (isOutside) {
+    cancelCompleteDishHold(false);
+  }
+}
+
+function cancelCompleteDishHold(isCompleted) {
+  if (activeDishCompleteTimer) {
+    clearTimeout(activeDishCompleteTimer);
+    activeDishCompleteTimer = null;
+  }
+  if (activeDishCompleteRow) {
+    activeDishCompleteRow.classList.remove("is-holding-complete");
+    activeDishCompleteRow = null;
+  }
+  activeDishCompletePointerId = null;
+}
+
+function finishSingleDishToBilling(orderKey, itemIndex) {
   var targetOrder = null;
   for (var i = 0; i < allOrders.length; i++) {
     if (allOrders[i]._key === orderKey) {
@@ -2080,8 +2120,9 @@ function toggleDishDone(orderKey, itemIndex, ev) {
   if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return;
   if (!Array.isArray(targetOrder.items) || !targetOrder.items[itemIndex]) return;
 
-  var nextItemDone = !Boolean(targetOrder.items[itemIndex].done);
-  targetOrder.items[itemIndex].done = nextItemDone;
+  targetOrder.items[itemIndex].done = true;
+  targetOrder.items[itemIndex].crossed = false;
+  markOrderAsRead(orderKey);
 
   var allItemsFinished = targetOrder.items.every(function(it) {
     return Boolean(it && it.done);
@@ -2092,12 +2133,53 @@ function toggleDishDone(orderKey, itemIndex, ev) {
     return;
   }
 
+  playActionChimeEffect("complete");
   renderOrders();
 
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/done.json", {
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ done: true, crossed: false })
+  }).catch(function() {});
+}
+
+// ==================== แตะปกติ (1 ครั้ง): ขีดฆ่าพักไว้ในหน้า "กำลังทำ" ยังไม่ย้ายไปอีกแท็บ ====================
+function onKdsDishRowTap(orderKey, itemIndex, ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+
+  if (didJustCompleteDishHold) {
+    didJustCompleteDishHold = false;
+    return;
+  }
+
+  if (unreadOrderKeys[orderKey]) {
+    markOrderAsRead(orderKey);
+    return;
+  }
+
+  toggleDishCrossed(orderKey, itemIndex);
+}
+
+function toggleDishCrossed(orderKey, itemIndex) {
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+  if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return;
+  if (!Array.isArray(targetOrder.items) || !targetOrder.items[itemIndex]) return;
+
+  var nextCrossed = !Boolean(targetOrder.items[itemIndex].crossed);
+  targetOrder.items[itemIndex].crossed = nextCrossed;
+
+  renderOrders();
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/crossed.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(nextItemDone)
+    body: JSON.stringify(nextCrossed)
   }).catch(function() {});
 }
 
@@ -2124,6 +2206,7 @@ function markOrderStatus(orderKey, nextStatus) {
   if (Array.isArray(targetOrder.items)) {
     for (var j = 0; j < targetOrder.items.length; j++) {
       targetOrder.items[j].done = (nextStatus === "done");
+      targetOrder.items[j].crossed = false;
     }
   }
 
@@ -2152,20 +2235,32 @@ function createKdsZoneDishRow(entry, batchableMap) {
   var itemUid = ord._key + "_" + itemIndex;
 
   var isUnread = Boolean(unreadOrderKeys[ord._key]);
-  var isItemDone = Boolean(it.done);
+  var isCrossed = Boolean(it.crossed);
   var dishParts = parseDishDisplayParts(it);
   var qty = it.qty || 1;
   var unit = getDisplayUnitWord(it);
   var qtyLineText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
   var hasNote = it.note && it.note.trim() !== "" && it.note.trim() !== "-";
-  var isBatchMatch = !isItemDone && batchableMap && Boolean(batchableMap[itemUid]);
+  var isBatchMatch = !isCrossed && batchableMap && Boolean(batchableMap[itemUid]);
 
   var row = document.createElement("div");
   row.setAttribute("data-order-key", ord._key);
   row.className = "kds-dish-row" +
     (isUnread ? " is-unread" : "") +
-    (isItemDone ? " is-item-done" : "");
+    (isCrossed ? " is-item-done" : "");
 
+  row.onpointerdown = function(ev) {
+    startCompleteDishHold(row, ord._key, itemIndex, ev);
+  };
+  row.onpointermove = function(ev) {
+    checkCompleteDishMove(row, ev);
+  };
+  row.onpointerup = function() {
+    cancelCompleteDishHold(false);
+  };
+  row.onpointercancel = function() {
+    cancelCompleteDishHold(false);
+  };
   row.onclick = function(ev) {
     onKdsDishRowTap(ord._key, itemIndex, ev);
   };
@@ -2174,6 +2269,7 @@ function createKdsZoneDishRow(entry, batchableMap) {
   var batchTagHTML = isBatchMatch ? '<span class="batch-match-tag">ผัดร่วมได้</span>' : '';
 
   row.innerHTML =
+    '<span class="dish-complete-fill"></span>' +
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
         '<span class="kds-dish-title">' + dishParts.title + '</span>' +
@@ -2203,7 +2299,7 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap) {
 
   var remainingCount = 0;
   for (var c = 0; c < entriesList.length; c++) {
-    if (!Boolean(entriesList[c].item.done)) {
+    if (!Boolean(entriesList[c].item.done) && !Boolean(entriesList[c].item.crossed)) {
       remainingCount += 1;
     }
   }
@@ -2430,18 +2526,26 @@ function renderOrders() {
   grid.innerHTML = "";
 
   if (currentFilter === "active") {
+    // มาก่อนอยู่บน — ออเดอร์ใหม่ต่อท้ายด้านล่าง (FIFO)
+    var fifoActiveList = activeTodayList.slice().sort(function(a, b) {
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+
     var riceEntries = [];
     var noodleEntries = [];
     var paperBills = [];
 
-    for (var k = 0; k < activeTodayList.length; k++) {
-      var actOrd = activeTodayList[k];
+    for (var k = 0; k < fifoActiveList.length; k++) {
+      var actOrd = fifoActiveList[k];
       if (actOrd.isPaperBill) {
         paperBills.push(actOrd);
         continue;
       }
       var items = Array.isArray(actOrd.items) ? actOrd.items : [];
       for (var m = 0; m < items.length; m++) {
+        // รายการที่กดค้าง 1 วิ ส่งไปหน้าบิลรายคนแล้ว (done = true) จะไม่แสดงในหน้ากำลังทำ
+        if (Boolean(items[m].done)) continue;
+
         var cat = detectDishCategory(items[m]);
         var entryObj = {
           order: actOrd,
