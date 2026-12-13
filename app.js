@@ -4,6 +4,7 @@ var adminConfig = {
   closedReason: DEFAULT_CLOSED_REASON,
   telegramEnabled: true,
   password: "admin",
+  patternCode: "123568",
   disabledMenus: {},
   disabledDishVariants: {},
   disabledIngredients: {},
@@ -21,6 +22,7 @@ var selectedTable = "";
 var customCustomerName = "";
 var showCartHistory = false;
 var showPastHistory = false;
+var isCartFocusMode = false;
 var currentCategory = "all";
 var selectedMenuObj = null;
 var lastClosedMenuName = "";
@@ -46,39 +48,318 @@ function markAdminSettingsDirty() {
   setAdminSaveButtonDirty(true);
 }
 
-// ==================== ปุ่มรีเฟรชโหลดหน้าเว็บใหม่ทั้งหน้า (Hard Reload) คงตะกร้าและประวัติไว้ครบ ====================
-function refreshAppCachePreserveCart() {
-  var btn = document.getElementById('btnRefreshCache');
-  if (btn) {
-    btn.classList.remove('is-spinning');
-    void btn.offsetWidth;
-    btn.classList.add('is-spinning');
-  }
+// ==================== Pull-to-Refresh ดึงจากขอบบนหน้าจอ (รูปแบบเดียวกับหน้าจอครัว) ====================
+var gestureStartY = 0;
+var gestureTracking = false;
+var ptrTopAnchorY = null;
+var isPullingRefresh = false;
+var pullReadyToTrigger = false;
+var isPtrRefreshingNow = false;
+var lastStretchStep = 0;
+var PTR_TRIGGER_PULL_PX = 66;
 
+var lastDockScrollY = 0;
+var dockScrollAccum = 0;
+var isDockHiddenState = false;
+var dockIdleHideTimer = null;
+var cachedDockEl = null;
+var DOCK_IDLE_HIDE_DELAY_MS = 2750;
+
+function playElasticStretchTick(stepLevel) {
+  if (!sharedAudioCtx) return;
+  try {
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume();
+    }
+    var now = sharedAudioCtx.currentTime + 0.002;
+    var masterGain = sharedAudioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.18, now);
+    masterGain.connect(sharedAudioCtx.destination);
+
+    var baseFreq = 280 + (stepLevel * 85);
+    var osc = sharedAudioCtx.createOscillator();
+    var g = sharedAudioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.28, now + 0.048);
+
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.35, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  } catch (e) {}
+}
+
+function playRefreshChimeTone() {
+  try {
+    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioContextClass();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume();
+    }
+    var now = sharedAudioCtx.currentTime + 0.005;
+    var masterGain = sharedAudioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.26, now);
+    masterGain.connect(sharedAudioCtx.destination);
+
+    var notes = [
+      { freq: 523.25, start: 0.00, dur: 0.10, vol: 0.42 },
+      { freq: 783.99, start: 0.07, dur: 0.18, vol: 0.48 }
+    ];
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      var osc = sharedAudioCtx.createOscillator();
+      var g = sharedAudioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+      g.gain.setValueAtTime(0.0001, now + n.start);
+      g.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur + 0.015);
+    }
+  } catch (e) {}
+}
+
+function triggerPullRefreshAction() {
   persistCart();
   saveCustomerState();
   persistAllHistory();
   saveAdminConfigToStorage();
 
-  var doHardReload = function() {
-    try {
-      var url = new URL(window.location.href);
-      url.searchParams.set('_r', Date.now());
-      window.location.replace(url.toString());
-    } catch (e) {
-      window.location.reload(true);
-    }
-  };
+  playRefreshChimeTone();
+  syncAdminConfigFromServer();
+  flushPendingOrders();
+  renderMenuGrid();
+  renderCart();
+  renderHistory();
+}
 
-  if (typeof caches !== "undefined" && caches.keys) {
-    caches.keys().then(function(names) {
-      return Promise.all(names.map(function(name) {
-        return caches.delete(name);
-      }));
-    }).then(doHardReload).catch(doHardReload);
-  } else {
-    setTimeout(doHardReload, 150);
+function setupPullToRefresh() {
+  var slotEl = document.getElementById("pullRefreshSlot");
+  var circleEl = document.getElementById("pullRefreshCircle");
+  var svgEl = document.getElementById("pullRefreshSpinner");
+
+  function resetPullSlot() {
+    if (!slotEl) return;
+    slotEl.classList.add("is-snapping");
+    slotEl.classList.remove("is-active", "is-ready", "is-refreshing");
+    slotEl.style.height = "0px";
+    if (circleEl) {
+      circleEl.style.transform = "scale(0.55)";
+    }
+    if (svgEl) {
+      svgEl.style.transform = "rotate(0deg)";
+    }
+    lastStretchStep = 0;
   }
+
+  document.addEventListener("touchstart", function(ev) {
+    if (document.body.classList.contains("modal-open") || isPtrRefreshingNow) return;
+    if (!ev.touches || ev.touches.length !== 1) return;
+
+    gestureStartY = ev.touches[0].clientY;
+    var scrollTop = window.scrollY || window.pageYOffset || 0;
+    ptrTopAnchorY = scrollTop <= 1 ? gestureStartY : null;
+    gestureTracking = true;
+    isPullingRefresh = false;
+    pullReadyToTrigger = false;
+    lastStretchStep = 0;
+  }, { passive: true });
+
+  document.addEventListener("touchmove", function(ev) {
+    if (!gestureTracking || !ev.touches || ev.touches.length !== 1) return;
+    if (document.body.classList.contains("modal-open")) return;
+
+    var curY = ev.touches[0].clientY;
+    var scrollTop = window.scrollY || window.pageYOffset || 0;
+
+    if (scrollTop <= 1 && ptrTopAnchorY === null) {
+      ptrTopAnchorY = curY;
+    } else if (scrollTop > 2 && !isPullingRefresh) {
+      ptrTopAnchorY = null;
+      return;
+    }
+
+    if (ptrTopAnchorY === null) return;
+    var dy = curY - ptrTopAnchorY;
+
+    if (scrollTop <= 1 && dy > 6) {
+      isPullingRefresh = true;
+      showBottomDockNow();
+
+      var rawPull = dy - 6;
+      var progress = Math.min(1, rawPull / PTR_TRIGGER_PULL_PX);
+      var elasticHeight = Math.round(progress * 58 + Math.max(0, rawPull - PTR_TRIGGER_PULL_PX) * 0.22);
+      elasticHeight = Math.min(76, elasticHeight);
+
+      var currentStep = Math.floor(progress * 4);
+      if (currentStep > lastStretchStep) {
+        lastStretchStep = currentStep;
+        playElasticStretchTick(currentStep);
+      }
+
+      if (slotEl) {
+        slotEl.classList.remove("is-snapping");
+        slotEl.classList.add("is-active");
+        slotEl.style.height = elasticHeight + "px";
+
+        if (circleEl) {
+          var scaleVal = 0.55 + (0.45 * progress);
+          circleEl.style.transform = "scale(" + scaleVal.toFixed(2) + ")";
+        }
+        if (svgEl) {
+          var degVal = Math.round(progress * 270);
+          svgEl.style.transform = "rotate(" + degVal + "deg)";
+        }
+
+        if (progress >= 1) {
+          pullReadyToTrigger = true;
+          slotEl.classList.add("is-ready");
+        } else {
+          pullReadyToTrigger = false;
+          slotEl.classList.remove("is-ready");
+        }
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchend", function() {
+    if (!gestureTracking) return;
+    gestureTracking = false;
+    ptrTopAnchorY = null;
+
+    if (!isPullingRefresh) return;
+    isPullingRefresh = false;
+
+    if (pullReadyToTrigger && !isPtrRefreshingNow) {
+      pullReadyToTrigger = false;
+      isPtrRefreshingNow = true;
+
+      if (slotEl) {
+        slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
+        slotEl.classList.remove("is-ready");
+        slotEl.style.height = "58px";
+        if (circleEl) {
+          circleEl.style.transform = "scale(1)";
+        }
+        if (svgEl) {
+          svgEl.style.transform = "";
+        }
+      }
+
+      triggerPullRefreshAction();
+      setTimeout(function() {
+        isPtrRefreshingNow = false;
+        resetPullSlot();
+      }, 620);
+    } else {
+      resetPullSlot();
+    }
+  }, { passive: true });
+}
+
+// ==================== แถบลอยด้านล่าง (ซ่อน/แสดงอัตโนมัติเหมือนหน้าจอครัว) ====================
+function applyDockVisibility(shouldHide) {
+  if (!cachedDockEl) {
+    cachedDockEl = document.getElementById("floatingCartDock");
+  }
+  if (!cachedDockEl) return;
+
+  if (isDockHiddenState !== shouldHide) {
+    isDockHiddenState = shouldHide;
+    cachedDockEl.classList.toggle("is-dock-hidden", shouldHide);
+  }
+}
+
+function scheduleDockIdleAutoHide() {
+  if (dockIdleHideTimer) {
+    clearTimeout(dockIdleHideTimer);
+  }
+  dockIdleHideTimer = setTimeout(function() {
+    dockIdleHideTimer = null;
+    if (document.body.classList.contains("modal-open")) return;
+    applyDockVisibility(true);
+  }, DOCK_IDLE_HIDE_DELAY_MS);
+}
+
+function showBottomDockNow() {
+  dockScrollAccum = 0;
+  applyDockVisibility(false);
+  scheduleDockIdleAutoHide();
+}
+
+function setupDockAutoHideOnScroll() {
+  cachedDockEl = document.getElementById("floatingCartDock");
+  lastDockScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+  scheduleDockIdleAutoHide();
+
+  window.addEventListener("scroll", function() {
+    var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    var deltaY = curY - lastDockScrollY;
+    lastDockScrollY = curY;
+
+    if (curY <= 16) {
+      dockScrollAccum = 0;
+      applyDockVisibility(false);
+      scheduleDockIdleAutoHide();
+      return;
+    }
+
+    if ((deltaY > 0 && dockScrollAccum < 0) || (deltaY < 0 && dockScrollAccum > 0)) {
+      dockScrollAccum = 0;
+    }
+    dockScrollAccum += deltaY;
+
+    if (dockScrollAccum > 14 && !isDockHiddenState) {
+      dockScrollAccum = 0;
+      if (dockIdleHideTimer) {
+        clearTimeout(dockIdleHideTimer);
+        dockIdleHideTimer = null;
+      }
+      applyDockVisibility(true);
+    } else if (dockScrollAccum < -10) {
+      dockScrollAccum = 0;
+      applyDockVisibility(false);
+      scheduleDockIdleAutoHide();
+    } else if (!isDockHiddenState) {
+      scheduleDockIdleAutoHide();
+    }
+  }, { passive: true });
+}
+
+// ==================== โหมดโฟกัสเฉพาะหน้าตะกร้า ====================
+function openCartFocusView() {
+  if (selectedMenuObj) {
+    deselectMenuToInitial(false, false);
+  }
+  isCartFocusMode = true;
+  document.body.classList.add("cart-focus-mode");
+  var focusBar = document.getElementById("cartFocusBar");
+  if (focusBar) focusBar.style.display = "flex";
+  renderCart();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+function exitCartFocusView() {
+  isCartFocusMode = false;
+  document.body.classList.remove("cart-focus-mode");
+  var focusBar = document.getElementById("cartFocusBar");
+  if (focusBar) focusBar.style.display = "none";
+  renderMenuGrid();
+  renderCart();
+  renderHistory();
+  showBottomDockNow();
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 // ==================== ฟังก์ชันคำนวณหน่วยภาชนะ (ชาม / จาน / ถุง / กล่อง) ====================
@@ -353,6 +634,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   adminConfig.closedReason = (parsed.closedReason && String(parsed.closedReason).trim()) ? String(parsed.closedReason).trim() : DEFAULT_CLOSED_REASON;
   adminConfig.telegramEnabled = (typeof parsed.telegramEnabled === "boolean") ? parsed.telegramEnabled : true;
   if (parsed.password) adminConfig.password = String(parsed.password);
+  if (parsed.patternCode) adminConfig.patternCode = String(parsed.patternCode);
   adminConfig.disabledMenus = parsed.disabledMenus || {};
   adminConfig.disabledDishVariants = parsed.disabledDishVariants || {};
   adminConfig.disabledIngredients = parsed.disabledIngredients || {};
@@ -446,7 +728,7 @@ function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
 
-// ==================== ข้อ 3: ปุ่มทดสอบออเดอร์ (สุ่มชื่อคน, สุ่มข้าวหรือก๋วยเตี๋ยว 1-5, ไม่สุ่มหมายเหตุ) ====================
+// ==================== ระบบสุ่มออเดอร์ทดสอบ (1-5 คน, คนละ 1-3 รายการ, ข้าว/ก๋วยเตี๋ยว/ทั้งสองอย่าง, เวลาต่างกัน ไม่เกินเวลาปัจจุบัน และห่างกันไม่เกิน 30 นาที) ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
   if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
@@ -478,6 +760,7 @@ function sendRandomTestOrdersToKitchen() {
   var noodleMenus = MENU_LIST.filter(function(m) {
     return m.cat === "noodle" && m.id !== "rice";
   });
+  var allDishMenus = riceMenus.concat(noodleMenus);
 
   var spicyList = ["เผ็ดปกติ", "เผ็ดมาก", "เผ็ดน้อย", "ไม่เผ็ด"];
   var sizeList = ["ธรรมดา", "พิเศษ"];
@@ -502,7 +785,7 @@ function sendRandomTestOrdersToKitchen() {
     var orderType = orderTypes[Math.floor(Math.random() * orderTypes.length)];
     var portionSize = sizeList[Math.floor(Math.random() * sizeList.length)];
     var spicy = spicyList[Math.floor(Math.random() * spicyList.length)];
-    var qty = Math.floor(Math.random() * 5) + 1;
+    var qty = Math.floor(Math.random() * 3) + 1; // 1-3 ต่อรายการ
 
     var params = {
       menuId: menuObj.id,
@@ -530,7 +813,7 @@ function sendRandomTestOrdersToKitchen() {
       dishCoreLabel: dishCoreLabel,
       orderTypeSuffix: orderTypeSuffix,
       cat: menuObj.cat,
-      cook: menuObj.cook || "cook2",
+      cook: menuObj.cook || (menuObj.cat === "noodle" ? "cook1" : "cook2"),
       qty: qty,
       menuLabel: menuLabel,
       menu: menuLabel,
@@ -542,24 +825,63 @@ function sendRandomTestOrdersToKitchen() {
     return itemObj;
   }
 
-  var orderCount = Math.floor(Math.random() * 5) + 1;
+  // สุ่มจำนวนคนสั่ง 1 ถึง 5 คน (ไม่เกิน 5 คน)
+  var personCount = Math.floor(Math.random() * 5) + 1;
   var todayKey = getTodayDateKey();
-  var baseNow = Date.now();
+  var nowMs = Date.now();
+  var maxWindowMs = 30 * 60 * 1000; // ย้อนหลังไม่เกิน 30 นาที และไม่เกินเวลาปัจจุบันจริง
+
+  // สุ่มออฟเซ็ตเวลา (0 ถึง 30 นาที) ให้แต่ละคนได้เวลาแตกต่างกันและไม่เกินเวลาปัจจุบัน
+  var offsets = [];
+  for (var p = 0; p < personCount; p++) {
+    offsets.push(Math.floor(Math.random() * (maxWindowMs + 1)));
+  }
+  offsets.sort(function(a, b) { return b - a; });
+  for (var u = 1; u < offsets.length; u++) {
+    if (offsets[u] >= offsets[u - 1]) {
+      offsets[u] = Math.max(0, offsets[u - 1] - (60 * 1000 + Math.floor(Math.random() * 120000)));
+    }
+  }
+
+  var totalDishEntries = 0;
   var sendPromises = [];
 
-  for (var o = 0; o < orderCount; o++) {
-    var createdAtMs = baseNow + (o * 450);
+  for (var o = 0; o < personCount; o++) {
+    var createdAtMs = Math.min(nowMs, nowMs - offsets[o]);
     var d = new Date(createdAtMs);
     var timeStr = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0') + " น.";
     var customerName = sampleCustomers[o % sampleCustomers.length];
-    var batchId = "test_" + createdAtMs + "_" + Math.floor(Math.random() * 10000);
+    var batchId = "test_" + nowMs + "_" + o + "_" + Math.floor(Math.random() * 10000);
 
+    // แต่ละคนสั่งได้ไม่เกิน 3 รายการ (1-3 รายการ)
+    var itemsForPerson = Math.floor(Math.random() * 3) + 1;
+    // สุ่มรูปแบบของคนนี้: ข้าวอย่างเดียว / ก๋วยเตี๋ยวอย่างเดียว / ผสมทั้งสองอย่าง
+    var mixMode = Math.floor(Math.random() * 3);
     var billItems = [];
-    var isRiceOrder = Math.random() < 0.5;
-    var pool = isRiceOrder ? riceMenus : noodleMenus;
-    if (pool.length > 0) {
-      var pickedMenu = pool[Math.floor(Math.random() * pool.length)];
-      billItems.push(buildRandomTestDish(pickedMenu));
+
+    for (var k = 0; k < itemsForPerson; k++) {
+      var chosenMenu = null;
+      if (mixMode === 0 && riceMenus.length > 0) {
+        chosenMenu = riceMenus[Math.floor(Math.random() * riceMenus.length)];
+      } else if (mixMode === 1 && noodleMenus.length > 0) {
+        chosenMenu = noodleMenus[Math.floor(Math.random() * noodleMenus.length)];
+      } else if (mixMode === 2 && riceMenus.length > 0 && noodleMenus.length > 0) {
+        // ให้มีอย่างน้อย 1 ข้าว และ 1 ก๋วยเตี๋ยวเมื่อสุ่มได้ทั้งสองอย่าง
+        if (k === 0) {
+          chosenMenu = riceMenus[Math.floor(Math.random() * riceMenus.length)];
+        } else if (k === 1) {
+          chosenMenu = noodleMenus[Math.floor(Math.random() * noodleMenus.length)];
+        } else {
+          chosenMenu = allDishMenus[Math.floor(Math.random() * allDishMenus.length)];
+        }
+      } else if (allDishMenus.length > 0) {
+        chosenMenu = allDishMenus[Math.floor(Math.random() * allDishMenus.length)];
+      }
+
+      if (chosenMenu) {
+        billItems.push(buildRandomTestDish(chosenMenu));
+        totalDishEntries += 1;
+      }
     }
 
     var payload = {
@@ -586,7 +908,7 @@ function sendRandomTestOrdersToKitchen() {
   Promise.all(sendPromises)
     .then(function() {
       if (fbEl) {
-        fbEl.innerText = "✓ สุ่มส่งทดสอบออเดอร์ " + orderCount + " รายการเข้าจอครัวเรียบร้อยแล้ว!";
+        fbEl.innerText = "✓ สุ่มส่ง " + personCount + " คน (" + totalDishEntries + " รายการ) ภายใน 30 นาทีล่าสุดเรียบร้อยแล้ว!";
       }
     })
     .catch(function() {
@@ -655,87 +977,205 @@ function applyShopClosedUI() {
     stopPromoAutoPlay();
   } else {
     if (closedBanner) closedBanner.style.display = 'none';
-    if (!selectedMenuObj) {
+    if (!selectedMenuObj && !isCartFocusMode) {
       setTopSectionsHidden(false);
     }
   }
   renderCart();
 }
 
-// ==================== ข้อ 5: หน้าต่างล็อกอินเด้งหลบคีย์บอร์ดบน iOS/Android ====================
-function clearAdminPassError() {
-  var input = document.getElementById('adminPasswordInput');
-  var errEl = document.getElementById('adminPassErrorMsg');
-  if (input) input.classList.remove('input-error');
-  if (errEl) errEl.style.display = 'none';
+// ==================== ระบบลากนิ้วผ่านตัวเลขปลดล็อกตั้งค่า (รหัส 123568 คล้ายสายฟ้า ลากครบเข้าตั้งค่าทันที) ====================
+var patternSequence = [];
+var isDrawingPattern = false;
+var activePatternPointerId = null;
+var patternErrorResetTimer = null;
+var patternSuccessTimer = null;
+
+function getPatternNodeCenterInPad(numStr) {
+  var padEl = document.getElementById('patternPadArea');
+  var btnEl = document.querySelector('#patternGrid .pattern-node-btn[data-num="' + numStr + '"]');
+  if (!padEl || !btnEl) return null;
+  var padRect = padEl.getBoundingClientRect();
+  var btnRect = btnEl.getBoundingClientRect();
+  var scaleX = 240 / Math.max(1, padRect.width);
+  var scaleY = 240 / Math.max(1, padRect.height);
+  return {
+    x: (btnRect.left - padRect.left + btnRect.width / 2) * scaleX,
+    y: (btnRect.top - padRect.top + btnRect.height / 2) * scaleY
+  };
 }
 
-function adjustLoginModalForKeyboard() {
-  var modal = document.getElementById('adminLoginModal');
-  var box = document.getElementById('adminLoginBox');
-  if (!modal || !box || modal.style.display !== 'flex') return;
+function updatePatternBoltLine(currentPointerSvgPt) {
+  var polyEl = document.getElementById('patternBoltPolyline');
+  if (!polyEl) return;
+  var pts = [];
+  for (var i = 0; i < patternSequence.length; i++) {
+    var c = getPatternNodeCenterInPad(patternSequence[i]);
+    if (c) {
+      pts.push(c.x.toFixed(1) + "," + c.y.toFixed(1));
+    }
+  }
+  if (currentPointerSvgPt && patternSequence.length > 0 && patternSequence.join("") !== (adminConfig.patternCode || "123568")) {
+    pts.push(currentPointerSvgPt.x.toFixed(1) + "," + currentPointerSvgPt.y.toFixed(1));
+  }
+  polyEl.setAttribute("points", pts.join(" "));
+}
 
-  if (window.visualViewport) {
-    var vv = window.visualViewport;
-    modal.style.height = vv.height + "px";
-    modal.style.top = vv.offsetTop + "px";
-    modal.style.alignItems = "center";
-  } else {
-    modal.style.alignItems = "flex-start";
-    modal.style.paddingTop = "18vh";
+function resetPatternLockState() {
+  if (patternErrorResetTimer) {
+    clearTimeout(patternErrorResetTimer);
+    patternErrorResetTimer = null;
+  }
+  if (patternSuccessTimer) {
+    clearTimeout(patternSuccessTimer);
+    patternSuccessTimer = null;
+  }
+  isDrawingPattern = false;
+  activePatternPointerId = null;
+  patternSequence = [];
+
+  var padEl = document.getElementById('patternPadArea');
+  var errEl = document.getElementById('adminPassErrorMsg');
+  var polyEl = document.getElementById('patternBoltPolyline');
+  if (padEl) padEl.classList.remove('is-error');
+  if (errEl) errEl.style.display = 'none';
+  if (polyEl) polyEl.setAttribute("points", "");
+
+  var nodes = document.querySelectorAll('#patternGrid .pattern-node-btn');
+  for (var i = 0; i < nodes.length; i++) {
+    nodes[i].classList.remove('is-active');
   }
 }
 
-function resetLoginModalViewport() {
-  var modal = document.getElementById('adminLoginModal');
-  if (!modal) return;
-  modal.style.height = "";
-  modal.style.top = "";
-  modal.style.alignItems = "center";
-  modal.style.paddingTop = "";
+function findPatternNodeAtClientPoint(clientX, clientY) {
+  var nodes = document.querySelectorAll('#patternGrid .pattern-node-btn');
+  for (var i = 0; i < nodes.length; i++) {
+    var rect = nodes[i].getBoundingClientRect();
+    var hitPad = 8;
+    if (
+      clientX >= rect.left - hitPad &&
+      clientX <= rect.right + hitPad &&
+      clientY >= rect.top - hitPad &&
+      clientY <= rect.bottom + hitPad
+    ) {
+      return nodes[i];
+    }
+  }
+  return null;
 }
 
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', adjustLoginModalForKeyboard);
-  window.visualViewport.addEventListener('scroll', adjustLoginModalForKeyboard);
+function addPatternNodeByEl(nodeEl, pointerSvgPt) {
+  if (!nodeEl) return;
+  var num = nodeEl.getAttribute('data-num');
+  if (!num) return;
+
+  if (patternSequence.length === 0 || patternSequence[patternSequence.length - 1] !== num) {
+    patternSequence.push(num);
+    nodeEl.classList.add('is-active');
+    updatePatternBoltLine(pointerSvgPt);
+
+    var expectedCode = String(adminConfig.patternCode || "123568").trim();
+    if (patternSequence.join("") === expectedCode) {
+      isDrawingPattern = false;
+      updatePatternBoltLine(null);
+      patternSuccessTimer = setTimeout(function() {
+        closeAdminLoginModal();
+        openAdminPanelModal();
+      }, 140);
+    }
+  }
+}
+
+function clientToPatternSvgPoint(clientX, clientY) {
+  var padEl = document.getElementById('patternPadArea');
+  if (!padEl) return null;
+  var rect = padEl.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / Math.max(1, rect.width)) * 240,
+    y: ((clientY - rect.top) / Math.max(1, rect.height)) * 240
+  };
+}
+
+function onPatternPointerDown(ev) {
+  if (patternSuccessTimer) return;
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  resetPatternLockState();
+
+  var padEl = document.getElementById('patternPadArea');
+  isDrawingPattern = true;
+  if (ev && ev.pointerId !== undefined) {
+    activePatternPointerId = ev.pointerId;
+    if (padEl && typeof padEl.setPointerCapture === 'function') {
+      try { padEl.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
+  }
+
+  var pt = clientToPatternSvgPoint(ev.clientX, ev.clientY);
+  var hitNode = findPatternNodeAtClientPoint(ev.clientX, ev.clientY);
+  if (hitNode) {
+    addPatternNodeByEl(hitNode, pt);
+  }
+}
+
+function onPatternPointerMove(ev) {
+  if (!isDrawingPattern) return;
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+
+  var pt = clientToPatternSvgPoint(ev.clientX, ev.clientY);
+  var hitNode = findPatternNodeAtClientPoint(ev.clientX, ev.clientY);
+  if (hitNode) {
+    addPatternNodeByEl(hitNode, pt);
+  } else {
+    updatePatternBoltLine(pt);
+  }
+}
+
+function onPatternPointerUp(ev) {
+  if (!isDrawingPattern) return;
+  isDrawingPattern = false;
+
+  var padEl = document.getElementById('patternPadArea');
+  if (activePatternPointerId !== null && padEl && typeof padEl.releasePointerCapture === 'function') {
+    try { padEl.releasePointerCapture(activePatternPointerId); } catch (e) {}
+    activePatternPointerId = null;
+  }
+
+  updatePatternBoltLine(null);
+
+  var expectedCode = String(adminConfig.patternCode || "123568").trim();
+  var currentCode = patternSequence.join("");
+  if (currentCode.length > 0 && currentCode !== expectedCode) {
+    if (padEl) padEl.classList.add('is-error');
+    var errEl = document.getElementById('adminPassErrorMsg');
+    if (errEl) errEl.style.display = 'block';
+    patternErrorResetTimer = setTimeout(function() {
+      resetPatternLockState();
+    }, 650);
+  }
+}
+
+function setupPatternLockEvents() {
+  var padEl = document.getElementById('patternPadArea');
+  if (!padEl || padEl.dataset.bound === "1") return;
+  padEl.dataset.bound = "1";
+  padEl.addEventListener('pointerdown', onPatternPointerDown);
+  padEl.addEventListener('pointermove', onPatternPointerMove);
+  padEl.addEventListener('pointerup', onPatternPointerUp);
+  padEl.addEventListener('pointercancel', onPatternPointerUp);
 }
 
 function openAdminLoginModal() {
+  setupPatternLockEvents();
+  resetPatternLockState();
   var modal = document.getElementById('adminLoginModal');
-  var input = document.getElementById('adminPasswordInput');
-  input.value = "";
-  clearAdminPassError();
-  resetLoginModalViewport();
-  modal.style.display = 'flex';
-  setTimeout(function() {
-    input.focus();
-    adjustLoginModalForKeyboard();
-  }, 60);
+  if (modal) modal.style.display = 'flex';
 }
 
 function closeAdminLoginModal() {
-  clearAdminPassError();
-  resetLoginModalViewport();
-  document.getElementById('adminLoginModal').style.display = 'none';
+  resetPatternLockState();
+  var modal = document.getElementById('adminLoginModal');
+  if (modal) modal.style.display = 'none';
 }
-
-function verifyAdminLogin() {
-  var input = document.getElementById('adminPasswordInput');
-  var errEl = document.getElementById('adminPassErrorMsg');
-  var val = input.value.trim();
-  var expected = adminConfig.password || "admin";
-  if (val !== expected) {
-    input.classList.add('input-error');
-    errEl.style.display = 'block';
-    input.focus();
-    input.select();
-    adjustLoginModalForKeyboard();
-    return;
-  }
-  closeAdminLoginModal();
-  openAdminPanelModal();
-}
-
 function updateAdminShopToggleUI() {
   var btn = document.getElementById('adminShopToggleBtn');
   var hint = document.getElementById('adminShopStatusHint');
@@ -840,7 +1280,6 @@ function updateAdminKaicheekVisibilityInModal(kaicheekActive) {
   }
 }
 
-// ==================== ข้อ 4: ซิงก์รายการเมนู <-> กลุ่มวัตถุดิบ สองทาง ====================
 function syncAdminIngredientsFromMenus() {
   var menuChecks = document.querySelectorAll('#adminMenuListContainer input[type="checkbox"]');
   var ingChecks = document.querySelectorAll('#adminIngredientGroupContainer input[type="checkbox"]');
@@ -1202,7 +1641,6 @@ function getDefaultKaicheekTodayFlag() {
   return true;
 }
 
-// เลือกทั้งหมด / ล้าง สำหรับ "กลุ่มวัตถุดิบ"
 function selectAllAdminIngredients() {
   var defaultKaicheekToday = getDefaultKaicheekTodayFlag();
   draftAdminState.kaicheekOverride = null;
@@ -1247,7 +1685,6 @@ function clearAllAdminIngredients() {
   markAdminSettingsDirty();
 }
 
-// เลือกทั้งหมด / ล้าง แยกหมวด (หมวดข้าว หรือ หมวดก๋วยเตี๋ยว)
 function selectAdminMenuGroup(catKey) {
   var defaultKaicheekToday = getDefaultKaicheekTodayFlag();
   var menuChecks = document.querySelectorAll('#adminMenuListContainer input[type="checkbox"][data-group-cat="' + catKey + '"]');
@@ -1364,7 +1801,6 @@ function onCustomerNameFocus() {
   }
 }
 
-// ==================== ระบบล็อคคำหยาบ ====================
 function normalizeProfanityText(text) {
   if (!text) return "";
   return String(text)
@@ -1429,7 +1865,6 @@ function onCustomerNameInput() {
   window.scrollTo({ top: keepScrollY, behavior: "auto" });
 }
 
-// ==================== ข้อ 2: ปุ่มล้าง ล้างทั้งชื่อและโต๊ะที่เลือกไว้ให้เหมือนยังไม่เคยเลือก ====================
 function clearCustomerName() {
   selectedTable = "";
   customCustomerName = "";
@@ -1451,7 +1886,6 @@ function getFinalCustomerLabel() {
   return "";
 }
 
-// ==================== ตรวจสอบสถานะเมนู & สุ่มเมนู + สุ่มเส้น + สุ่มขนาด ====================
 function isMenuEnabledByAdmin(menuObj) {
   if (!menuObj) return false;
   if (!hasAnyAvailableIngredientForMenu(menuObj)) return false;
@@ -1693,7 +2127,7 @@ function buildPromoDOM() {
     return;
   }
 
-  carousel.style.display = (selectedMenuObj || adminConfig.shopClosed) ? 'none' : 'block';
+  carousel.style.display = (selectedMenuObj || adminConfig.shopClosed || isCartFocusMode) ? 'none' : 'block';
   track.innerHTML = "";
   dotsWrap.innerHTML = "";
   promoSlideIndex = 0;
@@ -1729,7 +2163,7 @@ function buildPromoDOM() {
   }
 
   bindPromoSwipeEvents();
-  if (!selectedMenuObj && !adminConfig.shopClosed) startPromoAutoPlay();
+  if (!selectedMenuObj && !adminConfig.shopClosed && !isCartFocusMode) startPromoAutoPlay();
 }
 
 function updatePromoActiveDot() {
@@ -1904,7 +2338,7 @@ function bindPromoSwipeEvents() {
 
 function startPromoAutoPlay() {
   stopPromoAutoPlay();
-  if (validBanners.length <= 1 || selectedMenuObj || adminConfig.shopClosed) return;
+  if (validBanners.length <= 1 || selectedMenuObj || adminConfig.shopClosed || isCartFocusMode) return;
   promoAutoTimer = setInterval(function() {
     advancePromoForward();
   }, 4000);
@@ -2141,7 +2575,6 @@ function updateEditModeUI() {
   }
 }
 
-// ==================== ระบบคำนวณชื่อจานอาหาร + พรีวิวรูป + สลับวัตถุดิบ ====================
 function getSelectedIngredientsList(menuObj) {
   if (!menuObj) return [];
   var availableIngs = getVisibleIngredients(menuObj);
@@ -2542,7 +2975,7 @@ function renderIngredientOptions(menuObj) {
   if (menuObj.ingredientTitle) {
     titleEl.innerHTML = menuObj.ingredientTitle;
   } else if (maxMix > 1) {
-    titleEl.innerHTML = 'เลือกวัตถุดิบ <span class="sub-hint">(เลือก 1 หรือมิกซ์ได้เฉพาะคู่ที่เข้ากัน)</span>';
+    titleEl.innerHTML = 'เลือกวัตถุดิบ <span class="sub-hint">(เลือกได้ 1-' + maxMix + ' อย่าง)</span>';
   } else {
     titleEl.innerHTML = 'เลือกวัตถุดิบ <span class="sub-hint">(เลือกได้ 1 อย่าง)</span>';
   }
@@ -2599,7 +3032,7 @@ function renderNoodleOptions(menuObj) {
   }
 
   var customTitle = menuObj.noodleTitle || "เลือกเส้น";
-  titleEl.innerHTML = customTitle + ' <span class="sub-hint">(กรุณาเลือก)</span>';
+  titleEl.innerHTML = customTitle + ' <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span>';
 
   var options = menuObj.noodleOptions || DEFAULT_NOODLES;
   container.innerHTML = "";
@@ -2950,12 +3383,14 @@ function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
   document.getElementById('toppingSection').style.display = 'none';
   document.getElementById('takeawaySection').style.display = 'none';
 
-  setTopSectionsHidden(false);
+  if (!isCartFocusMode) {
+    setTopSectionsHidden(false);
+  }
   renderMenuGrid();
   renderCart();
   renderHistory();
 
-  if (scrollToMenuStart) {
+  if (scrollToMenuStart && !isCartFocusMode) {
     var menuAnchor = document.getElementById('menuSectionAnchor');
     if (menuAnchor) {
       var topY = menuAnchor.getBoundingClientRect().top + window.pageYOffset - 10;
@@ -2967,16 +3402,15 @@ function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
 }
 
 function jumpToCartBox() {
-  if (selectedMenuObj) {
-    deselectMenuToInitial(false, false);
-  }
-  var cartEl = document.getElementById('cartBox');
-  if (cartEl && cartEl.style.display !== 'none') {
-    cartEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  openCartFocusView();
 }
 
 function openMenuCustomization(targetObj, isEditMode) {
+  isCartFocusMode = false;
+  document.body.classList.remove("cart-focus-mode");
+  var focusBar = document.getElementById("cartFocusBar");
+  if (focusBar) focusBar.style.display = "none";
+
   selectedMenuObj = targetObj;
   lastClosedMenuName = targetObj ? targetObj.name : "";
   if (!isEditMode) {
@@ -3196,6 +3630,8 @@ function updateCartItemQty(index, delta, ev) {
 
 function initApp() {
   loadAdminConfig();
+  setupPullToRefresh();
+  setupDockAutoHideOnScroll();
   initPromoCarousel();
   loadCustomerState();
 
@@ -3224,7 +3660,7 @@ document.addEventListener("visibilitychange", function() {
     renderMenuGrid();
     renderCart();
     renderHistory();
-    if (!selectedMenuObj && !adminConfig.shopClosed) startPromoAutoPlay();
+    if (!selectedMenuObj && !adminConfig.shopClosed && !isCartFocusMode) startPromoAutoPlay();
   } else {
     stopPromoAutoPlay();
   }
@@ -3487,7 +3923,7 @@ function resolveCartItemImage(item) {
 
 function renderCart() {
   var cartBox = document.getElementById('cartBox');
-  var floatingBtn = document.getElementById('floatingCartBtn');
+  var floatingDock = document.getElementById('floatingCartDock');
   var floatingCountEl = document.getElementById('floatingCartCount');
   var clearCartBtn = document.getElementById('btnClearCart');
   var submitBtn = document.getElementById('submitBtn');
@@ -3497,15 +3933,15 @@ function renderCart() {
 
   if (adminConfig.shopClosed) {
     cartBox.style.display = 'none';
-    if (floatingBtn) floatingBtn.style.display = 'none';
+    if (floatingDock) floatingDock.style.display = 'none';
     return;
   }
 
   var totalItems = getTotalItems(cartItems);
 
-  if (floatingBtn && floatingCountEl) {
+  if (floatingDock && floatingCountEl) {
     floatingCountEl.innerText = String(totalItems);
-    floatingBtn.style.display = 'inline-flex';
+    floatingDock.style.display = isCartFocusMode ? 'none' : 'flex';
   }
 
   if (selectedMenuObj) {
@@ -3826,7 +4262,7 @@ function flushPendingOrders() {
 
 window.addEventListener("online", flushPendingOrders);
 
-// ==================== ขั้นตอนยืนยันรายการก่อนส่งเข้าครัว ====================
+// ==================== ขั้นตอนยืนยันรายการก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) ====================
 function openConfirmOrderModal() {
   hideAllInlineNotices();
   if (adminConfig.shopClosed) {
@@ -3841,6 +4277,9 @@ function openConfirmOrderModal() {
 
   var customer = getFinalCustomerLabel();
   if (!customer) {
+    if (isCartFocusMode) {
+      exitCartFocusView();
+    }
     if (selectedMenuObj) {
       deselectMenuToInitial(false, false);
     }
@@ -3854,6 +4293,9 @@ function openConfirmOrderModal() {
     if (cInput) cInput.value = "";
     saveCustomerState();
     updateCustomerUI();
+    if (isCartFocusMode) {
+      exitCartFocusView();
+    }
     if (selectedMenuObj) {
       deselectMenuToInitial(false, false);
     }
@@ -3868,47 +4310,27 @@ function openConfirmOrderModal() {
 
   var totalItems = getTotalItems(cartItems);
   document.getElementById('confirmCustomerBadge').innerText = customer + " · รวม " + totalItems + " รายการ";
-
-  var listEl = document.getElementById('confirmOrderList');
-  listEl.innerHTML = "";
-  for (var i = 0; i < cartItems.length; i++) {
-    var item = cartItems[i];
-    var qtyNum = item.qty || 1;
-    var unitWord = getItemUnitWord(item);
-    var hasNote = item.note && item.note.trim() !== "" && item.note.trim() !== "-";
-
-    var coreTitle = item.dishCoreLabel || "";
-    var orderTypeEnd = item.orderTypeSuffix || "";
-    if (!coreTitle) {
-      var fullStr = item.menuLabel || item.menu || "";
-      var splitIdx = fullStr.lastIndexOf(" · ");
-      if (splitIdx !== -1) {
-        coreTitle = fullStr.substring(0, splitIdx);
-        orderTypeEnd = fullStr.substring(splitIdx + 3);
-      } else {
-        coreTitle = fullStr;
-      }
-    }
-
-    var row = document.createElement('div');
-    row.className = 'confirm-order-row';
-    row.innerHTML =
-      "<strong>" + (i + 1) + ". " + coreTitle + "</strong> " +
-      "<span class='qty-pill-badge'>" + qtyNum + " " + unitWord + "</span>" +
-      (hasNote ? "<div class='confirm-order-note'>หมายเหตุ: " + item.note + "</div>" : "") +
-      (orderTypeEnd ? " <span class='confirm-order-type-tag'>· " + orderTypeEnd + "</span>" : "");
-    listEl.appendChild(row);
+  var summaryEl = document.getElementById('confirmSummaryText');
+  if (summaryEl) {
+    summaryEl.innerText = "ยืนยันส่งออเดอร์ " + totalItems + " รายการเข้าครัวเลยไหมจ้า?";
   }
 
   document.getElementById('confirmOrderModal').style.display = 'flex';
 }
 
 function closeConfirmOrderModal() {
+  var wasSuccess = false;
+  var successStep = document.getElementById('confirmSuccessStep');
+  if (successStep && successStep.style.display === 'block') {
+    wasSuccess = true;
+  }
   document.getElementById('confirmOrderModal').style.display = 'none';
   var reviewStep = document.getElementById('confirmReviewStep');
-  var successStep = document.getElementById('confirmSuccessStep');
   if (reviewStep) reviewStep.style.display = 'block';
   if (successStep) successStep.style.display = 'none';
+  if (wasSuccess && isCartFocusMode) {
+    exitCartFocusView();
+  }
 }
 
 function confirmAndSubmitOrder() {
@@ -4015,7 +4437,7 @@ function confirmAndSubmitOrder() {
   flushPendingOrders();
 }
 
-// ==================== ข้อ 1: เสียงเป็นเอกลักษณ์ตั้งแต่เข้าแอป ====================
+// ==================== เสียงเป็นเอกลักษณ์ตั้งแต่เข้าแอป ====================
 var hasPlayedWelcomeSound = false;
 var sharedAudioCtx = null;
 
@@ -4035,10 +4457,10 @@ function playYayTaemWelcomeChime() {
     var now = sharedAudioCtx.currentTime;
 
     var notes = [
-      { freq: 523.25, time: 0.00, dur: 0.22, vol: 0.16 }, // โด
-      { freq: 659.25, time: 0.11, dur: 0.22, vol: 0.16 }, // มี
-      { freq: 783.99, time: 0.22, dur: 0.24, vol: 0.18 }, // ซอล
-      { freq: 1046.50, time: 0.34, dur: 0.45, vol: 0.20 } // โดสูง
+      { freq: 523.25, time: 0.00, dur: 0.22, vol: 0.16 },
+      { freq: 659.25, time: 0.11, dur: 0.22, vol: 0.16 },
+      { freq: 783.99, time: 0.22, dur: 0.24, vol: 0.18 },
+      { freq: 1046.50, time: 0.34, dur: 0.45, vol: 0.20 }
     ];
 
     for (var i = 0; i < notes.length; i++) {
