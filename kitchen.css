@@ -609,7 +609,7 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* ==================== แถบเมนูแคปซูลด้านล่าง (ลื่น 120Hz ไม่ตีกับ transition ตอนเลื่อนนิ้ว) ==================== */
+/* ==================== แถบเมนูด้านล่าง (GPU 120Hz Smooth Slide + ความโค้งรับกับมุมจอ iPhone) ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -619,22 +619,20 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 14px max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)) 14px;
+  padding: 0 12px max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)) 12px;
   pointer-events: none;
   will-change: transform;
   transform: translate3d(0, 0, 0);
   -webkit-transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  opacity: 1;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transition: -webkit-transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.fb-floating-dock-wrap.is-snapping {
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.fb-floating-dock-wrap.is-idle-hiding {
-  transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+.fb-floating-dock-wrap.is-dock-hidden {
+  transform: translate3d(0, 115%, 0);
+  -webkit-transform: translate3d(0, 115%, 0);
 }
 
 .fb-floating-pill-bar {
@@ -645,11 +643,15 @@ h1 {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   padding: 5px;
-  border-radius: 999px;
+  border-radius: 34px;
   background: #ffffff;
   border: 1px solid #d8dadf;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
   transform: translateZ(0);
+}
+
+.fb-floating-dock-wrap.is-dock-hidden .fb-floating-pill-bar {
+  pointer-events: none;
 }
 
 .fb-nav-pill {
@@ -663,7 +665,7 @@ h1 {
   height: 54px;
   padding: 0 16px;
   border: none;
-  border-radius: 999px;
+  border-radius: 28px;
   background: #ffffff;
   color: #1c1e21;
   cursor: pointer;
@@ -1376,10 +1378,12 @@ h1 {
   }
   .fb-floating-pill-bar {
     padding: 4px;
+    border-radius: 34px;
   }
   .fb-nav-pill {
     height: 48px;
     padding: 0 12px;
+    border-radius: 28px;
   }
   .kds-zone-header {
     padding: 11px 14px;
