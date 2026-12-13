@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 19, 5, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 19, 30, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -129,7 +129,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวาแบบ Instagram ====================
+// ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวาแบบ Instagram (ล็อกขอบ + ตัวไฮไลต์วิ่งตามนิ้ว) ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -173,7 +173,7 @@ function ensureIgPagerStructure() {
 
     var rightPage = document.createElement("div");
     rightPage.id = "igPageBilling";
-    rightPage.className = "ig-pager-page ig-pager-page-right";
+    rightPage.className = "ig-pager-page ig-pager-page-right is-inactive-collapsed";
 
     track.appendChild(leftPage);
     track.appendChild(rightPage);
@@ -191,16 +191,35 @@ function ensureIgPagerStructure() {
   };
 }
 
-function setIgPagerTrackPercent(percentX, animated) {
+function updatePagerCollapsedState(activeKey) {
   var els = ensureIgPagerStructure();
-  if (!els || !els.track) return;
-  if (animated) {
-    els.track.classList.add("is-animating");
-  } else {
-    els.track.classList.remove("is-animating");
+  if (!els || !els.activePage || !els.billingPage) return;
+  els.activePage.classList.toggle("is-inactive-collapsed", activeKey !== "active");
+  els.billingPage.classList.toggle("is-inactive-collapsed", activeKey !== "billing");
+}
+
+function setIgPagerTrackPercent(percentX, animated) {
+  var clampedPercent = Math.max(-50, Math.min(0, percentX));
+  var els = ensureIgPagerStructure();
+  if (els && els.track) {
+    els.track.classList.toggle("is-animating", Boolean(animated));
+    els.track.style.transform = "translate3d(" + clampedPercent.toFixed(3) + "%, 0, 0)";
+    els.track.style.webkitTransform = "translate3d(" + clampedPercent.toFixed(3) + "%, 0, 0)";
   }
-  els.track.style.transform = "translate3d(" + percentX.toFixed(3) + "%, 0, 0)";
-  els.track.style.webkitTransform = "translate3d(" + percentX.toFixed(3) + "%, 0, 0)";
+
+  // เลื่อนแถบสีฟ้าในเมนูด้านล่างตามสัดส่วนระยะปัด (0% -> 100% + gap)
+  var progressRatio = Math.abs(clampedPercent) / 50;
+  var pillBgEl = document.getElementById("fbNavActivePillBg");
+  if (pillBgEl) {
+    pillBgEl.classList.toggle("is-animating", Boolean(animated));
+    var moveCalc = "calc(" + (progressRatio * 100).toFixed(2) + "% + " + (progressRatio * 5).toFixed(2) + "px)";
+    pillBgEl.style.transform = "translate3d(" + moveCalc + ", 0, 0)";
+    pillBgEl.style.webkitTransform = "translate3d(" + moveCalc + ", 0, 0)";
+  }
+
+  // สลับสีตัวอักษรปุ่มด้านล่างทันทีเมื่อเลื่อนผ่านครึ่งทาง
+  var previewFilter = progressRatio >= 0.5 ? "billing" : "active";
+  syncNavPillActiveUI(previewFilter);
 }
 
 function syncNavPillActiveUI(filterKey) {
@@ -216,12 +235,14 @@ function switchToFilterPage(targetFilter, shouldPlayTone) {
   if (isChanged) {
     pagerScrollByPage[currentFilter] = window.scrollY || window.pageYOffset || 0;
     currentFilter = targetFilter;
-    syncNavPillActiveUI(targetFilter);
+    updatePagerCollapsedState(targetFilter);
     if (shouldPlayTone) {
       playUiFeedbackTone("tab");
     }
     var targetScrollY = pagerScrollByPage[targetFilter] || 0;
     window.scrollTo(0, targetScrollY);
+  } else {
+    updatePagerCollapsedState(targetFilter);
   }
   setIgPagerTrackPercent(targetFilter === "billing" ? -50 : 0, true);
   showBottomDockNow();
@@ -259,6 +280,10 @@ function setupInstagramHorizontalSwipe() {
         isPagerDragging = true;
         cancelCompleteDishHold(false);
         cancelRevertDishHold(false);
+        // เปิดความสูงทั้ง 2 หน้าชั่วคราวขณะปัด เพื่อให้เห็นเนื้อหาหน้าถัดไปต่อเนื่อง
+        els.activePage.classList.remove("is-inactive-collapsed");
+        els.billingPage.classList.remove("is-inactive-collapsed");
+        showBottomDockNow();
       } else {
         pagerAxisLock = "y";
         return;
@@ -270,13 +295,7 @@ function setupInstagramHorizontalSwipe() {
     var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
     var basePercent = currentFilter === "billing" ? -50 : 0;
     var dragPercent = (dx / vpWidth) * 50;
-    var nextPercent = basePercent + dragPercent;
-
-    if (nextPercent > 0) {
-      nextPercent = nextPercent * 0.25;
-    } else if (nextPercent < -50) {
-      nextPercent = -50 + ((nextPercent + 50) * 0.25);
-    }
+    var nextPercent = Math.max(-50, Math.min(0, basePercent + dragPercent));
 
     setIgPagerTrackPercent(nextPercent, false);
   }, { passive: true });
@@ -303,6 +322,7 @@ function setupInstagramHorizontalSwipe() {
     } else if (currentFilter === "billing" && dx > 0 && passedThreshold) {
       switchToFilterPage("active", true);
     } else {
+      updatePagerCollapsedState(currentFilter);
       setIgPagerTrackPercent(currentFilter === "billing" ? -50 : 0, true);
     }
   }
@@ -670,7 +690,6 @@ function initSettingsUI() {
     }
   }, 350);
 }
-
 // ==================== เสียงเอฟเฟกต์ยืดหยุ่นตามระยะดึง + เปลี่ยนโหมด + รีเฟรช ====================
 function playElasticStretchTick(stepLevel) {
   if (!soundEnabled || speechVolume <= 0) return;
@@ -937,6 +956,7 @@ function onZoneVisibilityToggleChange(zoneKey, isChecked) {
   localStorage.setItem("yt_kitchen_show_noodle", showNoodleZone ? "1" : "0");
   renderOrders();
 }
+
 // ==================== จัดการเปิดจอค้างไว้ ====================
 function updateKeepAwakeUI() {
   var btns = document.querySelectorAll("#keepAwakeOptions .btn-awake-opt");
@@ -1589,15 +1609,20 @@ function stopChimeQueueNow() {
   syncForegroundStateToServiceWorker();
 }
 
+// อัปเดตสถานะไอคอนลำโพงมุมขวาบนให้เข้าชุดกับปุ่มตั้งค่า
 function updateSoundUI() {
   var btn = document.getElementById("soundToggleBtn");
   if (!btn) return;
   if (soundEnabled) {
-    btn.className = "btn-sound is-on";
-    btn.innerText = "🔊 เปิดเสียงแล้ว";
+    btn.classList.remove("is-sound-off");
+    btn.classList.add("is-sound-on");
+    btn.setAttribute("title", "เปิดเสียงอยู่ (แตะเพื่อปิดเสียง)");
+    btn.setAttribute("aria-label", "เปิดเสียงอยู่ แตะเพื่อปิดเสียง");
   } else {
-    btn.className = "btn-sound is-off";
-    btn.innerText = "🔇 แตะหรือสไลด์เพื่อเปิดเสียง";
+    btn.classList.remove("is-sound-on");
+    btn.classList.add("is-sound-off");
+    btn.setAttribute("title", "ปิดเสียงอยู่ (แตะเพื่อเปิดเสียง)");
+    btn.setAttribute("aria-label", "ปิดเสียงอยู่ แตะเพื่อเปิดเสียง");
   }
 }
 
@@ -1753,7 +1778,7 @@ function detectDishCategory(item) {
   return "rice";
 }
 
-// ==================== จัดรูปแบบชื่อเมนู (ไหลต่อเนื่องตามความกว้างปกติ ตัวอักษรขนาดเท่ากันทั้งพารากราฟ) ====================
+// ==================== จัดรูปแบบชื่อเมนู ====================
 function parseDishDisplayParts(item) {
   if (!item) return { title: "", portionTag: "" };
   var raw = item.menuLabel || item.menu || "";
@@ -1790,7 +1815,7 @@ function formatCleanDishTitle(item) {
   return parseDishDisplayParts(item).title;
 }
 
-// ==================== วิเคราะห์ "ทำร่วมกันได้" vs "ทอดต่อเนื่องได้" (เฉพาะโซนข้าวเท่านั้น) ====================
+// ==================== วิเคราะห์เมนูที่เหมือนกัน/ทำร่วมกันได้ (แสดงเป็นจุดสีแดง/ฟ้าเล็กๆ) ====================
 function extractDishCoreSignature(item) {
   var clean = formatCleanDishTitle(item);
   var baseOnly = clean
@@ -1895,40 +1920,27 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
     activeEntries.push({
       uid: ent.order._key + "_" + ent.itemIndex,
       custNorm: String(ent.order.customer || ent.order._key).trim().toLowerCase(),
-      qty: Number(ent.item.qty) || 1,
-      unit: getDisplayUnitWord(ent.item),
       sig: extractDishCoreSignature(ent.item)
     });
   }
 
   for (var a = 0; a < activeEntries.length; a++) {
-    var matchedCustomers = {};
-    matchedCustomers[activeEntries[a].custNorm] = true;
-    var totalMatchedQty = activeEntries[a].qty;
     var hasOtherCustomerMatch = false;
 
     for (var b = 0; b < activeEntries.length; b++) {
       if (a === b) continue;
       if (canCookDishesTogether(activeEntries[a].sig, activeEntries[b].sig)) {
-        totalMatchedQty += activeEntries[b].qty;
-        if (!matchedCustomers[activeEntries[b].custNorm]) {
+        if (activeEntries[a].custNorm !== activeEntries[b].custNorm) {
           hasOtherCustomerMatch = true;
+          break;
         }
       }
     }
 
     if (hasOtherCustomerMatch) {
-      if (activeEntries[a].sig.mode === "fry") {
-        batchableMap[activeEntries[a].uid] = {
-          type: "fry",
-          label: "ทอดต่อเนื่องได้ · รวม " + totalMatchedQty + " " + activeEntries[a].unit
-        };
-      } else {
-        batchableMap[activeEntries[a].uid] = {
-          type: "stirfry",
-          label: "ทำร่วมกันได้ · รวม " + totalMatchedQty + " " + activeEntries[a].unit
-        };
-      }
+      batchableMap[activeEntries[a].uid] = {
+        type: activeEntries[a].sig.mode === "fry" ? "fry" : "stirfry"
+      };
     }
   }
   return batchableMap;
@@ -2268,7 +2280,6 @@ function getOrderDateKey(ord) {
   return getTodayDateKey();
 }
 
-// หัวข้อสรุปวันที่แบบ Minimal: วันนี้ แสดงแค่คำว่า "วันนี้"
 function formatThaiDateHeading(dateKey) {
   var todayKey = getTodayDateKey();
   var yesterdayKey = getDateKeyOffset(-1);
@@ -2684,8 +2695,8 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
 
   var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">ปัจจุบัน</span>' : '';
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
-  var batchTagHTML = batchMatchObj
-    ? '<span class="batch-match-tag' + (batchMatchObj.type === "fry" ? " is-continuous-fry" : "") + '">' + batchMatchObj.label + '</span>'
+  var batchDotHTML = batchMatchObj
+    ? '<span class="batch-match-dot' + (batchMatchObj.type === "fry" ? " is-continuous-fry" : "") + '" title="เมนูทำร่วมกันได้"></span>'
     : '';
 
   var originMetaHTML = "";
@@ -2712,7 +2723,7 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-block">' +
         '<div class="kds-dish-title-line">' +
-          batchTagHTML +
+          batchDotHTML +
           '<span class="kds-dish-title">' + dishParts.title + '</span>' +
         '</div>' +
         (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + it.note + '</div>' : '') +
@@ -2780,7 +2791,6 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
         if (isFirstSingle) highlightedFirst = true;
         bodyEl.appendChild(createKdsZoneDishRow(singleEnt, batchableMap, isFirstSingle, false));
       } else {
-        // กลุ่มสั่งพร้อมกันของคนเดียวกัน: ชื่อคน+เวลาอยู่กึ่งกลางแนวตั้งด้านซ้าย ส่วนรายการอาหารด้านขวาคั่นด้วยเส้นประ
         var bundleEl = document.createElement("div");
         bundleEl.className = "kds-grouped-bundle";
         if (run.palette && run.palette.bg) {
@@ -3128,6 +3138,7 @@ function renderOrders() {
   }
 
   if (!isPagerDragging) {
+    updatePagerCollapsedState(currentFilter);
     setIgPagerTrackPercent(currentFilter === "billing" ? -50 : 0, false);
   }
 
