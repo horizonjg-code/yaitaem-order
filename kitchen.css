@@ -814,7 +814,7 @@ h1 {
   font-weight: 600;
 }
 
-/* ==================== แถวรายการแต่ละจาน ==================== */
+/* ==================== แถวรายการแต่ละจาน (ฝั่งซ้าย = ชื่อคน+ปัจจุบัน+เวลา / ฝั่งขวา = ชื่อเมนู) ==================== */
 .kds-dish-row {
   position: relative;
   overflow: hidden;
@@ -854,7 +854,7 @@ h1 {
   padding-top: 10px;
 }
 
-/* ไฮไลต์คิวปัจจุบัน (รายการแรกสุดที่กำลังทำอยู่ในแต่ละโซน) ให้เด่นชัดขึ้น */
+/* ไฮไลต์คิวปัจจุบัน (รายการแรกสุดที่กำลังทำอยู่ในแต่ละโซน) */
 .kds-dish-row.is-current-focus {
   padding-top: 17px;
   padding-bottom: 17px;
@@ -898,7 +898,7 @@ h1 {
   background: var(--noodle-head);
 }
 
-/* แถบวิ่งสีเขียวตอนกดค้าง 0.6 วิ เพื่อส่งไปหน้าบิลรายคน */
+/* แถบวิ่งสีเขียวตอนกดค้างครั้งที่ 2 เพื่อส่งไปหน้าบิลรายคน */
 .kds-dish-row .dish-complete-fill {
   position: absolute;
   top: 0;
@@ -913,7 +913,7 @@ h1 {
 
 .kds-dish-row.is-holding-complete .dish-complete-fill {
   width: 100%;
-  transition: width 0.6s linear;
+  transition: width 0.55s linear;
 }
 
 .kds-dish-row .kds-dish-info,
@@ -937,9 +937,55 @@ h1 {
   }
 }
 
+/* ฝั่งซ้ายของแถว: แสดงชื่อคน + ป้ายปัจจุบัน + เวลา */
+.kds-origin-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+  flex-shrink: 0;
+  min-width: 96px;
+}
+
+.kds-table-name-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kds-table-name {
+  font-size: 18.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.kds-group-count-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: var(--group-accent, #64748b);
+  white-space: nowrap;
+}
+
+.kds-time-sub {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ฝั่งขวาของแถว: แสดงชื่อเมนูและจำนวน */
 .kds-dish-info {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
   gap: 4px;
   min-width: 0;
   flex: 1;
@@ -948,6 +994,7 @@ h1 {
 .kds-dish-title-line {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -962,6 +1009,7 @@ h1 {
 .kds-dish-qty-line {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -1002,6 +1050,7 @@ h1 {
   color: #075985;
 }
 
+/* คำว่าใหม่ กะพริบแบบติด-ดับหายไปเลย */
 .row-unread-tag {
   display: inline-flex;
   align-items: center;
@@ -1012,12 +1061,12 @@ h1 {
   font-size: 12.5px;
   font-weight: 800;
   white-space: nowrap;
-  animation: iosBadgeBlink 1.1s ease-in-out infinite;
+  animation: iosBadgeBlink 0.9s steps(1, end) infinite;
 }
 
 @keyframes iosBadgeBlink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.65; }
+  0%, 54% { opacity: 1; }
+  55%, 100% { opacity: 0; }
 }
 
 .kds-dish-note {
@@ -1025,42 +1074,6 @@ h1 {
   font-weight: 700;
   color: #b91c1c;
   margin-top: 2px;
-}
-
-/* ฝั่งขวาของแถว: แสดงชื่อโต๊ะและเวลา */
-.kds-origin-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-  text-align: right;
-  flex-shrink: 0;
-  min-width: 72px;
-}
-
-.kds-table-name {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.kds-group-count-pill {
-  font-size: 11.5px;
-  font-weight: 800;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: #ffffff;
-  background: var(--group-accent, #64748b);
-  white-space: nowrap;
-}
-
-.kds-time-sub {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
 }
 
 /* แถบบิลกระดาษ */
@@ -1134,6 +1147,13 @@ h1 {
   padding: 11px 16px;
   background: var(--card-header-bg, #334155);
   color: #ffffff;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+/* คนที่รายการเสร็จทั้งหมดแล้ว หัวข้อสีจืดลง */
+.order-card.is-all-completed .order-card-header {
+  opacity: 0.56;
+  filter: saturate(0.42);
 }
 
 .header-left-group {
@@ -1223,7 +1243,7 @@ h1 {
 
 .done-dish-row.is-holding-revert .dish-revert-fill {
   width: 100%;
-  transition: width 0.6s linear;
+  transition: width 0.55s linear;
 }
 
 .done-dish-row .done-dish-info-col,
@@ -1375,7 +1395,7 @@ h1 {
 }
 
 .order-card.is-paper-bill.is-done {
-  opacity: 0.65;
+  opacity: 0.55;
   background: #f8f9fa;
   border-color: var(--border);
 }
@@ -1451,6 +1471,9 @@ h1 {
   .kds-dish-row.is-current-focus .kds-dish-title,
   .kds-dish-row.is-current-focus .kds-dish-qty-unit {
     font-size: 20px;
+  }
+  .kds-origin-meta {
+    min-width: 84px;
   }
   .kds-table-name {
     font-size: 16.5px;
