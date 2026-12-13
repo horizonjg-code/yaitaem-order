@@ -37,7 +37,7 @@ html, body {
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   margin: 0;
-  padding: 14px 14px calc(104px + env(safe-area-inset-bottom, 0px)) 14px;
+  padding: 14px 14px calc(108px + env(safe-area-inset-bottom, 0px)) 14px;
   background: var(--bg);
   color: var(--text-primary);
   font-size: 19px;
@@ -50,7 +50,7 @@ body.modal-open {
   touch-action: none;
 }
 
-/* ==================== ช่องดึงลงเพื่อรีเฟรชแบบไอคอนวงกลมโปรเกรสสมัยใหม่ ==================== */
+/* ==================== ช่องดึงลงเพื่อรีเฟรช ==================== */
 .pull-refresh-slot {
   width: 100%;
   height: 0px;
@@ -110,7 +110,7 @@ body.modal-open {
   margin: 0 auto;
 }
 
-/* แถบหัวข้อด้านบนโทนเรียบคลีน มุมโค้งมนเข้ากับเว็บสั่งอาหารหลัก */
+/* แถบหัวข้อด้านบน */
 .topbar {
   position: relative;
   background: var(--surface);
@@ -609,7 +609,7 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* ==================== แถบเมนูแคปซูลด้านล่าง (ข้อ 4: สัดส่วนเพรียวสมส่วนตามเรฟเฟอเรนซ์) ==================== */
+/* ==================== แถบเมนูแคปซูลด้านล่าง (ขนาดและสัดส่วนตามแถบ Gemini ในรูป) ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -619,24 +619,23 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 20px calc(16px + env(safe-area-inset-bottom, 0px)) 20px;
+  padding: 6px 14px calc(16px + env(safe-area-inset-bottom, 0px)) 14px;
   pointer-events: none;
 }
 
 .fb-floating-pill-bar {
   pointer-events: auto;
-  width: auto;
-  min-width: 268px;
-  max-width: 340px;
+  width: 100%;
+  max-width: 960px;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
+  gap: 6px;
   padding: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.11), 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
@@ -648,8 +647,8 @@ h1 {
   justify-content: center;
   gap: 2px;
   width: 100%;
-  height: 52px;
-  padding: 0 18px;
+  height: 54px;
+  padding: 0 16px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -660,7 +659,7 @@ h1 {
 }
 
 .fb-nav-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .fb-nav-pill.active {
@@ -677,18 +676,18 @@ h1 {
 }
 
 .fb-nav-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
-/* ป้ายตัวเลขสีแดงสดที่ไอคอนกำลังทำ */
+/* ป้ายตัวเลขสีแดงสด (ซ่อนอัตโนมัติเมื่อเป็น 0) */
 .fb-nav-badge-red {
   position: absolute;
   top: -5px;
-  right: -14px;
+  right: -15px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -703,6 +702,10 @@ h1 {
   border: 2px solid #ffffff;
   box-shadow: 0 2px 5px rgba(220, 38, 38, 0.35);
   font-variant-numeric: tabular-nums;
+}
+
+.fb-nav-badge-red.is-hidden {
+  display: none !important;
 }
 
 /* พื้นที่จัดวาง 2 จอบน-ล่าง */
@@ -749,7 +752,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-/* ปุ่มจำนวนรายการรวมพร้อมไอคอนลำโพงทันสมัยแบบไร้กรอบ */
+/* ปุ่มจำนวนรายการรวมพร้อมไอคอนลำโพง */
 .btn-zone-count-speak {
   display: inline-flex;
   align-items: center;
@@ -795,7 +798,7 @@ h1 {
   font-weight: 600;
 }
 
-/* ==================== ข้อ 3: แถวรายการแต่ละจาน + การจัดกลุ่มคนเดียวกัน ==================== */
+/* ==================== แถวรายการแต่ละจาน + การจัดกลุ่มคนเดียวกัน (ไม่มีเส้นคั่นระหว่างคนเดียวกัน) ==================== */
 .kds-dish-row {
   position: relative;
   overflow: hidden;
@@ -820,21 +823,21 @@ h1 {
   filter: brightness(0.97);
 }
 
-/* รายการที่อยู่ในกลุ่มคนเดียวกัน (2 รายการขึ้นไป): เส้นคั่นบางลงและชิดกันเป็นกลุ่มเดียว */
+/* คนเดียวกันสั่งหลายรายการ: สีพื้นเดียวกัน แถบสีซ้ายเดียวกัน และเอาเส้นคั่นออก */
 .kds-dish-row.is-grouped-member {
   background-color: var(--group-bg, #ffffff);
   box-shadow: inset 6px 0 0 var(--group-accent, #cbd5e1);
 }
 
-.kds-dish-row.is-grouped-member.is-group-middle,
-.kds-dish-row.is-grouped-member.is-group-first {
-  border-bottom: 1px dashed rgba(100, 116, 139, 0.26);
-  padding-bottom: 12px;
+.kds-dish-row.is-grouped-member.is-group-first,
+.kds-dish-row.is-grouped-member.is-group-middle {
+  border-bottom: none;
+  padding-bottom: 10px;
 }
 
 .kds-dish-row.is-grouped-member.is-group-middle,
 .kds-dish-row.is-grouped-member.is-group-last {
-  padding-top: 12px;
+  padding-top: 10px;
 }
 
 /* แถบวิ่งสีเขียวตอนกดค้าง 1 วิ เพื่อส่งไปหน้าบิลรายคน */
@@ -861,7 +864,7 @@ h1 {
   z-index: 2;
 }
 
-/* แจ้งเตือนขอบแดงสำหรับรายการใหม่ (แตะครั้งแรกเอาแดงออก แตะครั้งที่ 2 ขีดฆ่า) */
+/* แจ้งเตือนขอบแดงสำหรับรายการใหม่ */
 .kds-dish-row.is-unread {
   background: #fff5f5;
   box-shadow: inset 6px 0 0 var(--unread-red);
@@ -877,16 +880,6 @@ h1 {
   }
 }
 
-.kds-dish-row.is-item-done {
-  opacity: 0.45;
-}
-
-.kds-dish-row.is-item-done .kds-dish-title,
-.kds-dish-row.is-item-done .kds-dish-qty-unit {
-  text-decoration: line-through;
-  color: var(--text-secondary);
-}
-
 .kds-dish-info {
   display: flex;
   flex-direction: column;
@@ -895,7 +888,6 @@ h1 {
   flex: 1;
 }
 
-/* บรรทัดที่ 1: แสดงชื่ออาหาร + ป้ายผัดร่วมได้ / ทอดต่อเนื่องได้ */
 .kds-dish-title-line {
   display: flex;
   align-items: center;
@@ -910,7 +902,6 @@ h1 {
   line-height: 1.35;
 }
 
-/* บรรทัดที่ 2: พิเศษ/ธรรมดา (ไม่มีวงเล็บ) + จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ */
 .kds-dish-qty-line {
   display: flex;
   align-items: center;
@@ -934,7 +925,7 @@ h1 {
   color: var(--noodle-head);
 }
 
-/* ข้อ 5 & 6: ป้ายผัดร่วมได้ (สีเหลืองอำพัน) และ ป้ายทอดต่อเนื่องได้ · รวม X จาน (สีฟ้าคราม) */
+/* ป้ายผัดร่วมได้ และ ป้ายทอดต่อเนื่องได้ · รวม X จาน */
 .batch-match-tag {
   display: inline-flex;
   align-items: center;
@@ -954,7 +945,6 @@ h1 {
   color: #075985;
 }
 
-/* ป้ายแดง "ใหม่" แจ้งเตือน 10 วินาที (อยู่หลังหน่วยนับ จาน/ชาม/ถุง/กล่อง เสมอ) */
 .row-unread-tag {
   display: inline-flex;
   align-items: center;
@@ -980,7 +970,7 @@ h1 {
   margin-top: 2px;
 }
 
-/* ฝั่งขวาของแถว: แสดงชื่อโต๊ะและเวลา (แสดงชื่อเฉพาะรายการแรกของกลุ่มคนเดียวกัน) */
+/* ฝั่งขวาของแถว: แสดงชื่อโต๊ะและเวลา (ถ้าเวลาซ้ำในกลุ่มเดียวกันจะไม่แสดงซ้ำ) */
 .kds-origin-meta {
   display: flex;
   flex-direction: column;
@@ -1016,14 +1006,14 @@ h1 {
   white-space: nowrap;
 }
 
-/* แถบบิลกระดาษ (หากมีบิลเก่าค้างในฐานข้อมูล) */
+/* แถบบิลกระดาษ */
 .paper-bills-strip {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* ==================== การ์ดบิลในหน้า "บิลรายคน" ==================== */
+/* ==================== การ์ดบิลในหน้า "บิลรายคน" (หัวข้อสีเดียวตามกลุ่มในหน้ากำลังทำ) ==================== */
 .date-group-header {
   display: flex;
   flex-direction: column;
@@ -1085,12 +1075,8 @@ h1 {
   justify-content: space-between;
   gap: 10px;
   padding: 11px 16px;
-  background: #64748b;
+  background: var(--card-header-bg, #334155);
   color: #ffffff;
-}
-
-.order-card.has-pending-items .order-card-header {
-  background: #334155;
 }
 
 .header-left-group {
@@ -1122,13 +1108,13 @@ h1 {
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   color: #ffffff;
   white-space: nowrap;
 }
 
 .bill-status-pill.is-partial {
-  background: #f59e0b;
+  background: #ffffff;
   color: #14171c;
 }
 
@@ -1136,7 +1122,7 @@ h1 {
   font-size: 13.5px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.95);
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.2);
   padding: 4px 10px;
   border-radius: 8px;
   white-space: nowrap;
@@ -1355,7 +1341,7 @@ h1 {
 
 @media (max-width: 560px) {
   body {
-    padding: 10px 10px calc(98px + env(safe-area-inset-bottom, 0px)) 10px;
+    padding: 10px 10px calc(102px + env(safe-area-inset-bottom, 0px)) 10px;
     font-size: 17px;
   }
   .topbar {
@@ -1376,16 +1362,14 @@ h1 {
     height: 34px;
   }
   .fb-floating-dock-wrap {
-    padding: 6px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+    padding: 6px 12px calc(14px + env(safe-area-inset-bottom, 0px)) 12px;
   }
   .fb-floating-pill-bar {
-    min-width: 246px;
-    max-width: 300px;
     padding: 4px;
   }
   .fb-nav-pill {
-    height: 48px;
-    padding: 0 14px;
+    height: 50px;
+    padding: 0 12px;
   }
   .kds-zone-header {
     padding: 11px 14px;
