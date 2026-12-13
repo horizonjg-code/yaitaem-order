@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 25, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 40, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,7 +121,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh ระยะคงที่ + แถบด้านล่างซ่อนอัตโนมัติตาม Facebook ====================
+// ==================== Pull-to-Refresh + แอนิเมชันแถบล่างนุ่มสมูทมีน้ำหนัก ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -135,25 +135,28 @@ var lastDockScrollY = 0;
 var dockHiddenOffsetPx = 0;
 var dockSnapTimer = null;
 var dockIdleHideTimer = null;
-var DOCK_MAX_HIDE_PX = 96;
-var DOCK_IDLE_HIDE_DELAY_MS = 3500;
+var DOCK_MAX_HIDE_PX = 86;
+var DOCK_SCROLL_DAMPING = 0.45;
+var DOCK_IDLE_HIDE_DELAY_MS = 5500;
 
-function setDockOffsetSmooth(offsetPx, shouldSnap) {
+function setDockOffsetSmooth(offsetPx, mode) {
   var dockEl = document.querySelector(".fb-floating-dock-wrap");
   if (!dockEl) return;
   var clamped = Math.max(0, Math.min(DOCK_MAX_HIDE_PX, offsetPx));
   dockHiddenOffsetPx = clamped;
 
-  if (shouldSnap) {
+  dockEl.classList.remove("is-snapping", "is-idle-hiding");
+  if (mode === "snap") {
     dockEl.classList.add("is-snapping");
-  } else {
-    dockEl.classList.remove("is-snapping");
+  } else if (mode === "idle") {
+    dockEl.classList.add("is-idle-hiding");
   }
 
   var ratio = 1 - (clamped / DOCK_MAX_HIDE_PX);
-  dockEl.style.transform = "translate3d(0, " + clamped.toFixed(1) + "px, 0)";
-  dockEl.style.opacity = Math.max(0, ratio).toFixed(2);
-  dockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.7) ? "none" : "";
+  var scaleVal = 0.96 + (0.04 * ratio);
+  dockEl.style.transform = "translate3d(0, " + clamped.toFixed(1) + "px, 0) scale(" + scaleVal.toFixed(3) + ")";
+  dockEl.style.opacity = Math.max(0, Math.pow(ratio, 0.85)).toFixed(3);
+  dockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.72) ? "none" : "";
 }
 
 function scheduleDockIdleAutoHide() {
@@ -163,7 +166,7 @@ function scheduleDockIdleAutoHide() {
   dockIdleHideTimer = setTimeout(function() {
     dockIdleHideTimer = null;
     if (document.body.classList.contains("modal-open")) return;
-    setDockOffsetSmooth(DOCK_MAX_HIDE_PX, true);
+    setDockOffsetSmooth(DOCK_MAX_HIDE_PX, "idle");
   }, DOCK_IDLE_HIDE_DELAY_MS);
 }
 
@@ -172,7 +175,7 @@ function showBottomDockNow() {
     clearTimeout(dockSnapTimer);
     dockSnapTimer = null;
   }
-  setDockOffsetSmooth(0, true);
+  setDockOffsetSmooth(0, "snap");
   scheduleDockIdleAutoHide();
 }
 
@@ -186,26 +189,30 @@ function setupDockAutoHideOnScroll() {
     lastDockScrollY = curY;
 
     if (curY <= 12) {
-      setDockOffsetSmooth(0, true);
+      if (dockSnapTimer) {
+        clearTimeout(dockSnapTimer);
+        dockSnapTimer = null;
+      }
+      setDockOffsetSmooth(0, "snap");
       scheduleDockIdleAutoHide();
       return;
     }
 
-    if (Math.abs(deltaY) < 1) return;
+    if (Math.abs(deltaY) < 0.5) return;
 
-    var nextOffset = dockHiddenOffsetPx + deltaY;
-    setDockOffsetSmooth(nextOffset, false);
+    var nextOffset = dockHiddenOffsetPx + (deltaY * DOCK_SCROLL_DAMPING);
+    setDockOffsetSmooth(nextOffset, "follow");
 
     if (dockSnapTimer) clearTimeout(dockSnapTimer);
     dockSnapTimer = setTimeout(function() {
       dockSnapTimer = null;
-      if (dockHiddenOffsetPx > DOCK_MAX_HIDE_PX * 0.42) {
-        setDockOffsetSmooth(DOCK_MAX_HIDE_PX, true);
+      if (dockHiddenOffsetPx > DOCK_MAX_HIDE_PX * 0.48) {
+        setDockOffsetSmooth(DOCK_MAX_HIDE_PX, "snap");
       } else {
-        setDockOffsetSmooth(0, true);
+        setDockOffsetSmooth(0, "snap");
         scheduleDockIdleAutoHide();
       }
-    }, 140);
+    }, 320);
   }, { passive: true });
 }
 
@@ -647,7 +654,6 @@ function setupPullToRefresh() {
     var curY = ev.touches[0].clientY;
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    // หากเพิ่งเลื่อนจอขึ้นจนแตะขอบบนสุด ให้เริ่มนับระยะดึงจากจุดที่แตะขอบบนทันที
     if (scrollTop <= 1 && ptrTopAnchorY === null) {
       ptrTopAnchorY = curY;
     } else if (scrollTop > 2 && !isPullingRefresh) {
@@ -1332,7 +1338,6 @@ function handleScreenGesture(ev) {
   var wasIdleLongTime = (nowMs - lastUserInteractionAt) >= IDLE_WAKE_THRESHOLD_MS;
   lastUserInteractionAt = nowMs;
 
-  // แตะหน้าจอเมื่อไหร่ ให้แถบเมนูล่างเด้งกลับมาและเริ่มนับถอยหลังซ่อนใหม่
   if (ev && (ev.type === "touchstart" || ev.type === "pointerdown" || ev.type === "click")) {
     showBottomDockNow();
   }
@@ -2076,7 +2081,6 @@ function getOrderDateKey(ord) {
   return getTodayDateKey();
 }
 
-// หัวข้อวันที่ในหน้า "บิลรายคน" ไม่มีวงเล็บ
 function formatThaiDateHeading(dateKey) {
   var todayKey = getTodayDateKey();
   var yesterdayKey = getDateKeyOffset(-1);
