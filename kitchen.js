@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 9, 13, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 9, 30, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -107,7 +107,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== ตัวแปรสำหรับ Pull-to-Refresh แบบยืดหยุ่นและปัดซ้าย-ขวา ====================
+// ==================== ตัวแปรสำหรับ Pull-to-Refresh แบบหมุนตามนิ้วและปัดซ้าย-ขวา ====================
 var gestureStartX = 0;
 var gestureStartY = 0;
 var gestureTracking = false;
@@ -397,34 +397,39 @@ function playElasticStretchTick(stepLevel) {
   function runTick(ctx) {
     if (!ctx) return;
     var now = ctx.currentTime + 0.002;
-    var gainScale = Math.min(0.65, calculateActualChimeGain(speechVolume) * 0.22);
+    var gainScale = Math.min(0.75, calculateActualChimeGain(speechVolume) * 0.28);
 
     var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(gainScale, now);
     masterGain.connect(ctx.destination);
 
-    var baseFreq = 260 + (stepLevel * 75);
+    var baseFreq = 280 + (stepLevel * 85);
     var osc = ctx.createOscillator();
     var g = ctx.createGain();
     osc.type = "sine";
     osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.28, now + 0.048);
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.35, now + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    g.gain.exponentialRampToValueAtTime(0.38, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
 
     osc.connect(g);
     g.connect(masterGain);
 
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.065);
   }
 
   try {
     var ctx = getOrCreateAudioContext();
-    if (ctx && ctx.state === "running") {
+    if (!ctx) return;
+    if (ctx.state === "running") {
       runTick(ctx);
+    } else if (typeof ctx.resume === "function") {
+      ctx.resume().then(function() {
+        runTick(ctx);
+      }).catch(function() {});
     }
   } catch (e) {}
 }
@@ -435,7 +440,7 @@ function playUiFeedbackTone(toneType) {
   function runTone(ctx) {
     if (!ctx) return;
     var now = ctx.currentTime + 0.005;
-    var gainScale = Math.min(1.0, calculateActualChimeGain(speechVolume) * 0.35);
+    var gainScale = Math.min(1.15, calculateActualChimeGain(speechVolume) * 0.42);
 
     var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(gainScale, now);
@@ -443,8 +448,8 @@ function playUiFeedbackTone(toneType) {
 
     if (toneType === "refresh") {
       var notes = [
-        { freq: 523.25, start: 0.00, dur: 0.09, vol: 0.38 },
-        { freq: 783.99, start: 0.07, dur: 0.16, vol: 0.44 }
+        { freq: 523.25, start: 0.00, dur: 0.10, vol: 0.44 },
+        { freq: 783.99, start: 0.07, dur: 0.18, vol: 0.50 }
       ];
       for (var i = 0; i < notes.length; i++) {
         var n = notes[i];
@@ -492,10 +497,11 @@ function playUiFeedbackTone(toneType) {
   } catch (e) {}
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรชแบบดันเนื้อหาลง (ไม่ลอยบังกล่องด้านบน) + ปัดซ้าย-ขวา ====================
+// ==================== ระบบดึงลงเพื่อรีเฟรช (ปลดล็อกเปิดเสียงให้อัตโนมัติ + หมุนตามนิ้วลื่นๆ) ====================
 function setupPullAndSwipeGestures() {
   var slotEl = document.getElementById("pullRefreshSlot");
   var circleEl = document.getElementById("pullRefreshCircle");
+  var svgEl = document.getElementById("pullRefreshSpinner");
 
   function resetPullSlot() {
     if (!slotEl) return;
@@ -503,7 +509,10 @@ function setupPullAndSwipeGestures() {
     slotEl.classList.remove("is-active", "is-ready", "is-refreshing");
     slotEl.style.height = "0px";
     if (circleEl) {
-      circleEl.style.transform = "scale(0.6)";
+      circleEl.style.transform = "scale(0.5)";
+    }
+    if (svgEl) {
+      svgEl.style.transform = "rotate(0deg)";
     }
     lastStretchStep = 0;
   }
@@ -532,11 +541,16 @@ function setupPullAndSwipeGestures() {
 
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    if (scrollTop <= 2 && dy > 14 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+    if (scrollTop <= 2 && dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.3) {
       isPullingRefresh = true;
-      // คำนวณแรงยืดแบบหนืดๆ (Rubber-band effect) ดันเนื้อหาลงด้านล่างโดยไม่บังหัวข้อ
-      var rawPull = dy - 14;
-      var elasticHeight = Math.min(76, Math.round(Math.pow(rawPull, 0.82) * 1.45));
+
+      // ปลดล็อกระบบเสียงทันทีที่เริ่มลากนิ้วลง
+      if (!soundEnabled) {
+        unlockAudioCore(false, false);
+      }
+
+      var rawPull = dy - 12;
+      var elasticHeight = Math.min(82, Math.round(Math.pow(rawPull, 0.84) * 1.55));
       var progress = Math.min(1, elasticHeight / 58);
 
       var currentStep = Math.floor(progress * 4);
@@ -551,8 +565,12 @@ function setupPullAndSwipeGestures() {
         slotEl.style.height = elasticHeight + "px";
 
         if (circleEl) {
-          var scaleVal = 0.65 + (0.35 * progress);
+          var scaleVal = 0.55 + (0.45 * progress);
           circleEl.style.transform = "scale(" + scaleVal.toFixed(2) + ")";
+        }
+        if (svgEl) {
+          var degVal = Math.round(progress * 270);
+          svgEl.style.transform = "rotate(" + degVal + "deg)";
         }
 
         if (elasticHeight >= 56) {
@@ -575,14 +593,24 @@ function setupPullAndSwipeGestures() {
       if (pullReadyToTrigger && !isPtrRefreshingNow) {
         pullReadyToTrigger = false;
         isPtrRefreshingNow = true;
-        playUiFeedbackTone("refresh");
+
+        // บังคับปลดล็อกเสียงให้เปิดใช้งานทันทีตอนปล่อยนิ้วรีเฟรช
+        userManuallyMuted = false;
+        hasPlayedWelcomeChime = true;
+        unlockAudioCore(false, false);
+        setTimeout(function() {
+          playUiFeedbackTone("refresh");
+        }, 30);
 
         if (slotEl) {
           slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
           slotEl.classList.remove("is-ready");
-          slotEl.style.height = "58px";
+          slotEl.style.height = "60px";
           if (circleEl) {
             circleEl.style.transform = "scale(1)";
+          }
+          if (svgEl) {
+            svgEl.style.transform = "";
           }
         }
         fetchOrdersFromFirebase();
@@ -717,17 +745,6 @@ function forceReloadPageNow() {
   } catch (e) {
     window.location.reload(true);
   }
-}
-
-function manualRefreshOrders() {
-  var btn = document.getElementById("refreshCornerBtn");
-  if (btn) {
-    btn.classList.remove("is-spinning");
-    void btn.offsetWidth;
-    btn.classList.add("is-spinning");
-  }
-  playUiFeedbackTone("refresh");
-  setTimeout(forceReloadPageNow, 250);
 }
 
 function openSettingsModal() {
@@ -2426,7 +2443,6 @@ function renderOrders() {
     }
   }
 
-  // แสดงตัวเลขสีแดงเฉพาะปุ่ม "กำลังทำ"
   var countActiveEl = document.getElementById("countActive");
   if (countActiveEl) {
     countActiveEl.innerText = activeTodayList.length;
