@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 16, 2, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 16, 55, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -95,14 +95,24 @@ var activeHoldTimer = null;
 var activeHoldBtn = null;
 var activeHoldDefaultText = "";
 
+// ตัวแปรสำหรับหน่วงเวลาก่อนขึ้นแถบโหลดทั้งหน้า "บิลรายคน" และหน้า "กำลังทำ"
+var activeItemRevertDelayTimer = null;
 var activeItemRevertTimer = null;
 var activeItemRevertRow = null;
 var activeItemRevertPointerId = null;
 
+var armedDishTapState = { uid: "", at: 0 };
+var activeDishDelayTimer = null;
 var activeDishCompleteTimer = null;
 var activeDishCompleteRow = null;
 var activeDishCompletePointerId = null;
 var didJustCompleteDishHold = false;
+
+var DISH_ARM_WINDOW_MS = 3500;
+var DISH_HOLD_START_DELAY_MS = 180;
+var DISH_HOLD_FILL_MS = 550;
+var REVERT_HOLD_START_DELAY_MS = 200;
+var REVERT_HOLD_FILL_MS = 550;
 
 var storedVolRaw = localStorage.getItem("yt_kitchen_volume");
 var speechVolume = storedVolRaw !== null ? Number(storedVolRaw) : 1;
@@ -625,7 +635,7 @@ function setupPullToRefresh() {
 
   document.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
-    if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isPtrRefreshingNow) return;
+    if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer || isPtrRefreshingNow) return;
     if (!ev.touches || ev.touches.length !== 1) return;
 
     gestureStartY = ev.touches[0].clientY;
@@ -2120,12 +2130,12 @@ function formatOrderTimeFallback(ord) {
 }
 
 function fetchOrdersFromFirebase() {
-  if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isClearingDoneOrders) return;
+  if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer || isClearingDoneOrders) return;
 
   fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
     .then(function(res) { return res.json(); })
     .then(function(data) {
-      if (isClearingDoneOrders || activeItemRevertTimer || activeDishCompleteTimer) return;
+      if (isClearingDoneOrders || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
       var today = getTodayDateKey();
       var list = [];
       var newlyArrivedOrders = [];
@@ -2228,7 +2238,7 @@ function cancelHoldAction(isCompleted) {
   }
 }
 
-// ==================== กดค้างที่แถวเมนูในหน้า "บิลรายคน" เพื่อย้อนกลับทีละจาน ====================
+// ==================== กดค้างที่แถวเมนูในหน้า "บิลรายคน" เพื่อย้อนกลับ (มีช่วงหน่วงก่อนขึ้นแถบโหลด) ====================
 function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
@@ -2242,24 +2252,30 @@ function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
     } catch (e) {}
   }
 
-  var badgeEl = rowEl.querySelector(".done-status-badge");
-  if (badgeEl) {
-    badgeEl.innerText = "กดค้างเพื่อย้อนกลับ...";
-  }
+  // หน่วงเวลา 200ms ก่อนเริ่มขึ้นแถบโหลดสีส้ม เพื่อกันการเผลอแตะระหว่างเลื่อนหน้าจอ
+  activeItemRevertDelayTimer = setTimeout(function() {
+    activeItemRevertDelayTimer = null;
+    if (!activeItemRevertRow) return;
 
-  void rowEl.offsetWidth;
-  rowEl.classList.add("is-holding-revert");
+    var badgeEl = activeItemRevertRow.querySelector(".done-status-badge");
+    if (badgeEl) {
+      badgeEl.innerText = "กดค้างเพื่อย้อนกลับ...";
+    }
 
-  activeItemRevertTimer = setTimeout(function() {
-    cancelRevertDishHold(true);
-    revertSingleDishToActive(orderKey, itemIndex);
-  }, 600);
+    void activeItemRevertRow.offsetWidth;
+    activeItemRevertRow.classList.add("is-holding-revert");
+
+    activeItemRevertTimer = setTimeout(function() {
+      cancelRevertDishHold(true);
+      revertSingleDishToActive(orderKey, itemIndex);
+    }, REVERT_HOLD_FILL_MS);
+  }, REVERT_HOLD_START_DELAY_MS);
 }
 
 function checkRevertDishMove(rowEl, ev) {
-  if (!activeItemRevertTimer || !rowEl || !ev) return;
+  if ((!activeItemRevertDelayTimer && !activeItemRevertTimer) || !rowEl || !ev) return;
   var rect = rowEl.getBoundingClientRect();
-  var margin = 25;
+  var margin = 22;
   var isOutside =
     ev.clientX < rect.left - margin ||
     ev.clientX > rect.right + margin ||
@@ -2272,6 +2288,10 @@ function checkRevertDishMove(rowEl, ev) {
 }
 
 function cancelRevertDishHold(isCompleted, ev) {
+  if (activeItemRevertDelayTimer) {
+    clearTimeout(activeItemRevertDelayTimer);
+    activeItemRevertDelayTimer = null;
+  }
   if (activeItemRevertTimer) {
     clearTimeout(activeItemRevertTimer);
     activeItemRevertTimer = null;
@@ -2324,31 +2344,49 @@ function revertSingleDishToActive(orderKey, itemIndex) {
   }).catch(function() {});
 }
 
-// ==================== กดค้าง 0.6 วินาที เพื่อย้ายรายการไปฝั่ง "บิลรายคน" ====================
+// ==================== กดครั้งแรกยังไม่ขึ้นแถบโหลด กดค้างครั้งที่ 2 ถึงเริ่มขึ้นแถบโหลด (พร้อมหน่วงเวลาเล็กน้อย) ====================
 function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   cancelCompleteDishHold(false);
   didJustCompleteDishHold = false;
 
+  var itemUid = orderKey + "_" + itemIndex;
+  var nowMs = Date.now();
+  var isSecondPressArmed = (armedDishTapState.uid === itemUid && (nowMs - armedDishTapState.at) <= DISH_ARM_WINDOW_MS);
+
+  // กดครั้งแรก: ตั้งสถานะเตรียมพร้อมไว้ก่อน ยังไม่ขึ้นแถบโหลด
+  if (!isSecondPressArmed) {
+    armedDishTapState = { uid: itemUid, at: nowMs };
+    return;
+  }
+
+  // กดครั้งที่ 2: รีเฟรชเวลาเตรียมพร้อม และหน่วงเวลาเล็กน้อยก่อนขึ้นแถบโหลด
+  armedDishTapState = { uid: itemUid, at: nowMs };
   activeDishCompleteRow = rowEl;
   if (ev && ev.pointerId !== undefined) {
     activeDishCompletePointerId = ev.pointerId;
   }
 
-  void rowEl.offsetWidth;
-  rowEl.classList.add("is-holding-complete");
+  activeDishDelayTimer = setTimeout(function() {
+    activeDishDelayTimer = null;
+    if (!activeDishCompleteRow) return;
 
-  activeDishCompleteTimer = setTimeout(function() {
-    didJustCompleteDishHold = true;
-    cancelCompleteDishHold(true);
-    finishSingleDishToBilling(orderKey, itemIndex);
-  }, 600);
+    void activeDishCompleteRow.offsetWidth;
+    activeDishCompleteRow.classList.add("is-holding-complete");
+
+    activeDishCompleteTimer = setTimeout(function() {
+      didJustCompleteDishHold = true;
+      armedDishTapState = { uid: "", at: 0 };
+      cancelCompleteDishHold(true);
+      finishSingleDishToBilling(orderKey, itemIndex);
+    }, DISH_HOLD_FILL_MS);
+  }, DISH_HOLD_START_DELAY_MS);
 }
 
 function checkCompleteDishMove(rowEl, ev) {
-  if (!activeDishCompleteTimer || !rowEl || !ev) return;
+  if ((!activeDishDelayTimer && !activeDishCompleteTimer) || !rowEl || !ev) return;
   var rect = rowEl.getBoundingClientRect();
-  var margin = 24;
+  var margin = 22;
   var isOutside =
     ev.clientX < rect.left - margin ||
     ev.clientX > rect.right + margin ||
@@ -2361,6 +2399,10 @@ function checkCompleteDishMove(rowEl, ev) {
 }
 
 function cancelCompleteDishHold(isCompleted) {
+  if (activeDishDelayTimer) {
+    clearTimeout(activeDishDelayTimer);
+    activeDishDelayTimer = null;
+  }
   if (activeDishCompleteTimer) {
     clearTimeout(activeDishCompleteTimer);
     activeDishCompleteTimer = null;
@@ -2465,6 +2507,7 @@ function markOrderStatus(orderKey, nextStatus) {
 }
 
 // ==================== สร้างแถวรายการในโซน ข้าว (บน) / ก๋วยเตี๋ยว (ล่าง) ====================
+// ฝั่งซ้าย = ชื่อคน + ป้ายคิวปัจจุบัน + เวลา | ฝั่งขวา = ชื่อรายการอาหาร + จำนวน + หมายเหตุ
 function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue) {
   var ord = entry.order;
   var it = entry.item;
@@ -2517,7 +2560,7 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue) {
     onKdsDishRowTap(ord._key, ev);
   };
 
-  var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">คิวปัจจุบัน</span>' : '';
+  var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">ปัจจุบัน</span>' : '';
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
   var batchTagHTML = batchMatchObj
     ? '<span class="batch-match-tag' + (batchMatchObj.type === "fry" ? " is-continuous-fry" : "") + '">' + batchMatchObj.label + '</span>'
@@ -2531,38 +2574,44 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue) {
   if (!grpInfo.isGrouped) {
     originMetaHTML =
       '<div class="kds-origin-meta">' +
-        '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+        '<div class="kds-table-name-line">' +
+          '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+          focusTagHTML +
+        '</div>' +
         timeHTML +
       '</div>';
   } else if (grpInfo.isFirst) {
     originMetaHTML =
       '<div class="kds-origin-meta">' +
-        '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+        '<div class="kds-table-name-line">' +
+          '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+          focusTagHTML +
+        '</div>' +
         '<span class="kds-group-count-pill">' + grpInfo.totalInGroup + ' รายการ</span>' +
         timeHTML +
       '</div>';
   } else {
     originMetaHTML =
       '<div class="kds-origin-meta">' +
+        (focusTagHTML ? '<div class="kds-table-name-line">' + focusTagHTML + '</div>' : '') +
         timeHTML +
       '</div>';
   }
 
   row.innerHTML =
     '<span class="dish-complete-fill"></span>' +
+    originMetaHTML +
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
-        focusTagHTML +
-        '<span class="kds-dish-title">' + dishParts.title + '</span>' +
         batchTagHTML +
+        '<span class="kds-dish-title">' + dishParts.title + '</span>' +
       '</div>' +
       '<div class="kds-dish-qty-line">' +
-        '<span class="kds-dish-qty-unit">' + qtyLineText + '</span>' +
         unreadTagHTML +
+        '<span class="kds-dish-qty-unit">' + qtyLineText + '</span>' +
       '</div>' +
       (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + it.note + '</div>' : '') +
-    '</div>' +
-    originMetaHTML;
+    '</div>';
 
   if (isUnread && unreadCardObserver) {
     unreadCardObserver.observe(row);
@@ -2666,7 +2715,7 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
 
   var hasPending = customerGroup.pendingCount > 0;
   var card = document.createElement("div");
-  card.className = "order-card" + (hasPending ? " has-pending-items" : "");
+  card.className = "order-card" + (hasPending ? " has-pending-items" : " is-all-completed");
 
   if (paletteObj && paletteObj.accent) {
     card.style.setProperty("--card-header-bg", paletteObj.accent);
