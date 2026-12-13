@@ -36,7 +36,7 @@ html, body {
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   margin: 0;
-  padding: 14px 14px calc(120px + env(safe-area-inset-bottom, 0px)) 14px;
+  padding: 14px 14px calc(134px + env(safe-area-inset-bottom, 0px)) 14px;
   background: var(--bg);
   color: var(--text-primary);
   font-size: 19px;
@@ -49,42 +49,54 @@ body.modal-open {
   touch-action: none;
 }
 
-/* ==================== ไอคอนดึงลงเพื่อรีเฟรชแบบมินิมอลไม่มีข้อความ (สไตล์ Facebook) ==================== */
-.pull-refresh-icon-pill {
-  position: fixed;
-  top: -56px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 950;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #14171c;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
-  display: inline-flex;
+/* ==================== ช่องดึงลงเพื่อรีเฟรชแบบดันเนื้อหาลง (ไม่ลอยบังกล่องด้านบน) ==================== */
+.pull-refresh-slot {
+  width: 100%;
+  height: 0px;
+  overflow: hidden;
+  display: flex;
   align-items: center;
   justify-content: center;
-  transition: top 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
-  opacity: 0;
   pointer-events: none;
 }
 
-.pull-refresh-icon-pill.is-visible {
+.pull-refresh-slot.is-snapping {
+  transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pull-refresh-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(0.6);
+  opacity: 0;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+
+.pull-refresh-slot.is-active .pull-refresh-circle {
   opacity: 1;
+}
+
+.pull-refresh-slot.is-ready .pull-refresh-circle {
+  color: #0866ff;
 }
 
 .pull-refresh-svg {
   transition: transform 0.16s ease;
 }
 
-.pull-refresh-icon-pill.is-ready .pull-refresh-svg {
+.pull-refresh-slot.is-ready .pull-refresh-svg {
   transform: rotate(180deg);
-  color: #0866ff;
 }
 
-.pull-refresh-icon-pill.is-refreshing .pull-refresh-svg {
+.pull-refresh-slot.is-refreshing .pull-refresh-svg {
   animation: spinPtr 0.65s linear infinite;
   color: #0866ff;
 }
@@ -609,7 +621,7 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* ==================== แถบเมนูแคปซูลลอยด้านล่างสไตล์ Facebook ==================== */
+/* ==================== แถบเมนูแคปซูลเต็มความกว้างหน้าจอ สัดส่วนตามภาพตัวอย่าง ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -619,43 +631,46 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px)) 16px;
+  padding: 8px 14px calc(24px + env(safe-area-inset-bottom, 0px)) 14px;
   pointer-events: none;
 }
 
 .fb-floating-pill-bar {
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
   padding: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .fb-nav-pill {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 96px;
-  height: 48px;
+  gap: 3px;
+  width: 100%;
+  height: 58px;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: #4b5563;
+  color: #1c1e21;
   cursor: pointer;
   font-family: inherit;
   transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease;
 }
 
 .fb-nav-pill:active {
-  transform: scale(0.94);
+  transform: scale(0.97);
 }
 
 .fb-nav-pill.active {
@@ -668,30 +683,35 @@ h1 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
 }
 
-.fb-nav-badge {
+.fb-nav-label {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+/* ป้ายตัวเลขสีแดงสดที่ไอคอนกำลังทำ */
+.fb-nav-badge-red {
   position: absolute;
-  top: -7px;
-  right: -14px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  top: -6px;
+  right: -16px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #334155;
+  background: #dc2626;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 2px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(220, 38, 38, 0.35);
   font-variant-numeric: tabular-nums;
-}
-
-.fb-nav-pill.active .fb-nav-badge {
-  background: #0866ff;
-  color: #ffffff;
 }
 
 /* พื้นที่จัดวาง 2 จอบน-ล่าง */
@@ -952,12 +972,14 @@ h1 {
   gap: 8px;
 }
 
-/* ==================== การ์ดบิลในหน้า "บิลรายคน" (กดค้างที่เมนูเพื่อย้อนกลับได้ทันที) ==================== */
+/* ==================== การ์ดบิลในหน้า "บิลรายคน" (หัวข้อวันที่จัดกึ่งกลาง + สรุปคนและจานรวม) ==================== */
 .date-group-header {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: var(--kds-radius);
@@ -973,23 +995,26 @@ h1 {
   background: #fffcf7;
 }
 
-.date-group-left {
+.date-group-center-wrap {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .date-group-count {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--orange-dark);
   background: var(--orange-soft);
-  padding: 2px 10px;
+  border: 1px solid #fde68a;
+  padding: 3px 12px;
   border-radius: 4px;
 }
 
 .date-group-toggle-hint {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1280,7 +1305,7 @@ h1 {
 
 @media (max-width: 560px) {
   body {
-    padding: 10px 10px calc(116px + env(safe-area-inset-bottom, 0px)) 10px;
+    padding: 10px 10px calc(130px + env(safe-area-inset-bottom, 0px)) 10px;
     font-size: 17px;
   }
   .topbar {
@@ -1302,11 +1327,10 @@ h1 {
     height: 34px;
   }
   .fb-floating-dock-wrap {
-    padding: 6px 12px calc(26px + env(safe-area-inset-bottom, 0px)) 12px;
+    padding: 6px 10px calc(26px + env(safe-area-inset-bottom, 0px)) 10px;
   }
   .fb-nav-pill {
-    width: 88px;
-    height: 46px;
+    height: 56px;
   }
   .kds-zone-header {
     padding: 11px 14px;
