@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+  <!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8">
@@ -16,13 +16,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 </head>
 <body onselectstart="return false;" oncontextmenu="return false;">
-  <!-- ช่องดึงลงเพื่อรีเฟรชแบบดันเนื้อหาลง (ไม่ลอยบังกล่องด้านบน) -->
+  <!-- ช่องดึงลงเพื่อรีเฟรชแบบไอคอนวงกลมโปรเกรสสมัยใหม่ -->
   <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
     <div id="pullRefreshCircle" class="pull-refresh-circle">
-      <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="23 4 23 10 17 10"></polyline>
-        <polyline points="1 20 1 14 7 14"></polyline>
-        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+      <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.16" stroke-width="2.6"></circle>
+        <path id="pullRefreshArc" d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
       </svg>
     </div>
   </div>
@@ -52,7 +51,7 @@
       </div>
     </div>
 
-    <!-- พื้นที่แสดงผลหลัก (รองรับปัดซ้าย-ขวาเพื่อสลับหน้าวนลูป) -->
+    <!-- พื้นที่แสดงผลหลัก -->
     <div id="ordersGrid" class="orders-grid">
       <div class="empty-state">
         <div class="empty-icon">⏳</div>
@@ -61,12 +60,12 @@
     </div>
   </div>
 
-  <!-- แถบเมนูแคปซูลเต็มความกว้างหน้าจอ สัดส่วนตามภาพตัวอย่าง -->
+  <!-- แถบเมนูแคปซูลด้านล่าง (ปรับความสูงให้เพรียวพอดี) -->
   <div class="fb-floating-dock-wrap">
     <div class="fb-floating-pill-bar" role="tablist" aria-label="เลือกโหมดหน้าจอ">
       <button type="button" class="fb-nav-pill active" data-filter="active" onclick="setFilter('active', this, true)">
         <span class="fb-nav-icon-wrap">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12h18"></path>
             <path d="M4 12a8 8 0 0 0 16 0"></path>
             <path d="M9 5c0-1.5 1-2 1-3"></path>
@@ -79,7 +78,7 @@
 
       <button type="button" class="fb-nav-pill" data-filter="done" onclick="setFilter('done', this, true)">
         <span class="fb-nav-icon-wrap">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="8" y1="13" x2="16" y2="13"></line>
@@ -99,7 +98,7 @@
         <button type="button" class="btn-close-modal" onclick="closeSettingsModal()">ปิด</button>
       </div>
 
-      <!-- กล่องที่ 1: รวมสวิตช์หมวดอาหาร + อ่านอัตโนมัติ + เรียกชื่อคนตอนอ่านรวมไว้ด้วยกัน -->
+      <!-- กล่องที่ 1: สวิตช์เปิด-ปิด (สลับ เรียกชื่อคนตอนอ่านรวม ขึ้นก่อน อ่านรายการอัตโนมัติ) -->
       <div class="settings-section-box">
         <div class="settings-toggle-row">
           <div class="toggle-text-col">
@@ -125,22 +124,22 @@
 
         <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
           <div class="toggle-text-col">
-            <span class="toggle-title">อ่านรายการอัตโนมัติ (Auto-Play)</span>
-            <span class="toggle-desc">เตือน 1 ครั้งแล้วพูดชื่อโต๊ะและเมนูต่อทันที</span>
+            <span class="toggle-title">เรียกชื่อคนตอนอ่านรวม</span>
+            <span class="toggle-desc">พูดชื่อลูกค้าต่อท้ายเมนูเมื่อกดอ่านรายการรวม</span>
           </div>
-          <label class="switch-pill" aria-label="เปิดปิดอ่านรายการอัตโนมัติ">
-            <input type="checkbox" id="autoPlayToggle" onchange="onAutoPlayToggleChange(this.checked)">
+          <label class="switch-pill" aria-label="เปิดปิดการเรียกชื่อคนตอนอ่านรวม">
+            <input type="checkbox" id="speakZoneCustomerToggle" onchange="onSpeakZoneCustomerToggleChange(this.checked)">
             <span class="switch-slider"></span>
           </label>
         </div>
 
         <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
           <div class="toggle-text-col">
-            <span class="toggle-title">เรียกชื่อคนตอนอ่านรวม</span>
-            <span class="toggle-desc">พูดชื่อลูกค้าต่อท้ายเมนูเมื่อกดอ่านรายการรวม</span>
+            <span class="toggle-title">อ่านรายการอัตโนมัติ (Auto-Play)</span>
+            <span class="toggle-desc">เตือน 1 ครั้งแล้วพูดชื่อโต๊ะและเมนูต่อทันที</span>
           </div>
-          <label class="switch-pill" aria-label="เปิดปิดการเรียกชื่อคนตอนอ่านรวม">
-            <input type="checkbox" id="speakZoneCustomerToggle" checked onchange="onSpeakZoneCustomerToggleChange(this.checked)">
+          <label class="switch-pill" aria-label="เปิดปิดอ่านรายการอัตโนมัติ">
+            <input type="checkbox" id="autoPlayToggle" onchange="onAutoPlayToggleChange(this.checked)">
             <span class="switch-slider"></span>
           </label>
         </div>
@@ -204,7 +203,7 @@
 
         <div class="settings-version-row" style="padding-top: 8px; border-top: 1px solid var(--border);">
           <span>เวอร์ชันหน้าจอครัว</span>
-          <span id="appVersionBadge" class="version-code-badge">YT-1213-0927-C</span>
+          <span id="appVersionBadge" class="version-code-badge">YT-1213-0945-V</span>
         </div>
       </div>
     </div>
