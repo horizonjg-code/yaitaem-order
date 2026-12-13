@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 19, 46, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 20, 12, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -2080,6 +2080,7 @@ function buildOrderSpeechPhrases(targetOrder, isAutoIncoming) {
 function buildZoneSpeechPhrases(zoneType) {
   var todayKey = getTodayDateKey();
   var zoneEntries = [];
+  var totalZoneQty = 0;
 
   var fifoOrders = allOrders.slice().sort(function(a, b) {
     return (a.createdAt || 0) - (b.createdAt || 0);
@@ -2094,6 +2095,7 @@ function buildZoneSpeechPhrases(zoneType) {
       var cat = detectDishCategory(items[j]);
       if (cat === zoneType) {
         zoneEntries.push({ order: ord, item: items[j] });
+        totalZoneQty += Number(items[j].qty) || 1;
       }
     }
   }
@@ -2101,8 +2103,8 @@ function buildZoneSpeechPhrases(zoneType) {
   if (zoneEntries.length === 0) return [];
 
   var zoneHeader = zoneType === "noodle"
-    ? ("รายการก๋วยเตี๋ยวทั้งหมด " + zoneEntries.length + " รายการ")
-    : ("รายการข้าวทั้งหมด " + zoneEntries.length + " รายการ");
+    ? ("รายการก๋วยเตี๋ยวทั้งหมด " + totalZoneQty + " รายการ")
+    : ("รายการข้าวทั้งหมด " + totalZoneQty + " รายการ");
 
   var itemTexts = [];
   for (var k = 0; k < zoneEntries.length; k++) {
@@ -2748,10 +2750,10 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
   var panel = document.createElement("div");
   panel.className = "kds-zone-panel " + (zoneType === "noodle" ? "zone-noodle" : "zone-rice");
 
-  var remainingCount = 0;
+  var remainingQtyTotal = 0;
   for (var c = 0; c < entriesList.length; c++) {
     if (!Boolean(entriesList[c].item.done)) {
-      remainingCount += 1;
+      remainingQtyTotal += Number(entriesList[c].item.qty) || 1;
     }
   }
 
@@ -2764,10 +2766,10 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
       '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>' +
     '</svg>';
 
-  var countSpeakBtnHTML = remainingCount > 0
+  var countSpeakBtnHTML = remainingQtyTotal > 0
     ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
         speakerWaveSVG +
-        '<span>' + remainingCount + ' รายการ</span>' +
+        '<span>' + remainingQtyTotal + ' รายการ</span>' +
       '</button>'
     : '<button type="button" class="btn-zone-count-speak" disabled><span>0 รายการ</span></button>';
 
@@ -3006,11 +3008,30 @@ function renderOrders() {
     }
   }
 
+  var totalActiveUnits = 0;
+  for (var aIdx = 0; aIdx < activeTodayList.length; aIdx++) {
+    var aOrd = activeTodayList[aIdx];
+    if (aOrd.isPaperBill) {
+      totalActiveUnits += 1;
+      continue;
+    }
+    var aItems = Array.isArray(aOrd.items) ? aOrd.items : [];
+    var hasPendingDish = false;
+    for (var dIdx = 0; dIdx < aItems.length; dIdx++) {
+      if (!Boolean(aItems[dIdx].done)) {
+        totalActiveUnits += Number(aItems[dIdx].qty) || 1;
+        hasPendingDish = true;
+      }
+    }
+    if (!hasPendingDish && aItems.length === 0) {
+      totalActiveUnits += 1;
+    }
+  }
+
   var countActiveEl = document.getElementById("countActive");
   if (countActiveEl) {
-    var activeCountNum = activeTodayList.length;
-    countActiveEl.innerText = activeCountNum;
-    countActiveEl.classList.toggle("is-hidden", activeCountNum <= 0);
+    countActiveEl.innerText = totalActiveUnits;
+    countActiveEl.classList.toggle("is-hidden", totalActiveUnits <= 0);
   }
   updateClearDoneButtonState();
 
