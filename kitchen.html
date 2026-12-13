@@ -49,12 +49,6 @@
       </div>
     </div>
 
-    <!-- ตัวกรอง 2 หัวข้อ: กำลังทำ / บิลรายคน -->
-    <div class="filter-bar">
-      <button type="button" class="filter-btn active" data-filter="active" onclick="setFilter('active', this)">กำลังทำ (<span id="countActive">0</span>)</button>
-      <button type="button" class="filter-btn" data-filter="done" onclick="setFilter('done', this)">บิลรายคน (<span id="countDone">0</span>)</button>
-    </div>
-
     <!-- พื้นที่แสดงผลหลัก (แบ่ง 2 โซนบน-ล่าง ข้าว / ก๋วยเตี๋ยว) -->
     <div id="ordersGrid" class="orders-grid">
       <div class="empty-state">
@@ -64,12 +58,44 @@
     </div>
   </div>
 
+  <!-- แถบตัวกรองล็อกติดด้านล่างสุดของหน้าจอเสมอ -->
+  <div class="bottom-filter-dock">
+    <div class="filter-bar">
+      <button type="button" class="filter-btn active" data-filter="active" onclick="setFilter('active', this)">กำลังทำ (<span id="countActive">0</span>)</button>
+      <button type="button" class="filter-btn" data-filter="done" onclick="setFilter('done', this)">บิลรายคน (<span id="countDone">0</span>)</button>
+    </div>
+  </div>
+
   <!-- หน้าต่างตั้งค่าจอครัว -->
   <div id="settingsModalBackdrop" class="settings-modal-backdrop" onclick="onSettingsBackdropClick(event)">
     <div class="settings-modal-card" onclick="event.stopPropagation()">
       <div class="settings-modal-header">
         <h2 class="settings-modal-title">ตั้งค่าจอครัว</h2>
         <button type="button" class="btn-close-modal" onclick="closeSettingsModal()">ปิด</button>
+      </div>
+
+      <div class="settings-section-box">
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">แสดงหมวดข้าว</span>
+            <span class="toggle-desc">เปิดแสดงรายการอาหารโซนข้าวบนหน้าจอ</span>
+          </div>
+          <label class="switch-pill" aria-label="เปิดปิดการแสดงหมวดข้าว">
+            <input type="checkbox" id="showRiceZoneToggle" checked onchange="onZoneVisibilityToggleChange('rice', this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
+          <div class="toggle-text-col">
+            <span class="toggle-title">แสดงหมวดก๋วยเตี๋ยว</span>
+            <span class="toggle-desc">เปิดแสดงรายการอาหารโซนก๋วยเตี๋ยวบนหน้าจอ</span>
+          </div>
+          <label class="switch-pill" aria-label="เปิดปิดการแสดงหมวดก๋วยเตี๋ยว">
+            <input type="checkbox" id="showNoodleZoneToggle" checked onchange="onZoneVisibilityToggleChange('noodle', this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
       </div>
 
       <div class="settings-section-box">
@@ -145,7 +171,7 @@
 
         <div class="settings-version-row" style="padding-top: 8px; border-top: 1px solid var(--border);">
           <span>เวอร์ชันหน้าจอครัว</span>
-          <span id="appVersionBadge" class="version-code-badge">YT-1213-0802-M</span>
+          <span id="appVersionBadge" class="version-code-badge">YT-1213-0814-V</span>
         </div>
       </div>
     </div>
