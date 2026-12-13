@@ -35,6 +35,130 @@ var isFlushingQueue = false;
 var currentPreviewImgUrl = "";
 var adminSyncTimer = null;
 var isSendingTestOrders = false;
+var storeSoundEnabled = true;
+var userMutedStoreSound = false;
+var hasPlayedWelcomeSound = false;
+var sharedAudioCtx = null;
+
+// ==================== เสียงต้อนรับ + ปุ่มเสียงสไตล์ครัว + เสียงตอนส่งออเดอร์ ====================
+function getOrCreateStoreAudioCtx() {
+  var AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtxClass) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtxClass();
+  }
+  return sharedAudioCtx;
+}
+
+function updateStoreSoundUI() {
+  var btn = document.getElementById('soundToggleBtn');
+  if (!btn) return;
+  btn.classList.toggle('is-sound-on', Boolean(storeSoundEnabled));
+  btn.classList.toggle('is-sound-off', !storeSoundEnabled);
+  btn.setAttribute('title', storeSoundEnabled ? 'เปิดเสียงอยู่ (แตะเพื่อปิดเสียง)' : 'ปิดเสียงอยู่ (แตะเพื่อเปิดเสียง)');
+  btn.setAttribute('aria-label', storeSoundEnabled ? 'เปิดเสียงอยู่ แตะเพื่อปิดเสียง' : 'ปิดเสียงอยู่ แตะเพื่อเปิดเสียง');
+}
+
+function playYayTaemWelcomeChime(forcePlay) {
+  if (!storeSoundEnabled) return;
+  if (hasPlayedWelcomeSound && !forcePlay) return;
+  try {
+    var ctx = getOrCreateStoreAudioCtx();
+    if (!ctx) return;
+
+    var runChime = function() {
+      hasPlayedWelcomeSound = true;
+      var now = ctx.currentTime + 0.01;
+      var notes = [
+        { freq: 523.25, time: 0.00, dur: 0.22, vol: 0.18 },
+        { freq: 659.25, time: 0.11, dur: 0.22, vol: 0.18 },
+        { freq: 783.99, time: 0.22, dur: 0.24, vol: 0.20 },
+        { freq: 1046.50, time: 0.34, dur: 0.45, vol: 0.22 }
+      ];
+
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i];
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.freq, now + n.time);
+        gain.gain.setValueAtTime(0.0001, now + n.time);
+        gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.time);
+        osc.stop(now + n.time + n.dur + 0.03);
+      }
+    };
+
+    if (ctx.state === 'running') {
+      runChime();
+    } else if (typeof ctx.resume === 'function') {
+      ctx.resume().then(runChime).catch(function() {});
+    }
+  } catch (e) {}
+}
+
+function playOrderSentChime() {
+  if (!storeSoundEnabled) return;
+  try {
+    var ctx = getOrCreateStoreAudioCtx();
+    if (!ctx) return;
+
+    var runSentTone = function() {
+      var now = ctx.currentTime + 0.01;
+      var tones = [
+        { freq: 587.33, start: 0.00, dur: 0.13, vol: 0.22 },
+        { freq: 880.00, start: 0.10, dur: 0.28, vol: 0.26 }
+      ];
+      for (var d = 0; d < tones.length; d++) {
+        var dt = tones[d];
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(dt.freq, now + dt.start);
+        gain.gain.setValueAtTime(0.0001, now + dt.start);
+        gain.gain.exponentialRampToValueAtTime(dt.vol, now + dt.start + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dt.start + dt.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + dt.start);
+        osc.stop(now + dt.start + dt.dur + 0.02);
+      }
+    };
+
+    if (ctx.state === 'running') {
+      runSentTone();
+    } else if (typeof ctx.resume === 'function') {
+      ctx.resume().then(runSentTone).catch(function() {});
+    }
+  } catch (e) {}
+}
+
+function toggleStoreSound() {
+  if (!storeSoundEnabled) {
+    storeSoundEnabled = true;
+    userMutedStoreSound = false;
+    updateStoreSoundUI();
+    playYayTaemWelcomeChime(true);
+  } else {
+    storeSoundEnabled = false;
+    userMutedStoreSound = true;
+    updateStoreSoundUI();
+  }
+}
+
+['touchstart', 'pointerdown', 'click'].forEach(function(evtName) {
+  document.addEventListener(evtName, function onFirstUserInteraction(ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) return;
+    if (!userMutedStoreSound && !hasPlayedWelcomeSound) {
+      storeSoundEnabled = true;
+      updateStoreSoundUI();
+      playYayTaemWelcomeChime(false);
+    }
+  }, { passive: true, once: true });
+});
 
 // ==================== จัดการสถานะปุ่มบันทึกการตั้งค่า ====================
 function setAdminSaveButtonDirty(isDirty) {
@@ -66,19 +190,21 @@ var cachedDockEl = null;
 var DOCK_IDLE_HIDE_DELAY_MS = 2750;
 
 function playElasticStretchTick(stepLevel) {
-  if (!sharedAudioCtx) return;
+  if (!storeSoundEnabled) return;
+  var ctx = getOrCreateStoreAudioCtx();
+  if (!ctx) return;
   try {
-    if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
     }
-    var now = sharedAudioCtx.currentTime + 0.002;
-    var masterGain = sharedAudioCtx.createGain();
+    var now = ctx.currentTime + 0.002;
+    var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.18, now);
-    masterGain.connect(sharedAudioCtx.destination);
+    masterGain.connect(ctx.destination);
 
     var baseFreq = 280 + (stepLevel * 85);
-    var osc = sharedAudioCtx.createOscillator();
-    var g = sharedAudioCtx.createGain();
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
     osc.type = "sine";
     osc.frequency.setValueAtTime(baseFreq, now);
     osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.28, now + 0.048);
@@ -95,19 +221,17 @@ function playElasticStretchTick(stepLevel) {
 }
 
 function playRefreshChimeTone() {
+  if (!storeSoundEnabled) return;
   try {
-    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!sharedAudioCtx) {
-      sharedAudioCtx = new AudioContextClass();
+    var ctx = getOrCreateStoreAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume();
     }
-    if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume();
-    }
-    var now = sharedAudioCtx.currentTime + 0.005;
-    var masterGain = sharedAudioCtx.createGain();
+    var now = ctx.currentTime + 0.005;
+    var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.26, now);
-    masterGain.connect(sharedAudioCtx.destination);
+    masterGain.connect(ctx.destination);
 
     var notes = [
       { freq: 523.25, start: 0.00, dur: 0.10, vol: 0.42 },
@@ -115,8 +239,8 @@ function playRefreshChimeTone() {
     ];
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
-      var osc = sharedAudioCtx.createOscillator();
-      var g = sharedAudioCtx.createGain();
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(n.freq, now + n.start);
       g.gain.setValueAtTime(0.0001, now + n.start);
@@ -343,6 +467,7 @@ function openCartFocusView() {
     deselectMenuToInitial(false, false);
   }
   isCartFocusMode = true;
+  document.body.classList.remove("customizing-menu");
   document.body.classList.add("cart-focus-mode");
   var focusBar = document.getElementById("cartFocusBar");
   if (focusBar) focusBar.style.display = "flex";
@@ -357,7 +482,6 @@ function exitCartFocusView() {
   if (focusBar) focusBar.style.display = "none";
   renderMenuGrid();
   renderCart();
-  renderHistory();
   showBottomDockNow();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -785,7 +909,7 @@ function sendRandomTestOrdersToKitchen() {
     var orderType = orderTypes[Math.floor(Math.random() * orderTypes.length)];
     var portionSize = sizeList[Math.floor(Math.random() * sizeList.length)];
     var spicy = spicyList[Math.floor(Math.random() * spicyList.length)];
-    var qty = Math.floor(Math.random() * 3) + 1; // 1-3 ต่อรายการ
+    var qty = Math.floor(Math.random() * 3) + 1;
 
     var params = {
       menuId: menuObj.id,
@@ -825,13 +949,11 @@ function sendRandomTestOrdersToKitchen() {
     return itemObj;
   }
 
-  // สุ่มจำนวนคนสั่ง 1 ถึง 5 คน (ไม่เกิน 5 คน)
   var personCount = Math.floor(Math.random() * 5) + 1;
   var todayKey = getTodayDateKey();
   var nowMs = Date.now();
-  var maxWindowMs = 30 * 60 * 1000; // ย้อนหลังไม่เกิน 30 นาที และไม่เกินเวลาปัจจุบันจริง
+  var maxWindowMs = 30 * 60 * 1000;
 
-  // สุ่มออฟเซ็ตเวลา (0 ถึง 30 นาที) ให้แต่ละคนได้เวลาแตกต่างกันและไม่เกินเวลาปัจจุบัน
   var offsets = [];
   for (var p = 0; p < personCount; p++) {
     offsets.push(Math.floor(Math.random() * (maxWindowMs + 1)));
@@ -853,9 +975,7 @@ function sendRandomTestOrdersToKitchen() {
     var customerName = sampleCustomers[o % sampleCustomers.length];
     var batchId = "test_" + nowMs + "_" + o + "_" + Math.floor(Math.random() * 10000);
 
-    // แต่ละคนสั่งได้ไม่เกิน 3 รายการ (1-3 รายการ)
     var itemsForPerson = Math.floor(Math.random() * 3) + 1;
-    // สุ่มรูปแบบของคนนี้: ข้าวอย่างเดียว / ก๋วยเตี๋ยวอย่างเดียว / ผสมทั้งสองอย่าง
     var mixMode = Math.floor(Math.random() * 3);
     var billItems = [];
 
@@ -866,7 +986,6 @@ function sendRandomTestOrdersToKitchen() {
       } else if (mixMode === 1 && noodleMenus.length > 0) {
         chosenMenu = noodleMenus[Math.floor(Math.random() * noodleMenus.length)];
       } else if (mixMode === 2 && riceMenus.length > 0 && noodleMenus.length > 0) {
-        // ให้มีอย่างน้อย 1 ข้าว และ 1 ก๋วยเตี๋ยวเมื่อสุ่มได้ทั้งสองอย่าง
         if (k === 0) {
           chosenMenu = riceMenus[Math.floor(Math.random() * riceMenus.length)];
         } else if (k === 1) {
@@ -997,8 +1116,8 @@ function getPatternNodeCenterInPad(numStr) {
   if (!padEl || !btnEl) return null;
   var padRect = padEl.getBoundingClientRect();
   var btnRect = btnEl.getBoundingClientRect();
-  var scaleX = 240 / Math.max(1, padRect.width);
-  var scaleY = 240 / Math.max(1, padRect.height);
+  var scaleX = 288 / Math.max(1, padRect.width);
+  var scaleY = 288 / Math.max(1, padRect.height);
   return {
     x: (btnRect.left - padRect.left + btnRect.width / 2) * scaleX,
     y: (btnRect.top - padRect.top + btnRect.height / 2) * scaleY
@@ -1051,7 +1170,7 @@ function findPatternNodeAtClientPoint(clientX, clientY) {
   var nodes = document.querySelectorAll('#patternGrid .pattern-node-btn');
   for (var i = 0; i < nodes.length; i++) {
     var rect = nodes[i].getBoundingClientRect();
-    var hitPad = 8;
+    var hitPad = 4;
     if (
       clientX >= rect.left - hitPad &&
       clientX <= rect.right + hitPad &&
@@ -1081,7 +1200,7 @@ function addPatternNodeByEl(nodeEl, pointerSvgPt) {
       patternSuccessTimer = setTimeout(function() {
         closeAdminLoginModal();
         openAdminPanelModal();
-      }, 140);
+      }, 120);
     }
   }
 }
@@ -1091,8 +1210,8 @@ function clientToPatternSvgPoint(clientX, clientY) {
   if (!padEl) return null;
   var rect = padEl.getBoundingClientRect();
   return {
-    x: ((clientX - rect.left) / Math.max(1, rect.width)) * 240,
-    y: ((clientY - rect.top) / Math.max(1, rect.height)) * 240
+    x: ((clientX - rect.left) / Math.max(1, rect.width)) * 288,
+    y: ((clientY - rect.top) / Math.max(1, rect.height)) * 288
   };
 }
 
@@ -1140,17 +1259,18 @@ function onPatternPointerUp(ev) {
     activePatternPointerId = null;
   }
 
-  updatePatternBoltLine(null);
-
   var expectedCode = String(adminConfig.patternCode || "123568").trim();
   var currentCode = patternSequence.join("");
   if (currentCode.length > 0 && currentCode !== expectedCode) {
+    updatePatternBoltLine(null);
     if (padEl) padEl.classList.add('is-error');
     var errEl = document.getElementById('adminPassErrorMsg');
     if (errEl) errEl.style.display = 'block';
     patternErrorResetTimer = setTimeout(function() {
       resetPatternLockState();
-    }, 650);
+    }, 550);
+  } else {
+    resetPatternLockState();
   }
 }
 
@@ -1244,6 +1364,20 @@ function toggleAdminTelegram() {
   setAdminSaveButtonDirty(false);
 }
 
+function updateAdminIngredientGroupCountLabel() {
+  var titleEl = document.getElementById('adminIngredientGroupTitle');
+  if (!titleEl) return;
+  var ingChecks = document.querySelectorAll('#adminIngredientGroupContainer input[type="checkbox"]');
+  var totalCount = ingChecks.length;
+  var enabledCount = 0;
+  for (var i = 0; i < ingChecks.length; i++) {
+    if (!ingChecks[i].disabled && ingChecks[i].checked) {
+      enabledCount++;
+    }
+  }
+  titleEl.innerText = "กลุ่มวัตถุดิบ (" + enabledCount + "/" + totalCount + ")";
+}
+
 function updateAdminKaicheekVisibilityInModal(kaicheekActive) {
   var ingChips = document.querySelectorAll('#adminIngredientGroupContainer .admin-ing-chip');
   for (var i = 0; i < ingChips.length; i++) {
@@ -1278,6 +1412,7 @@ function updateAdminKaicheekVisibilityInModal(kaicheekActive) {
       }
     }
   }
+  updateAdminIngredientGroupCountLabel();
 }
 
 function syncAdminIngredientsFromMenus() {
@@ -1318,6 +1453,7 @@ function syncAdminIngredientsFromMenus() {
       ingChk.checked = anyMenuChecked;
     }
   }
+  updateAdminIngredientGroupCountLabel();
 }
 
 function syncAdminDraftMenusFromIngredients() {
@@ -1362,6 +1498,7 @@ function syncAdminDraftMenusFromIngredients() {
       chk.removeAttribute('data-auto-closed');
     }
   }
+  updateAdminIngredientGroupCountLabel();
 }
 
 function buildAdminImageGuideText() {
@@ -1544,6 +1681,7 @@ function openAdminPanelModal() {
   syncAdminDraftMenusFromIngredients();
   syncAdminIngredientsFromMenus();
   updateAdminKaicheekVisibilityInModal(isKaicheekActiveToday());
+  updateAdminIngredientGroupCountLabel();
   document.getElementById('adminImgGuideList').innerText = buildAdminImageGuideText();
   setAdminSaveButtonDirty(false);
   document.getElementById('adminPanelModal').style.display = 'flex';
@@ -2363,17 +2501,6 @@ function getTodayDateKey() {
   return y + "-" + m + "-" + day;
 }
 
-function formatThaiDateLabel(dateKey) {
-  if (!dateKey || dateKey === "ไม่ระบุวันที่") return "วันก่อนหน้า";
-  var parts = dateKey.split("-");
-  if (parts.length !== 3) return dateKey;
-  var months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-  var day = parseInt(parts[2], 10);
-  var mIdx = parseInt(parts[1], 10) - 1;
-  var thaiYear = parseInt(parts[0], 10) + 543;
-  return day + " " + (months[mIdx] || parts[1]) + " " + thaiYear;
-}
-
 function setCookieFallback(key, value) {
   try {
     var expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
@@ -2459,16 +2586,6 @@ function loadAllHistory() {
       orderedItems = parsed.items;
     }
   } catch (e) {}
-}
-
-function toggleCartHistoryDrawer() {
-  showCartHistory = !showCartHistory;
-  renderHistory();
-}
-
-function togglePastHistory() {
-  showPastHistory = !showPastHistory;
-  renderHistory();
 }
 
 function showThaiAlert(message, onClose) {
@@ -3208,6 +3325,7 @@ function getCartCountForMenuId(menuId) {
   return count;
 }
 
+// ==================== เรียงเมนูที่หมดชั่วคราวไว้ล่างสุดเสมอ ====================
 function renderMenuGrid() {
   var grid = document.getElementById('menuGrid');
   grid.innerHTML = "";
@@ -3221,14 +3339,22 @@ function renderMenuGrid() {
 
     matchedEntries.push({
       item: item,
-      origIndex: i
+      origIndex: i,
+      isAvailable: isMenuAvailableToday(item)
     });
   }
+
+  matchedEntries.sort(function(a, b) {
+    if (a.isAvailable !== b.isAvailable) {
+      return a.isAvailable ? -1 : 1;
+    }
+    return a.origIndex - b.origIndex;
+  });
 
   for (var m = 0; m < matchedEntries.length; m++) {
     var item = matchedEntries[m].item;
     var enabledByAdmin = isMenuEnabledByAdmin(item);
-    var availableToday = isMenuAvailableToday(item);
+    var availableToday = matchedEntries[m].isAvailable;
     var isSelected = availableToday && selectedMenuObj && selectedMenuObj.id === item.id;
     var inCartCount = getCartCountForMenuId(item.id);
     var isLastClosed = !selectedMenuObj && availableToday && lastClosedMenuName && item.name === lastClosedMenuName;
@@ -3370,6 +3496,7 @@ function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
 
   selectedMenuObj = null;
   editingCartIndex = -1;
+  document.body.classList.remove("customizing-menu");
   updateEditModeUI();
   clearAllOptionSelections();
 
@@ -3388,7 +3515,6 @@ function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
   }
   renderMenuGrid();
   renderCart();
-  renderHistory();
 
   if (scrollToMenuStart && !isCartFocusMode) {
     var menuAnchor = document.getElementById('menuSectionAnchor');
@@ -3408,6 +3534,7 @@ function jumpToCartBox() {
 function openMenuCustomization(targetObj, isEditMode) {
   isCartFocusMode = false;
   document.body.classList.remove("cart-focus-mode");
+  document.body.classList.add("customizing-menu");
   var focusBar = document.getElementById("cartFocusBar");
   if (focusBar) focusBar.style.display = "none";
 
@@ -3424,7 +3551,6 @@ function openMenuCustomization(targetObj, isEditMode) {
 
   document.getElementById('menuSubOptions').style.display = 'block';
   renderCart();
-  renderHistory();
 
   renderIngredientOptions(selectedMenuObj);
   renderNoodleOptions(selectedMenuObj);
@@ -3630,6 +3756,7 @@ function updateCartItemQty(index, delta, ev) {
 
 function initApp() {
   loadAdminConfig();
+  updateStoreSoundUI();
   setupPullToRefresh();
   setupDockAutoHideOnScroll();
   initPromoCarousel();
@@ -3638,12 +3765,12 @@ function initApp() {
   loadPersistedCart();
   loadAllHistory();
   renderCart();
-  renderHistory();
 
   renderMenuGrid();
   applyShopClosedUI();
   flushPendingOrders();
 
+  playYayTaemWelcomeChime(false);
   syncAdminConfigFromServer();
   startAdminConfigPolling();
 }
@@ -3659,7 +3786,6 @@ document.addEventListener("visibilitychange", function() {
     syncAdminConfigFromServer();
     renderMenuGrid();
     renderCart();
-    renderHistory();
     if (!selectedMenuObj && !adminConfig.shopClosed && !isCartFocusMode) startPromoAutoPlay();
   } else {
     stopPromoAutoPlay();
@@ -3941,10 +4067,11 @@ function renderCart() {
 
   if (floatingDock && floatingCountEl) {
     floatingCountEl.innerText = String(totalItems);
-    floatingDock.style.display = isCartFocusMode ? 'none' : 'flex';
+    floatingCountEl.classList.toggle('is-hidden', totalItems <= 0);
+    floatingDock.style.display = (selectedMenuObj || isCartFocusMode) ? 'none' : 'flex';
   }
 
-  if (selectedMenuObj) {
+  if (selectedMenuObj || !isCartFocusMode) {
     cartBox.style.display = 'none';
     return;
   }
@@ -3955,11 +4082,7 @@ function renderCart() {
     document.getElementById('cartCount').innerText = "0";
     if (clearCartBtn) clearCartBtn.style.display = 'none';
     if (submitBtn) submitBtn.style.display = 'none';
-    listEl.innerHTML =
-      "<div class='cart-empty-state'>" +
-        "<div>ยังไม่มีรายการอาหารในตะกร้าจ้า</div>" +
-      "</div>";
-    renderHistory();
+    listEl.innerHTML = "<div class='cart-empty-state'>ยังไม่มีรายการ</div>";
     return;
   }
 
@@ -4010,143 +4133,6 @@ function renderCart() {
       "</div>";
     listEl.appendChild(div);
   }
-
-  renderHistory();
-}
-
-function buildHistoryItemHTML(item, index) {
-  var statusBadge = "";
-  if (item.syncStatus === "sending") {
-    statusBadge = "<span class='sync-status sending'>กำลังบันทึก...</span>";
-  } else if (item.syncStatus === "error") {
-    statusBadge = "<span class='sync-status error' onclick='retryFailedBatch(\"" + item.batchId + "\")'>ส่งไม่สำเร็จ · แตะลองใหม่</span>";
-  } else {
-    statusBadge = "<span class='sync-status done'>เข้าครัวแล้ว</span>";
-  }
-
-  var qtyNum = item.qty || 1;
-  var unitWord = getItemUnitWord(item);
-  var displayTitle = item.menuLabel || item.menu;
-  var hasNote = item.note && item.note.trim() !== "" && item.note.trim() !== "-";
-  var metaParts = [item.customer];
-  if (hasNote) metaParts.push("หมายเหตุ: " + item.note);
-
-  return "<strong>" + index + ". " + displayTitle + "</strong>" +
-         "<span class='qty-pill-badge'>" + qtyNum + " " + unitWord + "</span>" +
-         statusBadge +
-         "<div class='history-meta'>" + metaParts.join(" | ") + " (" + item.time + ")</div>";
-}
-
-function renderHistory() {
-  var drawer = document.getElementById('cartHistoryDrawer');
-  var historyBox = document.getElementById('historyBox');
-  var drawerLabel = document.getElementById('toggleCartHistoryLabel');
-  var drawerArrow = document.getElementById('toggleCartHistoryArrow');
-
-  if (!drawer || !historyBox) return;
-
-  if (orderedItems.length === 0 || adminConfig.shopClosed) {
-    drawer.style.display = 'none';
-    historyBox.style.display = 'none';
-    return;
-  }
-
-  drawer.style.display = 'block';
-  var todayKey = getTodayDateKey();
-  var todayItems = [];
-  var pastItems = [];
-
-  for (var i = 0; i < orderedItems.length; i++) {
-    var itemDate = orderedItems[i].orderDate || todayKey;
-    if (itemDate === todayKey) {
-      todayItems.push(orderedItems[i]);
-    } else {
-      pastItems.push(orderedItems[i]);
-    }
-  }
-
-  var todayTotal = getTotalItems(todayItems);
-  var allTotal = getTotalItems(orderedItems);
-  if (drawerLabel) {
-    drawerLabel.innerText = "ประวัติที่ส่งเข้าครัวแล้ว (วันนี้ " + todayTotal + " · ทั้งหมด " + allTotal + ")";
-  }
-  if (drawerArrow) {
-    drawerArrow.innerText = showCartHistory ? "▲" : "▼";
-  }
-
-  if (!showCartHistory) {
-    historyBox.style.display = 'none';
-    return;
-  }
-
-  historyBox.style.display = 'block';
-  document.getElementById('orderCount').innerText = todayTotal;
-
-  var listEl = document.getElementById('historyList');
-  listEl.innerHTML = "";
-  if (todayItems.length === 0) {
-    var emptyToday = document.createElement('div');
-    emptyToday.className = 'history-empty-today';
-    emptyToday.innerText = 'วันนี้ยังไม่มีรายการที่ส่งเข้าครัวจ้า';
-    listEl.appendChild(emptyToday);
-  } else {
-    for (var t = 0; t < todayItems.length; t++) {
-      var div = document.createElement('div');
-      div.className = 'history-item';
-      div.innerHTML = buildHistoryItemHTML(todayItems[t], t + 1);
-      listEl.appendChild(div);
-    }
-  }
-
-  var toggleBtn = document.getElementById('togglePastHistoryBtn');
-  var pastWrap = document.getElementById('pastHistoryWrap');
-
-  if (pastItems.length === 0) {
-    toggleBtn.style.display = 'none';
-    pastWrap.style.display = 'none';
-    pastWrap.innerHTML = "";
-    return;
-  }
-
-  var pastDishCount = getTotalItems(pastItems);
-  toggleBtn.style.display = 'block';
-  toggleBtn.innerText = showPastHistory
-    ? "ซ่อนประวัติวันก่อนหน้า (" + pastDishCount + " รายการ)"
-    : "ดูประวัติที่เคยสั่งวันก่อนหน้า (" + pastDishCount + " รายการ)";
-
-  if (!showPastHistory) {
-    pastWrap.style.display = 'none';
-    return;
-  }
-
-  var groupedByDate = {};
-  var dateKeys = [];
-  for (var p = pastItems.length - 1; p >= 0; p--) {
-    var dKey = pastItems[p].orderDate || "ไม่ระบุวันที่";
-    if (!groupedByDate[dKey]) {
-      groupedByDate[dKey] = [];
-      dateKeys.push(dKey);
-    }
-    groupedByDate[dKey].push(pastItems[p]);
-  }
-
-  pastWrap.innerHTML = "";
-  for (var d = 0; d < dateKeys.length; d++) {
-    var key = dateKeys[d];
-    var header = document.createElement('div');
-    header.className = 'past-date-header';
-    header.innerText = "วันที่ " + formatThaiDateLabel(key);
-    pastWrap.appendChild(header);
-
-    var dayList = groupedByDate[key];
-    for (var k = 0; k < dayList.length; k++) {
-      var pDiv = document.createElement('div');
-      pDiv.className = 'history-item past-item';
-      pDiv.innerHTML = buildHistoryItemHTML(dayList[k], k + 1);
-      pastWrap.appendChild(pDiv);
-    }
-  }
-  pastWrap.style.display = 'block';
 }
 
 function getPendingQueue() {
@@ -4162,25 +4148,6 @@ function savePendingQueue(queue) {
   try {
     localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
   } catch (e) {}
-}
-
-function updateBatchSyncStatus(batchId, status) {
-  var changed = false;
-  for (var i = 0; i < orderedItems.length; i++) {
-    if (orderedItems[i].batchId === batchId) {
-      orderedItems[i].syncStatus = status;
-      changed = true;
-    }
-  }
-  if (changed) {
-    persistAllHistory();
-    renderHistory();
-  }
-}
-
-function retryFailedBatch(batchId) {
-  updateBatchSyncStatus(batchId, "sending");
-  flushPendingOrders();
 }
 
 function sendPayloadWithTimeout(payload, timeoutMs) {
@@ -4219,7 +4186,6 @@ function flushPendingOrders() {
 
   isFlushingQueue = true;
   var currentBatch = queue[0];
-  updateBatchSyncStatus(currentBatch.batchId, "sending");
 
   sendPayloadWithTimeout({
     batchId: currentBatch.batchId,
@@ -4234,7 +4200,6 @@ function flushPendingOrders() {
       return b.batchId !== currentBatch.batchId;
     });
     savePendingQueue(latestQueue);
-    updateBatchSyncStatus(currentBatch.batchId, "done");
     isFlushingQueue = false;
     if (latestQueue.length > 0) {
       flushPendingOrders();
@@ -4254,15 +4219,14 @@ function flushPendingOrders() {
     if (currentBatch.attempts <= 2) {
       setTimeout(flushPendingOrders, 2000 * currentBatch.attempts);
     } else {
-      updateBatchSyncStatus(currentBatch.batchId, "error");
-      showThaiAlert("ส่งออเดอร์เข้าครัวไม่สำเร็จ (" + (err.name === "AbortError" ? "เชื่อมต่อช้าเกินกำหนด" : err.message) + ") กรุณาแตะลองใหม่ในประวัติรายการจ้า");
+      showThaiAlert("ส่งออเดอร์เข้าครัวไม่สำเร็จ (" + (err.name === "AbortError" ? "เชื่อมต่อช้าเกินกำหนด" : err.message) + ") จ้า");
     }
   });
 }
 
 window.addEventListener("online", flushPendingOrders);
 
-// ==================== ขั้นตอนยืนยันรายการก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) ====================
+// ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) ====================
 function openConfirmOrderModal() {
   hideAllInlineNotices();
   if (adminConfig.shopClosed) {
@@ -4337,6 +4301,8 @@ function confirmAndSubmitOrder() {
   if (adminConfig.shopClosed || cartItems.length === 0) return;
   var customer = getFinalCustomerLabel();
   if (!customer) return;
+
+  playOrderSentChime();
 
   var now = new Date();
   var timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0') + " น.";
@@ -4423,7 +4389,6 @@ function confirmAndSubmitOrder() {
 
   resetFormInputs();
   renderCart();
-  renderHistory();
 
   var reviewStep = document.getElementById('confirmReviewStep');
   var successStep = document.getElementById('confirmSuccessStep');
@@ -4436,60 +4401,6 @@ function confirmAndSubmitOrder() {
 
   flushPendingOrders();
 }
-
-// ==================== เสียงเป็นเอกลักษณ์ตั้งแต่เข้าแอป ====================
-var hasPlayedWelcomeSound = false;
-var sharedAudioCtx = null;
-
-function playYayTaemWelcomeChime() {
-  if (hasPlayedWelcomeSound) return;
-  try {
-    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!sharedAudioCtx) {
-      sharedAudioCtx = new AudioContextClass();
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume();
-    }
-
-    hasPlayedWelcomeSound = true;
-    var now = sharedAudioCtx.currentTime;
-
-    var notes = [
-      { freq: 523.25, time: 0.00, dur: 0.22, vol: 0.16 },
-      { freq: 659.25, time: 0.11, dur: 0.22, vol: 0.16 },
-      { freq: 783.99, time: 0.22, dur: 0.24, vol: 0.18 },
-      { freq: 1046.50, time: 0.34, dur: 0.45, vol: 0.20 }
-    ];
-
-    for (var i = 0; i < notes.length; i++) {
-      var n = notes[i];
-      var osc = sharedAudioCtx.createOscillator();
-      var gain = sharedAudioCtx.createGain();
-
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(n.freq, now + n.time);
-
-      gain.gain.setValueAtTime(0.0001, now + n.time);
-      gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
-
-      osc.connect(gain);
-      gain.connect(sharedAudioCtx.destination);
-
-      osc.start(now + n.time);
-      osc.stop(now + n.time + n.dur + 0.03);
-    }
-  } catch (e) {}
-}
-
-['touchstart', 'pointerdown', 'click'].forEach(function(evtName) {
-  document.addEventListener(evtName, function onFirstUserInteraction() {
-    playYayTaemWelcomeChime();
-    document.removeEventListener(evtName, onFirstUserInteraction);
-  }, { passive: true, once: true });
-});
 
 // ==================== ล็อกพื้นหลังอัตโนมัติเมื่อเปิดป๊อปอัป (กันเลื่อนทะลุบน iOS/iPadOS) ====================
 var lockedScrollY = 0;
