@@ -36,7 +36,7 @@ html, body {
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   margin: 0;
-  padding: 14px 14px calc(108px + env(safe-area-inset-bottom, 0px)) 14px;
+  padding: 14px 14px calc(122px + env(safe-area-inset-bottom, 0px)) 14px;
   background: var(--bg);
   color: var(--text-primary);
   font-size: 19px;
@@ -47,6 +47,53 @@ body {
 body.modal-open {
   overflow: hidden;
   touch-action: none;
+}
+
+/* ==================== แถบดึงลงเพื่อรีเฟรช (Pull to Refresh) ==================== */
+.pull-refresh-banner {
+  position: fixed;
+  top: -54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  transition: top 0.18s ease, opacity 0.18s ease;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.pull-refresh-banner.is-visible {
+  opacity: 1;
+}
+
+.pull-refresh-spinner {
+  display: inline-block;
+  font-size: 17px;
+  font-weight: 800;
+  transition: transform 0.15s ease;
+}
+
+.pull-refresh-banner.is-ready .pull-refresh-spinner {
+  transform: rotate(180deg);
+}
+
+.pull-refresh-banner.is-refreshing .pull-refresh-spinner {
+  animation: spinPtr 0.7s linear infinite;
+}
+
+@keyframes spinPtr {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 .container {
@@ -572,8 +619,8 @@ h1 {
   bottom: 0;
   z-index: 900;
   background: #1e293b;
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.14);
-  padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px)) 14px;
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.16);
+  padding: 10px 14px calc(28px + env(safe-area-inset-bottom, 0px)) 14px;
 }
 
 .filter-bar {
@@ -612,6 +659,7 @@ h1 {
   gap: 18px;
   width: 100%;
   overflow-anchor: none;
+  min-height: 55vh;
 }
 
 /* ==================== กล่องโซน KDS แยก ข้าว (บน) กับ ก๋วยเตี๋ยว (ล่าง) คลีนไร้กรอบซ้อน ==================== */
@@ -767,7 +815,7 @@ h1 {
   line-height: 1.35;
 }
 
-/* บรรทัดที่ 2: จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ */
+/* บรรทัดที่ 2: (พิเศษ)/(ธรรมดา) + จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ */
 .kds-dish-qty-line {
   display: flex;
   align-items: center;
@@ -1017,11 +1065,24 @@ h1 {
   transition: width 0.6s linear;
 }
 
-.done-dish-row .done-dish-text,
+.done-dish-row .done-dish-info-col,
 .done-dish-row .done-status-badge,
 .done-dish-row .cooking-status-badge {
   position: relative;
   z-index: 2;
+}
+
+.done-dish-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.done-dish-sub {
+  font-size: 16.5px;
+  font-weight: 700;
 }
 
 .done-dish-row.is-finished {
@@ -1029,7 +1090,8 @@ h1 {
 }
 
 /* รายการที่ทำเสร็จแล้วในหน้าบิลรายคน: เป็นตัวสีเทา ไม่ต้องมีขีดฆ่า */
-.done-dish-row.is-finished .done-dish-text {
+.done-dish-row.is-finished .done-dish-text,
+.done-dish-row.is-finished .done-dish-sub {
   color: #94a3b8;
   text-decoration: none;
   font-weight: 600;
@@ -1037,6 +1099,10 @@ h1 {
 
 .done-dish-row.is-still-cooking .done-dish-text {
   color: var(--text-primary);
+}
+
+.done-dish-row.is-still-cooking .done-dish-sub {
+  color: var(--text-secondary);
 }
 
 .cooking-status-badge {
@@ -1172,7 +1238,7 @@ h1 {
 
 @media (max-width: 560px) {
   body {
-    padding: 10px 10px calc(102px + env(safe-area-inset-bottom, 0px)) 10px;
+    padding: 10px 10px calc(118px + env(safe-area-inset-bottom, 0px)) 10px;
     font-size: 17px;
   }
   .topbar {
@@ -1194,7 +1260,7 @@ h1 {
     height: 34px;
   }
   .bottom-filter-dock {
-    padding: 9px 10px calc(18px + env(safe-area-inset-bottom, 0px)) 10px;
+    padding: 10px 10px calc(30px + env(safe-area-inset-bottom, 0px)) 10px;
   }
   .filter-btn {
     padding: 12px 12px;
