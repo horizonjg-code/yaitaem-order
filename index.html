@@ -14,19 +14,29 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- ช่องดึงลงเพื่อรีเฟรชด้านบนหน้าจอ (รูปแบบเดียวกับหน้าจอครัว) -->
+  <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
+    <div id="pullRefreshCircle" class="pull-refresh-circle">
+      <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+        <polyline points="21 3 21 9 15 9"></polyline>
+      </svg>
+    </div>
+  </div>
+
   <div class="card">
+    <!-- แถบหัวตอนเข้าดูเฉพาะหน้าตะกร้า -->
+    <div id="cartFocusBar" class="cart-focus-bar" style="display: none;">
+      <button type="button" class="btn-cart-back" onclick="exitCartFocusView()">← กลับไปเลือกเมนู</button>
+      <span class="cart-focus-title">ตะกร้าสินค้า</span>
+      <span class="cart-focus-spacer"></span>
+    </div>
+
     <div class="shop-header-wrap">
       <h2 id="shopTitle">ร้านยายแต้ม</h2>
       <div class="header-action-group">
-        <button type="button" id="btnRefreshCache" class="btn-header-icon" onclick="refreshAppCachePreserveCart()" aria-label="รีเฟรชล้างแคช" title="รีเฟรชล้างแคช (คงข้อมูลตะกร้า)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-        </button>
-        <button type="button" class="btn-header-icon" onclick="openAdminLoginModal()" aria-label="ตั้งค่าร้าน" title="ตั้งค่าร้าน">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="btn-header-icon btn-icon-settings" onclick="openAdminLoginModal()" aria-label="ตั้งค่าร้าน" title="ตั้งค่าร้าน">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
@@ -46,7 +56,7 @@
       <div id="promoTrack" class="promo-track"></div>
       <div id="promoDots" class="promo-dots"></div>
     </div>
-    
+
     <!-- โซนเลือกโต๊ะ 1-6 + ช่องพิมพ์ชื่อ (เลือกได้อย่างใดอย่างหนึ่ง) -->
     <div id="customerSection">
       <label class="section-title" style="margin-top: 0;">โต๊ะ / ชื่อผู้สั่ง <span class="sub-hint">(เลือกอย่างใดอย่างหนึ่ง)</span></label>
@@ -108,14 +118,14 @@
 
         <!-- 1. เลือกวัตถุดิบ -->
         <div id="ingredientSection" class="context-sub-section">
-          <label class="section-title" id="ingredientTitle">เลือกวัตถุดิบ <span class="sub-hint">(เลือก 1 หรือมิกซ์ได้)</span></label>
+          <label class="section-title" id="ingredientTitle">เลือกวัตถุดิบ <span class="sub-hint">(เลือกได้ 1-2 อย่าง)</span></label>
           <div class="chip-group" id="ingredientOptions"></div>
           <div id="ingredientInlineNotice" class="inline-notice"></div>
         </div>
 
         <!-- 2. เลือกเส้น -->
         <div id="noodleTypeSection" class="context-sub-section">
-          <label class="section-title">เลือกเส้น <span class="sub-hint">(กรุณาเลือก)</span></label>
+          <label class="section-title">เลือกเส้น <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
           <div class="chip-group" id="noodleOptions"></div>
           <div id="noodleInlineNotice" class="inline-notice"></div>
         </div>
@@ -150,7 +160,7 @@
 
       <!-- ย้ายขนาดมาอยู่เหนือรูปแบบการสั่ง -->
       <div id="sizeSection">
-        <label class="section-title">ขนาด <span class="sub-hint">(กรุณาเลือก)</span></label>
+        <label class="section-title">ขนาด <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
         <div class="size-row">
           <label class="chip">
             <input type="radio" name="portionSize" value="ธรรมดา" onchange="onPortionSizeChange()">
@@ -165,7 +175,7 @@
       </div>
 
       <div id="orderTypeSection">
-        <label class="section-title">รูปแบบการสั่ง <span class="sub-hint">(กรุณาเลือก)</span></label>
+        <label class="section-title">รูปแบบการสั่ง <span class="sub-hint">(กรุณาเลือก 1 อย่าง)</span></label>
         <div class="order-type-row">
           <label class="chip">
             <input type="radio" name="orderType" value="ทานที่ร้าน" onchange="onOrderTypeChange()">
@@ -256,15 +266,22 @@
     </div>
   </div>
 
-  <!-- ปุ่มลอยตะกร้าสีเหลืองมุมขวาล่าง -->
-  <button type="button" id="floatingCartBtn" class="floating-cart-shortcut" onclick="jumpToCartBox()" aria-label="ดูรายการที่เลือก">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="9" cy="21" r="1.5"></circle>
-      <circle cx="20" cy="21" r="1.5"></circle>
-      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-    </svg>
-    <span id="floatingCartCount" class="floating-cart-pill">0</span>
-  </button>
+  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (รูปแบบและเอฟเฟกต์เหมือนแถบลอยในหน้าจอครัว) -->
+  <div id="floatingCartDock" class="fb-floating-dock-wrap">
+    <div class="fb-floating-pill-bar">
+      <button type="button" id="floatingCartBtn" class="floating-cart-dock-btn" onclick="openCartFocusView()" aria-label="เปิดหน้าตะกร้า">
+        <span class="fb-nav-icon-wrap">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="21" r="1.5"></circle>
+            <circle cx="20" cy="21" r="1.5"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span id="floatingCartCount" class="floating-cart-pill">0</span>
+        </span>
+        <span class="fb-nav-label">ตะกร้า</span>
+      </button>
+    </div>
+  </div>
 
   <!-- ป๊อปอัปแจ้งเตือนทั่วไป (เฉพาะกรณีจำเป็น) -->
   <div id="thaiModal" class="thai-modal-backdrop" onclick="closeThaiAlert()">
@@ -275,17 +292,17 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปยืนยันรายการก่อนส่งเข้าครัว + แสดงผลส่งสำเร็จในหน้าต่างเดียวกัน -->
+  <!-- ป๊อปอัปยืนยันก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) + แสดงผลส่งสำเร็จในหน้าต่างเดียวกัน -->
   <div id="confirmOrderModal" class="thai-modal-backdrop" onclick="closeConfirmOrderModal()">
     <div class="thai-modal-box" onclick="event.stopPropagation()">
-      <!-- ขั้นตอน 1: ตรวจสอบรายการ -->
+      <!-- ขั้นตอน 1: ยืนยันการส่งแบบกระชับ -->
       <div id="confirmReviewStep">
-        <div class="thai-modal-title">ตรวจสอบรายการก่อนส่งจ้า</div>
+        <div class="thai-modal-title">ยืนยันส่งออเดอร์เข้าครัว</div>
         <div id="confirmCustomerBadge" class="confirm-customer-pill"></div>
-        <div id="confirmOrderList" class="confirm-order-list"></div>
+        <div id="confirmSummaryText" class="thai-modal-msg">ยืนยันส่งรายการเข้าครัวเลยไหมจ้า?</div>
         <div class="thai-modal-actions">
-          <button type="button" class="thai-modal-btn secondary" onclick="closeConfirmOrderModal()">กลับไปแก้ไข</button>
-          <button type="button" class="thai-modal-btn" onclick="confirmAndSubmitOrder()">ยืนยันส่งเข้าครัว</button>
+          <button type="button" class="thai-modal-btn secondary" onclick="closeConfirmOrderModal()">ยกเลิก</button>
+          <button type="button" class="thai-modal-btn" onclick="confirmAndSubmitOrder()">ยืนยันส่ง</button>
         </div>
       </div>
 
@@ -299,17 +316,34 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปล็อกอินหลังบ้าน Admin -->
-  <div id="adminLoginModal" class="thai-modal-backdrop">
-    <div class="thai-modal-box" id="adminLoginBox" onclick="event.stopPropagation()">
-      <div class="thai-modal-title">เข้าสู่ระบบหลังบ้าน</div>
-      <div class="thai-modal-msg">กรอกรหัสผ่านผู้ดูแลร้าน</div>
-      <input type="password" id="adminPasswordInput" class="thai-modal-input" placeholder="รหัสผ่าน" oninput="clearAdminPassError()" onkeydown="if(event.key==='Enter') verifyAdminLogin()">
-      <div id="adminPassErrorMsg" class="admin-pass-error-msg">รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</div>
-      <div class="thai-modal-actions">
-        <button type="button" class="thai-modal-btn secondary" onclick="closeAdminLoginModal()">ยกเลิก</button>
-        <button type="button" class="thai-modal-btn" onclick="verifyAdminLogin()">เข้าสู่ระบบ</button>
+  <!-- ป๊อปอัปล็อกอินหลังบ้านแบบลากนิ้วผ่านตัวเลข (รหัส 123568 ลากครบเข้าตั้งค่าทันที) -->
+  <div id="adminLoginModal" class="thai-modal-backdrop" onclick="closeAdminLoginModal()">
+    <div class="thai-modal-box pattern-login-box" id="adminLoginBox" onclick="event.stopPropagation()">
+      <div class="pattern-header-row">
+        <div class="thai-modal-title" style="margin: 0;">ลากนิ้วปลดล็อกตั้งค่า</div>
+        <button type="button" class="btn-mini-pill" onclick="closeAdminLoginModal()">ปิด</button>
       </div>
+      <div class="pattern-subtitle">ลากนิ้วเชื่อมตัวเลขให้ครบเส้น (ไม่ต้องกดปุ่มตกลง)</div>
+
+      <div id="patternPadArea" class="pattern-pad-area">
+        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 240 240" aria-hidden="true">
+          <polyline id="patternBoltPolyline" class="pattern-bolt-line" points=""></polyline>
+        </svg>
+        <div class="pattern-grid-3x3" id="patternGrid">
+          <button type="button" class="pattern-node-btn" data-num="1" tabindex="-1">1</button>
+          <button type="button" class="pattern-node-btn" data-num="2" tabindex="-1">2</button>
+          <button type="button" class="pattern-node-btn" data-num="3" tabindex="-1">3</button>
+          <button type="button" class="pattern-node-btn" data-num="4" tabindex="-1">4</button>
+          <button type="button" class="pattern-node-btn" data-num="5" tabindex="-1">5</button>
+          <button type="button" class="pattern-node-btn" data-num="6" tabindex="-1">6</button>
+          <button type="button" class="pattern-node-btn" data-num="7" tabindex="-1">7</button>
+          <button type="button" class="pattern-node-btn" data-num="8" tabindex="-1">8</button>
+          <button type="button" class="pattern-node-btn" data-num="9" tabindex="-1">9</button>
+        </div>
+      </div>
+
+      <div id="adminPassErrorMsg" class="admin-pass-error-msg pattern-error-center">รหัสลากไม่ถูกต้อง ลองลากใหม่อีกครั้ง</div>
+      <button type="button" class="pattern-reset-btn" onclick="resetPatternLockState()">ลากใหม่</button>
     </div>
   </div>
 
@@ -365,7 +399,7 @@
           </div>
         </div>
 
-                <!-- 4. ทดสอบออเดอร์ -->
+        <!-- 4. ทดสอบออเดอร์ -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div class="admin-sec-label" style="margin:0;">ทดสอบออเดอร์</div>
@@ -388,7 +422,7 @@
           <div id="adminIngredientGroupContainer" class="admin-ing-wrap"></div>
         </div>
 
-                <!-- 6. รายการเมนูทั้งหมด -->
+        <!-- 6. รายการเมนูทั้งหมด -->
         <div class="admin-card-sec">
           <div class="admin-sec-label" style="margin-bottom: 6px;">รายการเมนูทั้งหมด</div>
           <div id="adminMenuListContainer"></div>
