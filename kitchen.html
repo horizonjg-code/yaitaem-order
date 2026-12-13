@@ -1,84 +1,87 @@
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>จอครัว - ร้านยายแต้ม</title>
+
+  <meta name="theme-color" content="#eef0f3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="จอครัว ร้านยายแต้ม">
-  <meta name="theme-color" content="#1e293b">
-  <title>จอครัว - ร้านยายแต้ม</title>
-  <link rel="manifest" href="manifest-kitchen.json">
-  <link rel="icon" type="image/png" href="images/kitchen-icon.png">
-  <link rel="apple-touch-icon" href="images/kitchen-icon.png">
-  <link rel="stylesheet" href="kitchen.css">
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-</head>
-<body onselectstart="return false;" oncontextmenu="return false;">
-  <!-- ช่องดึงลงเพื่อรีเฟรชแบบไอคอนวงกลมโปรเกรสสมัยใหม่ -->
-  <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
-    <div id="pullRefreshCircle" class="pull-refresh-circle">
-      <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.16" stroke-width="2.6"></circle>
-        <path id="pullRefreshArc" d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
-      </svg>
-    </div>
-  </div>
 
-  <div id="mainAppContainer" class="container">
+  <link rel="manifest" href="./manifest-kitchen.json">
+  <link rel="icon" type="image/svg+xml" href="./kitchen-icon.svg">
+  <link rel="apple-touch-icon" href="./kitchen-icon.svg">
+
+  <link rel="stylesheet" href="./kitchen.css?v=YT-1213-1930-A">
+</head>
+<body>
+  <div class="container">
+    <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
+      <div id="pullRefreshCircle" class="pull-refresh-circle">
+        <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+      </div>
+    </div>
+
     <div class="topbar">
-      <!-- เหลือเฉพาะไอคอนตั้งค่ามุมขวาบน -->
       <div class="corner-icons-group">
-        <button type="button" id="settingsCornerBtn" class="btn-icon-plain" onclick="openSettingsModal()" title="ตั้งค่า" aria-label="ตั้งค่า">
-          <span id="settingsAlertDot" class="icon-alert-dot"></span>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" id="soundToggleBtn" class="btn-icon-plain is-sound-off" onclick="toggleKitchenSound()" title="เปิด/ปิดเสียงแจ้งเตือน" aria-label="เปิด/ปิดเสียงแจ้งเตือน">
+          <svg id="soundIconOnSvg" class="sound-svg-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundIconOffSvg" class="sound-svg-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button type="button" id="settingsCornerBtn" class="btn-icon-plain" onclick="openSettingsModal()" title="ตั้งค่าจอครัว" aria-label="ตั้งค่าจอครัว">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
+          <span id="settingsAlertDot" class="icon-alert-dot"></span>
         </button>
       </div>
 
       <div class="brand-row">
         <h1>จอครัว - ร้านยายแต้ม</h1>
-        <span class="live-dot-only" title="เชื่อมต่อข้อมูลออเดอร์สด"></span>
-      </div>
-
-      <div class="sound-row">
-        <button type="button" id="soundToggleBtn" class="btn-sound is-off" onclick="toggleKitchenSound()">
-          🔇 แตะหรือสไลด์เพื่อเปิดเสียง
-        </button>
+        <span class="live-dot-only" title="ซิงก์ข้อมูลอัตโนมัติ"></span>
       </div>
     </div>
 
-    <!-- พื้นที่แสดงผลหลัก -->
-    <div id="ordersGrid" class="orders-grid">
-      <div class="empty-state">
-        <div class="empty-icon">⏳</div>
-        <div>กำลังโหลดออเดอร์...</div>
-      </div>
-    </div>
+    <div id="ordersGrid" class="orders-grid"></div>
   </div>
 
-  <!-- แถบเมนูแคปซูลด้านล่าง (ปรับความสูงให้เพรียวพอดี) -->
+  <!-- แถบเมนูลอยด้านล่าง (มีตัวไฮไลต์สีฟ้าเลื่อนตามนิ้วเวลาปัดซ้าย-ขวา) -->
   <div class="fb-floating-dock-wrap">
-    <div class="fb-floating-pill-bar" role="tablist" aria-label="เลือกโหมดหน้าจอ">
+    <div class="fb-floating-pill-bar" role="tablist" aria-label="สลับมุมมองจอครัว">
+      <div id="fbNavActivePillBg" class="fb-nav-active-pill-bg"></div>
+
       <button type="button" class="fb-nav-pill active" data-filter="active" onclick="setFilter('active', this, true)">
         <span class="fb-nav-icon-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12h18"></path>
-            <path d="M4 12a8 8 0 0 0 16 0"></path>
-            <path d="M9 5c0-1.5 1-2 1-3"></path>
-            <path d="M14 5c0-1.5 1-2 1-3"></path>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 14h18"></path>
+            <path d="M5 14a7 7 0 0 0 14 0"></path>
+            <path d="M8 6c0 1.5 1 2 1 3.5"></path>
+            <path d="M12 5c0 1.5 1 2 1 3.5"></path>
+            <path d="M16 6c0 1.5 1 2 1 3.5"></path>
           </svg>
-          <span id="countActive" class="fb-nav-badge-red">0</span>
+          <span id="countActive" class="fb-nav-badge-red is-hidden">0</span>
         </span>
         <span class="fb-nav-label">กำลังทำ</span>
       </button>
 
-      <button type="button" class="fb-nav-pill" data-filter="done" onclick="setFilter('done', this, true)">
+      <button type="button" class="fb-nav-pill" data-filter="billing" onclick="setFilter('billing', this, true)">
         <span class="fb-nav-icon-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="8" y1="13" x2="16" y2="13"></line>
@@ -90,125 +93,120 @@
     </div>
   </div>
 
-  <!-- หน้าต่างตั้งค่าจอครัว -->
+  <!-- หน้าต่างป๊อปอัปตั้งค่า -->
   <div id="settingsModalBackdrop" class="settings-modal-backdrop" onclick="onSettingsBackdropClick(event)">
-    <div class="settings-modal-card" onclick="event.stopPropagation()">
+    <div class="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="settings-modal-header">
-        <h2 class="settings-modal-title">ตั้งค่าจอครัว</h2>
-        <button type="button" class="btn-close-modal" onclick="closeSettingsModal()">ปิด</button>
+        <h2 id="settingsModalTitle" class="settings-modal-title">ตั้งค่าจอครัว</h2>
+        <button type="button" class="btn-close-modal" onclick="closeSettingsModal()">เสร็จสิ้น</button>
       </div>
 
-      <!-- กล่องที่ 1: สวิตช์เปิด-ปิด (สลับ เรียกชื่อคนตอนอ่านรวม ขึ้นก่อน อ่านรายการอัตโนมัติ) -->
       <div class="settings-section-box">
         <div class="settings-toggle-row">
           <div class="toggle-text-col">
-            <span class="toggle-title">แสดงหมวดข้าว</span>
-            <span class="toggle-desc">เปิดแสดงรายการอาหารโซนข้าวบนหน้าจอ</span>
+            <span class="toggle-title">แสดงรายการหมวดข้าว</span>
+            <span class="toggle-desc">อาหารตามสั่ง ราดหน้า ผัดซีอิ๊ว สุกี้</span>
           </div>
-          <label class="switch-pill" aria-label="เปิดปิดการแสดงหมวดข้าว">
+          <label class="switch-pill">
             <input type="checkbox" id="showRiceZoneToggle" checked onchange="onZoneVisibilityToggleChange('rice', this.checked)">
             <span class="switch-slider"></span>
           </label>
         </div>
 
-        <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
+        <div class="settings-toggle-row">
           <div class="toggle-text-col">
-            <span class="toggle-title">แสดงหมวดก๋วยเตี๋ยว</span>
-            <span class="toggle-desc">เปิดแสดงรายการอาหารโซนก๋วยเตี๋ยวบนหน้าจอ</span>
+            <span class="toggle-title">แสดงรายการหมวดก๋วยเตี๋ยว</span>
+            <span class="toggle-desc">ก๋วยเตี๋ยว เกี๊ยว เกาเหลา ข้าวเปล่า</span>
           </div>
-          <label class="switch-pill" aria-label="เปิดปิดการแสดงหมวดก๋วยเตี๋ยว">
+          <label class="switch-pill">
             <input type="checkbox" id="showNoodleZoneToggle" checked onchange="onZoneVisibilityToggleChange('noodle', this.checked)">
             <span class="switch-slider"></span>
           </label>
         </div>
-
-        <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
-          <div class="toggle-text-col">
-            <span class="toggle-title">เรียกชื่อคนตอนอ่านรวม</span>
-            <span class="toggle-desc">พูดชื่อลูกค้าต่อท้ายเมนูเมื่อกดอ่านรายการรวม</span>
-          </div>
-          <label class="switch-pill" aria-label="เปิดปิดการเรียกชื่อคนตอนอ่านรวม">
-            <input type="checkbox" id="speakZoneCustomerToggle" onchange="onSpeakZoneCustomerToggleChange(this.checked)">
-            <span class="switch-slider"></span>
-          </label>
-        </div>
-
-        <div class="settings-toggle-row" style="padding-top: 10px; border-top: 1px solid var(--border);">
-          <div class="toggle-text-col">
-            <span class="toggle-title">อ่านรายการอัตโนมัติ (Auto-Play)</span>
-            <span class="toggle-desc">เตือน 1 ครั้งแล้วพูดชื่อโต๊ะและเมนูต่อทันที</span>
-          </div>
-          <label class="switch-pill" aria-label="เปิดปิดอ่านรายการอัตโนมัติ">
-            <input type="checkbox" id="autoPlayToggle" onchange="onAutoPlayToggleChange(this.checked)">
-            <span class="switch-slider"></span>
-          </label>
-        </div>
       </div>
 
-      <!-- กล่องที่ 2: ตัวเลื่อนปรับเสียงและความเร็ว -->
       <div class="settings-section-box">
         <div class="slider-group">
           <div class="slider-header">
-            <span>ความดังเสียง</span>
+            <span>ความดังเสียงกระดิ่ง</span>
             <span id="volumeLabel" class="slider-val-badge">100%</span>
           </div>
-          <input type="range" id="volumeSlider" class="range-bar" min="30" max="100" step="10" value="100" oninput="onVolumeSliderInput(this.value)" onchange="previewChimeSetting()">
+          <input type="range" id="volumeSlider" class="range-bar" min="30" max="100" step="5" value="100" oninput="onVolumeSliderInput(this.value)" onchange="previewChimeSetting()">
         </div>
 
-        <div class="slider-group" style="padding-top: 10px; border-top: 1px solid var(--border);">
+        <div class="slider-group">
           <div class="slider-header">
             <span>ความเร็วเสียงอ่าน</span>
             <span id="speedLabel" class="slider-val-badge">ปกติ (1.0x)</span>
           </div>
-          <input type="range" id="speedSlider" class="range-bar" min="0.6" max="1.5" step="0.1" value="1.0"
-            oninput="onSpeedSliderInput(this.value)"
-            onchange="previewVoiceSetting('ทดสอบความเร็วเสียง')"
-            onpointerup="previewVoiceSetting('ทดสอบความเร็วเสียง')"
-            ontouchend="previewVoiceSetting('ทดสอบความเร็วเสียง')">
+          <input type="range" id="speedSlider" class="range-bar" min="0.6" max="1.5" step="0.1" value="1.0" oninput="onSpeedSliderInput(this.value)" onchange="previewVoiceSetting('ทดสอบความเร็วเสียง')">
+        </div>
+
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">อ่านรายการอัตโนมัติ</span>
+            <span class="toggle-desc">เมื่อมีออเดอร์ใหม่เข้ามา</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="autoPlayToggle" onchange="onAutoPlayToggleChange(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">อ่านชื่อคนสั่งตอนกดฟังรวมหมวด</span>
+            <span class="toggle-desc">ระบุชื่อโต๊ะ/ลูกค้าต่อท้ายแต่ละรายการ</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="speakZoneCustomerToggle" onchange="onSpeakZoneCustomerToggleChange(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
         </div>
       </div>
 
-      <!-- กล่องที่ 3: การแจ้งเตือนและเปิดจอค้างไว้ -->
+      <div class="settings-section-box">
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>เปิดหน้าจอค้างไว้</span>
+          </div>
+          <div id="keepAwakeOptions" class="awake-options-row">
+            <button type="button" class="btn-awake-opt is-selected" data-mins="0" onclick="setKeepAwakeMinutes(0)">ปิด</button>
+            <button type="button" class="btn-awake-opt" data-mins="15" onclick="setKeepAwakeMinutes(15)">15 น.</button>
+            <button type="button" class="btn-awake-opt" data-mins="30" onclick="setKeepAwakeMinutes(30)">30 น.</button>
+            <button type="button" class="btn-awake-opt" data-mins="60" onclick="setKeepAwakeMinutes(60)">1 ชม.</button>
+          </div>
+        </div>
+      </div>
+
       <div class="settings-section-box">
         <button type="button" id="pushEnableBtn" class="btn-push-status" onclick="enableBackgroundPushNotification()">
           🔔 เปิดแจ้งเตือนตอนปิดหน้าจอ
         </button>
         <div id="pushGuideBanner" class="push-guide-banner"></div>
-
-        <div class="slider-group" style="padding-top: 10px; border-top: 1px solid var(--border);">
-          <div class="slider-header">
-            <span>เปิดจอค้างไว้</span>
-          </div>
-          <div class="awake-options-row" id="keepAwakeOptions">
-            <button type="button" class="btn-awake-opt is-selected" data-mins="0" onclick="setKeepAwakeMinutes(0)">ปิด</button>
-            <button type="button" class="btn-awake-opt" data-mins="5" onclick="setKeepAwakeMinutes(5)">5 นาที</button>
-            <button type="button" class="btn-awake-opt" data-mins="10" onclick="setKeepAwakeMinutes(10)">10 นาที</button>
-            <button type="button" class="btn-awake-opt" data-mins="30" onclick="setKeepAwakeMinutes(30)">30 นาที</button>
-          </div>
-        </div>
       </div>
 
-      <!-- กล่องที่ 4: ล้างรายการและเวอร์ชัน -->
       <div class="settings-section-box">
         <button type="button" id="clearDoneOrdersBtn" class="btn-clear-done"
           onpointerdown="startClearDoneHold(this, event)"
           onpointermove="checkClearDoneMove(this, event)"
           onpointerup="cancelClearDoneHold(false, event)"
           onpointercancel="cancelClearDoneHold(false, event)"
-          oncontextmenu="return false;"
-          disabled>
+          oncontextmenu="return false;">
           <span class="clear-hold-fill"></span>
           <span class="clear-btn-label">ล้างรายการที่ทำเสร็จแล้ว</span>
         </button>
 
-        <div class="settings-version-row" style="padding-top: 8px; border-top: 1px solid var(--border);">
-          <span>เวอร์ชันหน้าจอครัว</span>
-          <span id="appVersionBadge" class="version-code-badge">YT-1213-0945-V</span>
+        <div class="settings-version-row">
+          <span>เวอร์ชันแอป</span>
+          <span id="appVersionBadge" class="version-code-badge">YT-1213-1930-A</span>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="kitchen.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="./kitchen.js?v=YT-1213-1930-A"></script>
 </body>
 </html>
