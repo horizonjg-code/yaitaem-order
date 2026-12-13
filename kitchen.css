@@ -609,7 +609,7 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* ==================== แถบเมนูแคปซูลด้านล่าง (แอนิเมชันนุ่มสมูทไม่รีบ) ==================== */
+/* ==================== แถบเมนูแคปซูลด้านล่าง (พื้นหลังสีขาวทึบเหมือน Facebook + ไม่จางใสตอนเลื่อนลง) ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -621,18 +621,18 @@ h1 {
   justify-content: center;
   padding: 0 14px max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)) 14px;
   pointer-events: none;
-  will-change: transform, opacity;
-  transform: translate3d(0, 0, 0) scale(1);
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
   opacity: 1;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease-out;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fb-floating-dock-wrap.is-snapping {
-  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fb-floating-dock-wrap.is-idle-hiding {
-  transition: transform 0.68s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.62s ease-in-out;
+  transition: transform 0.68s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .fb-floating-pill-bar {
@@ -644,11 +644,9 @@ h1 {
   gap: 6px;
   padding: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.11), 0 1px 3px rgba(0, 0, 0, 0.06);
+  background: #ffffff;
+  border: 1px solid #d8dadf;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .fb-nav-pill {
@@ -663,7 +661,7 @@ h1 {
   padding: 0 16px;
   border: none;
   border-radius: 999px;
-  background: transparent;
+  background: #ffffff;
   color: #1c1e21;
   cursor: pointer;
   font-family: inherit;
@@ -675,7 +673,7 @@ h1 {
 }
 
 .fb-nav-pill.active {
-  background: #e9eff7;
+  background: #e7f3ff;
   color: #0866ff;
 }
 
