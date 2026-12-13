@@ -36,7 +36,7 @@ html, body {
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   margin: 0;
-  padding: 14px 14px 56px 14px;
+  padding: 14px 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px;
   background: var(--bg);
   color: var(--text-primary);
   font-size: 19px;
@@ -67,7 +67,7 @@ body.modal-open {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   text-align: center;
 }
 
@@ -564,12 +564,27 @@ h1 {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
-/* แถบตัวกรอง 2 หัวข้อใหญ่โทนเรียบไม่เด่น */
+/* ==================== แถบตัวกรองล็อกติดด้านล่างสุดของหน้าจอเสมอ ==================== */
+.bottom-filter-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  background: rgba(238, 240, 243, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px;
+}
+
 .filter-bar {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
-  margin-bottom: 16px;
 }
 
 .filter-btn {
@@ -635,51 +650,35 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-.kds-zone-header-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* ปุ่มเล่นเสียงไอคอนลำโพงทันสมัยข้างป้ายจำนวนรายการรวม */
-.btn-zone-speak-modern {
+/* ปุ่มจำนวนรายการรวมพร้อมไอคอนลำโพงทันสมัยแบบไร้กรอบ */
+.btn-zone-count-speak {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 4px;
-  border: 1.5px solid rgba(255, 255, 255, 0.38);
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-
-.btn-zone-speak-modern:active {
-  transform: scale(0.92);
-}
-
-.btn-zone-speak-modern.is-speaking {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: var(--text-primary);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
-}
-
-/* ป้ายบอกจำนวนรายการรวม */
-.kds-zone-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  gap: 7px;
   font-size: 15.5px;
   font-weight: 800;
   color: #ffffff;
   background: rgba(0, 0, 0, 0.22);
-  padding: 6px 13px;
+  border: none;
+  padding: 6px 14px;
   border-radius: 4px;
-  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.btn-zone-count-speak:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.btn-zone-count-speak:disabled {
+  cursor: default;
+}
+
+.btn-zone-count-speak.is-speaking {
+  background: #ffffff;
+  color: var(--text-primary);
 }
 
 .kds-zone-body {
@@ -720,12 +719,6 @@ h1 {
   background: #f8fafc;
 }
 
-/* แถบแจ้งเตือนรายการที่ถูกกดย้อนกลับมาทำใหม่ */
-.kds-dish-row.is-reverted {
-  background: #fffbeb;
-  box-shadow: inset 5px 0 0 var(--orange-main);
-}
-
 /* แจ้งเตือนขอบแดงสำหรับรายการใหม่ (แตะครั้งแรกเอาแดงออก แตะครั้งที่ 2 ขีดฆ่า) */
 .kds-dish-row.is-unread {
   background: #fff5f5;
@@ -761,7 +754,7 @@ h1 {
   flex: 1;
 }
 
-/* บรรทัดที่ 1: แสดงชื่ออาหาร + ป้ายย้อนกลับ + ป้ายผัดร่วมได้ */
+/* บรรทัดที่ 1: แสดงชื่ออาหาร + ป้ายผัดร่วมได้ */
 .kds-dish-title-line {
   display: flex;
   align-items: center;
@@ -798,21 +791,6 @@ h1 {
 
 .kds-zone-panel.zone-noodle .kds-dish-qty-unit {
   color: var(--noodle-head);
-}
-
-/* ป้ายกำกับเมนูที่ถูกกดย้อนกลับมา */
-.reverted-item-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #ffedd5;
-  border: 1px solid #f97316;
-  color: #9a3412;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 /* ป้ายมาร์คเมนูที่ผัดร่วมกันได้ (แสดงตลอดเวลาในโซนข้าว) */
@@ -1196,7 +1174,7 @@ h1 {
 
 @media (max-width: 560px) {
   body {
-    padding: 10px 10px 48px 10px;
+    padding: 10px 10px calc(84px + env(safe-area-inset-bottom, 0px)) 10px;
     font-size: 17px;
   }
   .topbar {
@@ -1216,6 +1194,13 @@ h1 {
   .btn-icon-plain {
     width: 34px;
     height: 34px;
+  }
+  .bottom-filter-dock {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
+  }
+  .filter-btn {
+    padding: 11px 12px;
+    font-size: 16.5px;
   }
   .kds-zone-header {
     padding: 11px 14px;
