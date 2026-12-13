@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 11, 55, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 15, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,41 +121,72 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== ตัวแปรสำหรับ Pull-to-Refresh และซ่อนแถบล่างเวลาเลื่อน ====================
+// ==================== Pull-to-Refresh และแอนิเมชันแถบด้านล่างแบบ Facebook ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var isPullingRefresh = false;
 var pullReadyToTrigger = false;
 var isPtrRefreshingNow = false;
 var lastStretchStep = 0;
-var lastWindowScrollY = 0;
+
+var lastDockScrollY = 0;
+var dockHiddenOffsetPx = 0;
+var dockSnapTimer = null;
+var DOCK_MAX_HIDE_PX = 96;
+
+function setDockOffsetSmooth(offsetPx, shouldSnap) {
+  var dockEl = document.querySelector(".fb-floating-dock-wrap");
+  if (!dockEl) return;
+  var clamped = Math.max(0, Math.min(DOCK_MAX_HIDE_PX, offsetPx));
+  dockHiddenOffsetPx = clamped;
+
+  if (shouldSnap) {
+    dockEl.classList.add("is-snapping");
+  } else {
+    dockEl.classList.remove("is-snapping");
+  }
+
+  var ratio = 1 - (clamped / DOCK_MAX_HIDE_PX);
+  dockEl.style.transform = "translate3d(0, " + clamped.toFixed(1) + "px, 0)";
+  dockEl.style.opacity = Math.max(0, ratio).toFixed(2);
+  dockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.7) ? "none" : "";
+}
 
 function setupDockAutoHideOnScroll() {
-  lastWindowScrollY = window.scrollY || window.pageYOffset || 0;
+  lastDockScrollY = window.scrollY || window.pageYOffset || 0;
   window.addEventListener("scroll", function() {
-    var dockEl = document.querySelector(".fb-floating-dock-wrap");
-    if (!dockEl) return;
+    var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    var deltaY = curY - lastDockScrollY;
+    lastDockScrollY = curY;
 
-    var curY = window.scrollY || window.pageYOffset || 0;
-    var diff = curY - lastWindowScrollY;
-
-    if (curY <= 24) {
-      dockEl.classList.remove("is-dock-hidden");
-    } else if (diff > 8) {
-      dockEl.classList.add("is-dock-hidden");
-    } else if (diff < -6) {
-      dockEl.classList.remove("is-dock-hidden");
+    if (curY <= 16) {
+      setDockOffsetSmooth(0, true);
+      return;
     }
 
-    lastWindowScrollY = Math.max(0, curY);
+    if (Math.abs(deltaY) < 1) return;
+
+    var nextOffset = dockHiddenOffsetPx + deltaY;
+    setDockOffsetSmooth(nextOffset, false);
+
+    if (dockSnapTimer) clearTimeout(dockSnapTimer);
+    dockSnapTimer = setTimeout(function() {
+      dockSnapTimer = null;
+      if (dockHiddenOffsetPx > DOCK_MAX_HIDE_PX * 0.42) {
+        setDockOffsetSmooth(DOCK_MAX_HIDE_PX, true);
+      } else {
+        setDockOffsetSmooth(0, true);
+      }
+    }, 140);
   }, { passive: true });
 }
 
 function showBottomDockNow() {
-  var dockEl = document.querySelector(".fb-floating-dock-wrap");
-  if (dockEl) {
-    dockEl.classList.remove("is-dock-hidden");
+  if (dockSnapTimer) {
+    clearTimeout(dockSnapTimer);
+    dockSnapTimer = null;
   }
+  setDockOffsetSmooth(0, true);
 }
 
 // ==================== เลือกเสียงภาษาไทยโทนเดียวที่ชัดเจนที่สุดในเครื่อง ====================
@@ -1449,19 +1480,54 @@ function triggerIncomingOrderChime(newlyArrivedOrders) {
   scheduleNextIncomingChime();
 }
 
+// ==================== แยกหมวดตรงตาม menu-data.js ของร้านยายแต้ม ====================
+// หมวดข้าว / ตามสั่ง (cook2): kaprao, prikgaeng, prikpao, khaopad, garlic, kana, omelet, padseeew, radna, padthai, suki
+// หมวดก๋วยเตี๋ยว (cook1): noodle-*, wonton (เกี๊ยวหมู), kaolao (เกาเหลา), tom-luad-moo (ต้มเลือดหมู), rice (ข้าวเปล่า)
+var NOODLE_ZONE_MENU_IDS = {
+  "noodle-kaicheek": true,
+  "noodle-tomyum": true,
+  "noodle-pork": true,
+  "noodle-yentafo": true,
+  "wonton": true,
+  "noodle-dry-mookrob": true,
+  "kaolao": true,
+  "tom-luad-moo": true,
+  "rice": true
+};
+
+var RICE_ZONE_MENU_IDS = {
+  "kaprao": true,
+  "prikgaeng": true,
+  "prikpao": true,
+  "khaopad": true,
+  "garlic": true,
+  "kana": true,
+  "omelet": true,
+  "padseeew": true,
+  "radna": true,
+  "padthai": true,
+  "suki": true
+};
+
 function detectDishCategory(item) {
   if (!item) return "rice";
   var opts = item.options || {};
-  var menuId = (opts.menuId || "").toLowerCase();
-  var title = (item.menuLabel || item.menu || item.baseMenu || "").toLowerCase();
-  var combined = menuId + " " + title;
+  var menuId = (opts.menuId || "").toLowerCase().trim();
 
-  if (
-    menuId === "radna" ||
-    menuId === "padseeew" ||
-    menuId === "noodle" ||
-    /ราดหน้า|ผัดซีอิ๊ว|ก๋วยเตี๋ยว|เส้นใหญ่|เส้นหมี่|เส้นเล็ก|บะหมี่|หมี่กรอบ|วุ้นเส้น|เกาเหลา|โกยซีหมี่|คั่วไก่/.test(combined)
-  ) {
+  if (menuId) {
+    if (NOODLE_ZONE_MENU_IDS[menuId] || menuId.indexOf("noodle") === 0) {
+      return "noodle";
+    }
+    if (RICE_ZONE_MENU_IDS[menuId]) {
+      return "rice";
+    }
+  }
+
+  var title = (item.menuLabel || item.menu || item.baseMenu || "").toLowerCase();
+  if (/ราดหน้า|ผัดซีอิ๊ว|ผัดไทย|สุกี้/.test(title)) {
+    return "rice";
+  }
+  if (/ก๋วยเตี๋ยว|เกี๊ยว|เกาเหลา|ต้มเลือดหมู|บะหมี่แห้งหมูกรอบ|ข้าวเปล่า/.test(title)) {
     return "noodle";
   }
 
@@ -1505,7 +1571,7 @@ function formatCleanDishTitle(item) {
   return parseDishDisplayParts(item).title;
 }
 
-// ==================== วิเคราะห์ "ผัดร่วมได้" vs "ทอดต่อเนื่องได้ · รวม X จาน" ====================
+// ==================== วิเคราะห์ "ทำร่วมกันได้" vs "ทอดต่อเนื่องได้" (เฉพาะโซนข้าวเท่านั้น) ====================
 function extractDishCoreSignature(item) {
   var clean = formatCleanDishTitle(item);
   var baseOnly = clean
@@ -1532,7 +1598,7 @@ function extractDishCoreSignature(item) {
     .replace(/\s*(ไข่ดาว|ไข่เจียว|ไข่ข้น).*$/g, "")
     .trim();
 
-  var bases = ["ผัดกะเพรา", "กะเพรา", "ผัดพริกแกง", "พริกแกง", "ผัดคะน้า", "คะน้า", "ผัดผงกะหรี่", "ผัดพริกเผา", "ผัดน้ำมันหอย", "ทอดกระเทียม", "กระเทียม", "ข้าวผัด"];
+  var bases = ["ผัดกะเพรา", "กะเพรา", "ผัดพริกแกง", "พริกแกง", "ผัดคะน้า", "คะน้า", "ผัดผงกะหรี่", "ผัดพริกเผา", "ผัดน้ำมันหอย", "ทอดกระเทียม", "กระเทียม", "ข้าวผัด", "ผัดซีอิ๊ว", "ราดหน้า", "ผัดไทย", "สุกี้"];
   var matchedBase = "";
   var rest = core;
 
@@ -1550,7 +1616,7 @@ function extractDishCoreSignature(item) {
     rest = "";
   }
 
-  var proteinTokens = ["หมูสับ", "หมูชิ้น", "หมูกรอบ", "หมูเด้ง", "หมู", "ไก่", "กุ้ง", "หมึก", "ปลาหมึก", "ทะเล", "เนื้อ", "เป็ด", "ไข่เยี่ยวม้า", "เต้าหู้", "ปลากระป๋อง"];
+  var proteinTokens = ["หมูสับ", "หมูชิ้น", "หมูกรอบ", "หมูเด้ง", "หมู", "ไก่", "กุ้ง", "หมึก", "ปลาหมึก", "ทะเล", "เนื้อสับ", "เนื้อเปื่อย", "เนื้อ", "เป็ด", "ไข่เยี่ยวม้า", "เต้าหู้", "ปลากระป๋อง", "ตับ", "ปลาดุก", "แหนม"];
   var foundProteins = [];
   for (var p = 0; p < proteinTokens.length; p++) {
     var tok = proteinTokens[p];
@@ -1559,6 +1625,9 @@ function extractDishCoreSignature(item) {
         continue;
       }
       if (tok === "หมึก" && foundProteins.indexOf("ปลาหมึก") !== -1) {
+        continue;
+      }
+      if (tok === "เนื้อ" && (foundProteins.indexOf("เนื้อสับ") !== -1 || foundProteins.indexOf("เนื้อเปื่อย") !== -1)) {
         continue;
       }
       foundProteins.push(tok);
@@ -1638,7 +1707,7 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
       } else {
         batchableMap[activeEntries[a].uid] = {
           type: "stirfry",
-          label: "ผัดร่วมได้ · รวม " + totalMatchedQty + " " + activeEntries[a].unit
+          label: "ทำร่วมกันได้ · รวม " + totalMatchedQty + " " + activeEntries[a].unit
         };
       }
     }
@@ -1646,7 +1715,7 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
   return batchableMap;
 }
 
-// ==================== เรียงตามเวลาสั่งจริง (FIFO ล้วน) และรวมเฉพาะรายการที่อยู่ติดกันในคิวจริง ====================
+// ==================== เรียงตามเวลาสั่งจริง (FIFO ล้วน) ====================
 function getCustomerPaletteMapForToday(ordersList) {
   var map = {};
   var idx = 0;
@@ -1717,7 +1786,7 @@ function getDisplayUnitWord(item) {
     if (menuId === "radna" || rawTitle.indexOf("ราดหน้า") === 0) {
       return "ถุง";
     }
-    if (menuId === "plainrice" || menuId === "steamedrice" || /ข้าวเปล่า/.test(rawTitle)) {
+    if (menuId === "rice" || menuId === "plainrice" || menuId === "steamedrice" || /ข้าวเปล่า/.test(rawTitle)) {
       return "ถุง";
     }
   }
@@ -1969,6 +2038,7 @@ function getOrderDateKey(ord) {
   return getTodayDateKey();
 }
 
+// หัวข้อวันที่ในหน้า "บิลรายคน" ไม่มีวงเล็บ
 function formatThaiDateHeading(dateKey) {
   var todayKey = getTodayDateKey();
   var yesterdayKey = getDateKeyOffset(-1);
@@ -1983,8 +2053,8 @@ function formatThaiDateHeading(dateKey) {
     dateText = day + " " + (months[mIdx] || parts[1]) + " " + thaiYear;
   }
 
-  if (dateKey === todayKey) return "วันนี้ (" + dateText + ")";
-  if (dateKey === yesterdayKey) return "เมื่อวาน (" + dateText + ")";
+  if (dateKey === todayKey) return "วันนี้ " + dateText;
+  if (dateKey === yesterdayKey) return "เมื่อวาน " + dateText;
   return "วันที่ " + dateText;
 }
 
@@ -2086,7 +2156,7 @@ function startHoldAction(btnEl, orderKey, nextStatus, defaultLabelText) {
 
   var labelEl = btnEl.querySelector(".hold-btn-label");
   if (labelEl) {
-    labelEl.innerText = "กดค้าง 1 วิ...";
+    labelEl.innerText = "กดค้าง...";
   }
 
   void btnEl.offsetWidth;
@@ -2211,7 +2281,7 @@ function revertSingleDishToActive(orderKey, itemIndex) {
   }).catch(function() {});
 }
 
-// ==================== กดค้าง 1 วินาที เพื่อย้ายรายการไปฝั่ง "บิลรายคน" ====================
+// ==================== กดค้าง 0.6 วินาที เพื่อย้ายรายการไปฝั่ง "บิลรายคน" ====================
 function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   cancelCompleteDishHold(false);
@@ -2229,7 +2299,7 @@ function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
     didJustCompleteDishHold = true;
     cancelCompleteDishHold(true);
     finishSingleDishToBilling(orderKey, itemIndex);
-  }, 1000);
+  }, 600);
 }
 
 function checkCompleteDishMove(rowEl, ev) {
@@ -2555,7 +2625,7 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
 
   var statusPillHTML = hasPending
     ? '<span class="bill-status-pill is-partial">กำลังทำอยู่ ' + customerGroup.pendingCount + ' รายการ</span>'
-    : '<span class="bill-status-pill">ครบแล้ว (' + customerGroup.totalCount + ' รายการ)</span>';
+    : '<span class="bill-status-pill">ครบแล้ว ' + customerGroup.totalCount + ' รายการ</span>';
 
   var dishesHTML = "";
   for (var j = 0; j < customerGroup.allItems.length; j++) {
@@ -2697,7 +2767,6 @@ function renderOrders() {
   grid.innerHTML = "";
 
   if (currentFilter === "active") {
-    // เรียงตามเวลาสั่งจริงจากบนลงล่าง (FIFO ล้วน ไม่ดึงข้ามเวลามารวมกลุ่ม)
     var fifoActiveList = activeTodayList.slice().sort(function(a, b) {
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
