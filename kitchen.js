@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 8, 2, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 8, 14, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -45,7 +45,6 @@ var unreadOrderKeys = {};
 var unreadReadTimers = {};
 var unreadCardObserver = null;
 var UNREAD_HOLD_MS = 10000;
-var revertedItemKeys = {};
 var expandedPastDates = {};
 var isFirstLoad = true;
 var soundEnabled = false;
@@ -99,6 +98,14 @@ if (isNaN(speechRate) || speechRate < 0.6 || speechRate > 1.5) speechRate = 1;
 
 var autoPlayOrders = localStorage.getItem("yt_kitchen_autoplay") === "1";
 var speakZoneCustomerName = localStorage.getItem("yt_kitchen_speak_zone_customer") !== "0";
+
+// ตั้งค่าเปิด-ปิดการแสดงผลแยกหมวดข้าว / หมวดก๋วยเตี๋ยว (อย่างน้อยต้องเปิดไว้ 1 หมวด)
+var showRiceZone = localStorage.getItem("yt_kitchen_show_rice") !== "0";
+var showNoodleZone = localStorage.getItem("yt_kitchen_show_noodle") !== "0";
+if (!showRiceZone && !showNoodleZone) {
+  showRiceZone = true;
+  showNoodleZone = true;
+}
 
 // ==================== ระบบติดตามการมองเห็นรายการใหม่ค้างอย่างน้อย 10 วินาที ====================
 function setupUnreadIntersectionObserver() {
@@ -321,6 +328,8 @@ function initSettingsUI() {
   var spdLabel = document.getElementById("speedLabel");
   var autoToggle = document.getElementById("autoPlayToggle");
   var speakCustToggle = document.getElementById("speakZoneCustomerToggle");
+  var riceZoneToggle = document.getElementById("showRiceZoneToggle");
+  var noodleZoneToggle = document.getElementById("showNoodleZoneToggle");
   var verBadge = document.getElementById("appVersionBadge");
 
   var volPct = Math.max(30, Math.min(100, Math.round(speechVolume * 100)));
@@ -337,6 +346,8 @@ function initSettingsUI() {
 
   if (autoToggle) autoToggle.checked = autoPlayOrders;
   if (speakCustToggle) speakCustToggle.checked = speakZoneCustomerName;
+  if (riceZoneToggle) riceZoneToggle.checked = showRiceZone;
+  if (noodleZoneToggle) noodleZoneToggle.checked = showNoodleZone;
   if (verBadge) verBadge.innerText = APP_VERSION;
 
   if ("Notification" in window && Notification.permission === "granted") {
@@ -349,6 +360,29 @@ function initSettingsUI() {
       unlockAudioCore(!hasPlayedWelcomeChime, true);
     }
   }, 350);
+}
+
+// เปิด-ปิดการแสดงหมวดข้าว / หมวดก๋วยเตี๋ยว
+function onZoneVisibilityToggleChange(zoneKey, isChecked) {
+  if (zoneKey === "rice") {
+    showRiceZone = Boolean(isChecked);
+    if (!showRiceZone && !showNoodleZone) {
+      showNoodleZone = true;
+      var noodleEl = document.getElementById("showNoodleZoneToggle");
+      if (noodleEl) noodleEl.checked = true;
+    }
+  } else if (zoneKey === "noodle") {
+    showNoodleZone = Boolean(isChecked);
+    if (!showNoodleZone && !showRiceZone) {
+      showRiceZone = true;
+      var riceEl = document.getElementById("showRiceZoneToggle");
+      if (riceEl) riceEl.checked = true;
+    }
+  }
+
+  localStorage.setItem("yt_kitchen_show_rice", showRiceZone ? "1" : "0");
+  localStorage.setItem("yt_kitchen_show_noodle", showNoodleZone ? "1" : "0");
+  renderOrders();
 }
 
 // ==================== จัดการเปิดจอค้างไว้ ====================
@@ -1691,8 +1725,6 @@ function revertSingleDishToActive(orderKey, itemIndex) {
 
   targetOrder.status = "pending";
   targetOrder.items[itemIndex].done = false;
-  targetOrder.items[itemIndex].reverted = true;
-  revertedItemKeys[orderKey + "_" + itemIndex] = true;
 
   playActionChimeEffect("reopen");
   renderOrders();
@@ -1737,12 +1769,6 @@ function toggleDishDone(orderKey, itemIndex, ev) {
   var nextItemDone = !Boolean(targetOrder.items[itemIndex].done);
   targetOrder.items[itemIndex].done = nextItemDone;
 
-  // เมื่อกดทำเสร็จแล้ว ล้างสถานะ "ย้อนกลับ" ของจานนี้ออก
-  if (nextItemDone) {
-    targetOrder.items[itemIndex].reverted = false;
-    delete revertedItemKeys[orderKey + "_" + itemIndex];
-  }
-
   var allItemsFinished = targetOrder.items.every(function(it) {
     return Boolean(it && it.done);
   });
@@ -1784,10 +1810,6 @@ function markOrderStatus(orderKey, nextStatus) {
   if (Array.isArray(targetOrder.items)) {
     for (var j = 0; j < targetOrder.items.length; j++) {
       targetOrder.items[j].done = (nextStatus === "done");
-      if (nextStatus === "done") {
-        targetOrder.items[j].reverted = false;
-        delete revertedItemKeys[orderKey + "_" + j];
-      }
     }
   }
 
@@ -1817,7 +1839,6 @@ function createKdsZoneDishRow(entry, batchableMap) {
 
   var isUnread = Boolean(unreadOrderKeys[ord._key]);
   var isItemDone = Boolean(it.done);
-  var isReverted = !isItemDone && (Boolean(it.reverted) || Boolean(revertedItemKeys[itemUid]));
   var title = formatCleanDishTitle(it);
   var qty = it.qty || 1;
   var unit = getDisplayUnitWord(it);
@@ -1828,7 +1849,6 @@ function createKdsZoneDishRow(entry, batchableMap) {
   row.setAttribute("data-order-key", ord._key);
   row.className = "kds-dish-row" +
     (isUnread ? " is-unread" : "") +
-    (isReverted ? " is-reverted" : "") +
     (isItemDone ? " is-item-done" : "");
 
   row.onclick = function(ev) {
@@ -1836,15 +1856,13 @@ function createKdsZoneDishRow(entry, batchableMap) {
   };
 
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
-  var revertedTagHTML = isReverted ? '<span class="reverted-item-tag">↩ ย้อนกลับ</span>' : '';
   var batchTagHTML = isBatchMatch ? '<span class="batch-match-tag">ผัดร่วมได้</span>' : '';
 
-  // บรรทัดที่ 1: ชื่ออาหาร + ป้ายย้อนกลับ + ป้ายผัดร่วมได้ | บรรทัดที่ 2: จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ
+  // บรรทัดที่ 1: ชื่ออาหาร + ป้ายผัดร่วมได้ | บรรทัดที่ 2: จำนวน + หน่วย ตามด้วยป้าย "ใหม่" ด้านหลังเสมอ
   row.innerHTML =
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
         '<span class="kds-dish-title">' + title + '</span>' +
-        revertedTagHTML +
         batchTagHTML +
       '</div>' +
       '<div class="kds-dish-qty-line">' +
@@ -1878,32 +1896,25 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap) {
 
   var isSpeakingZone = (speakingZoneType === zoneType && isSpeakingQueueActive);
 
-  // ไอคอนลำโพงคลื่นเสียงทันสมัย (แสดงข้างป้ายจำนวนรายการรวม)
+  // ไอคอนลำโพงคลื่นเสียงทันสมัย รวมอยู่ในปุ่มจำนวนรายการรวม (ไร้กรอบแยก)
   var speakerWaveSVG =
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
       '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
       '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
       '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>' +
     '</svg>';
 
-  var stopSquareSVG =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">' +
-      '<rect x="5" y="5" width="14" height="14" rx="2.5"></rect>' +
-    '</svg>';
-
-  var speakBtnHTML = remainingCount > 0
-    ? '<button type="button" class="btn-zone-speak-modern' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="อ่านรายการ' + zoneTitle + 'ทั้งหมด" aria-label="อ่านรายการ' + zoneTitle + 'ทั้งหมด">' +
-        (isSpeakingZone ? stopSquareSVG : speakerWaveSVG) +
+  var countSpeakBtnHTML = remainingCount > 0
+    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
+        speakerWaveSVG +
+        '<span>' + remainingCount + ' รายการ</span>' +
       '</button>'
-    : '';
+    : '<button type="button" class="btn-zone-count-speak" disabled><span>0 รายการ</span></button>';
 
   panel.innerHTML =
     '<div class="kds-zone-header">' +
       '<span class="kds-zone-title">' + zoneTitle + '</span>' +
-      '<div class="kds-zone-header-right">' +
-        speakBtnHTML +
-        '<span class="kds-zone-count-badge">' + remainingCount + ' รายการ</span>' +
-      '</div>' +
+      countSpeakBtnHTML +
     '</div>' +
     '<div class="kds-zone-body"></div>';
 
@@ -2126,14 +2137,16 @@ function renderOrders() {
       }
     }
 
-    // ผัดร่วมได้ คำนวณเฉพาะโซนข้าวเท่านั้น ก๋วยเตี๋ยวส่ง null เพื่อไม่ให้ขึ้นป้าย
-    var riceBatchMap = computeTopBatchableRiceKeys(riceEntries);
+    // โซนบน: ข้าว (แสดงเมื่อเปิดสวิตช์หมวดข้าว)
+    if (showRiceZone) {
+      var riceBatchMap = computeTopBatchableRiceKeys(riceEntries);
+      grid.appendChild(createKdsZonePanel("rice", "ข้าว", riceEntries, riceBatchMap));
+    }
 
-    // โซนบน: ข้าว
-    grid.appendChild(createKdsZonePanel("rice", "ข้าว", riceEntries, riceBatchMap));
-
-    // โซนล่าง: ก๋วยเตี๋ยว (ไม่ใช้ป้ายผัดร่วมได้)
-    grid.appendChild(createKdsZonePanel("noodle", "ก๋วยเตี๋ยว", noodleEntries, null));
+    // โซนล่าง: ก๋วยเตี๋ยว (แสดงเมื่อเปิดสวิตช์หมวดก๋วยเตี๋ยว และไม่ใช้ป้ายผัดร่วมได้)
+    if (showNoodleZone) {
+      grid.appendChild(createKdsZonePanel("noodle", "ก๋วยเตี๋ยว", noodleEntries, null));
+    }
 
     if (paperBills.length > 0) {
       var paperStrip = document.createElement("div");
