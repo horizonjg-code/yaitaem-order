@@ -106,7 +106,7 @@ body.modal-open {
 
 .container {
   width: 100%;
-  max-width: 960px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 
@@ -724,7 +724,7 @@ h1 {
   display: none !important;
 }
 
-/* พื้นที่จัดวาง 2 จอบน-ล่าง */
+/* ==================== พื้นที่จัดวาง 2 จอ: แนวตั้งเรียงบน-ล่าง / แนวนอนหรือจอกว้างเรียงซ้าย-ขวา ==================== */
 .orders-grid {
   display: flex;
   flex-direction: column;
@@ -734,7 +734,24 @@ h1 {
   min-height: 55vh;
 }
 
-/* ==================== กล่องโซน KDS แยก ข้าว (บน) กับ ก๋วยเตี๋ยว (ล่าง) ==================== */
+@media (orientation: landscape) and (min-width: 640px), (min-width: 820px) {
+  .orders-grid.is-active-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+
+  .orders-grid.is-active-split-grid.is-single-zone-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .orders-grid.is-active-split-grid .paper-bills-strip {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ==================== กล่องโซน KDS (แนวตั้ง: ก๋วยเตี๋ยวบน-ข้าวล่าง / แนวนอน: ก๋วยเตี๋ยวซ้าย-ข้าวขวา) ==================== */
 .kds-zone-panel {
   width: 100%;
   background: #ffffff;
@@ -814,7 +831,7 @@ h1 {
   font-weight: 600;
 }
 
-/* ==================== แถวรายการแต่ละจาน (ฝั่งซ้าย = ชื่อคน+ปัจจุบัน+เวลา / ฝั่งขวา = ชื่อเมนู) ==================== */
+/* ==================== แถวรายการแต่ละจาน (ไม่มีแถบสี/เส้นตั้งหน้าชื่อคน) ==================== */
 .kds-dish-row {
   position: relative;
   overflow: hidden;
@@ -839,37 +856,8 @@ h1 {
   filter: brightness(0.97);
 }
 
-/* กลุ่มลูกค้าเดียวกันหลายรายการติดกัน: ใส่พื้นหลังโทนเดียวกันและเส้นตั้งเชื่อมกลุ่มซ้ายสุด */
 .kds-dish-row.is-grouped-member {
   background-color: var(--group-bg, #f8fafc);
-  padding-left: 20px;
-}
-
-.kds-dish-row.is-grouped-member::before {
-  content: "";
-  position: absolute;
-  left: 7px;
-  width: 3.5px;
-  background: var(--group-accent, #64748b);
-  z-index: 2;
-  pointer-events: none;
-}
-
-.kds-dish-row.is-grouped-member.is-group-first::before {
-  top: 12px;
-  bottom: 0;
-  border-radius: 999px 999px 0 0;
-}
-
-.kds-dish-row.is-grouped-member.is-group-middle::before {
-  top: 0;
-  bottom: 0;
-}
-
-.kds-dish-row.is-grouped-member.is-group-last::before {
-  top: 0;
-  bottom: 12px;
-  border-radius: 0 0 999px 999px;
 }
 
 .kds-dish-row.is-grouped-member.is-group-first,
@@ -933,7 +921,6 @@ h1 {
   bottom: 0;
   width: 0%;
   background: rgba(5, 150, 66, 0.24);
-  border-right: 3px solid var(--accent-dark);
   z-index: 1;
   pointer-events: none;
 }
@@ -1495,9 +1482,6 @@ h1 {
   .kds-dish-row {
     padding: 13px 12px;
     gap: 8px;
-  }
-  .kds-dish-row.is-grouped-member {
-    padding-left: 17px;
   }
   .kds-dish-row.is-current-focus {
     padding-top: 15px;
