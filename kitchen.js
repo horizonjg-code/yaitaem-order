@@ -1457,4 +1457,1099 @@ function extractDishCoreSignature(item) {
   var core = clean
     .replace(/\+.*$/g, "")
     .replace(/\(.*?\)/g, "")
-    .replace(/\s*(ไข่ดาว|ไข่เจียว|ไข่ข้น|พิเศษ|ธรรมดา|ไม่ผัก|เผ็ดน้อย|เผ็ดมาก
+    .replace(/\s*(ไข่ดาว|ไข่เจียว|ไข่ข้น|พิเศษ|ธรรมดา|ไม่ผัก|เผ็ดน้อย|เผ็ดมาก|ไม่เผ็ด|แยกน้ำ|ราดข้าว|กับข้าว).*$/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+
+  var bases = ["ผัดกะเพรา", "กะเพรา", "ผัดพริกแกง", "พริกแกง", "ผัดคะน้า", "คะน้า", "ผัดผงกะหรี่", "ผัดพริกเผา", "ผัดน้ำมันหอย", "ทอดกระเทียม", "กระเทียม", "ข้าวผัด"];
+  var matchedBase = "";
+  var rest = core;
+
+  for (var b = 0; b < bases.length; b++) {
+    var idx = core.indexOf(bases[b]);
+    if (idx !== -1) {
+      matchedBase = bases[b].replace(/^ผัด/, "");
+      rest = core.slice(idx + bases[b].length);
+      break;
+    }
+  }
+
+  if (!matchedBase) {
+    matchedBase = core;
+    rest = "";
+  }
+
+  var proteinTokens = ["หมูสับ", "หมูชิ้น", "หมูกรอบ", "หมูเด้ง", "หมู", "ไก่", "กุ้ง", "หมึก", "ปลาหมึก", "ทะเล", "เนื้อ", "เป็ด", "ไข่เยี่ยวม้า", "เต้าหู้", "ปลากระป๋อง"];
+  var foundProteins = [];
+  for (var p = 0; p < proteinTokens.length; p++) {
+    var tok = proteinTokens[p];
+    if (rest.indexOf(tok) !== -1) {
+      if (tok === "หมู" && (foundProteins.indexOf("หมูสับ") !== -1 || foundProteins.indexOf("หมูชิ้น") !== -1 || foundProteins.indexOf("หมูกรอบ") !== -1 || foundProteins.indexOf("หมูเด้ง") !== -1)) {
+        continue;
+      }
+      if (tok === "หมึก" && foundProteins.indexOf("ปลาหมึก") !== -1) {
+        continue;
+      }
+      foundProteins.push(tok);
+    }
+  }
+
+  return {
+    base: matchedBase,
+    proteins: foundProteins,
+    rawRest: rest
+  };
+}
+
+function canCookDishesTogether(sigA, sigB) {
+  if (!sigA || !sigB || !sigA.base || sigA.base !== sigB.base) return false;
+  if (sigA.base === "ข้าวเปล่า" || sigA.base === "บิลกระดาษ") return false;
+
+  if (sigA.proteins.length === 0 && sigB.proteins.length === 0) {
+    return sigA.rawRest === sigB.rawRest;
+  }
+  if (sigA.proteins.length === 0 || sigB.proteins.length === 0) {
+    return false;
+  }
+
+  var aSubsetOfB = sigA.proteins.every(function(p) { return sigB.proteins.indexOf(p) !== -1; });
+  var bSubsetOfA = sigB.proteins.every(function(p) { return sigA.proteins.indexOf(p) !== -1; });
+  return aSubsetOfB || bSubsetOfA;
+}
+
+function computeTopBatchableRiceKeys(sortedRiceEntries) {
+  var batchableMap = {};
+  if (!Array.isArray(sortedRiceEntries) || sortedRiceEntries.length < 2) {
+    return batchableMap;
+  }
+
+  var activeEntries = [];
+  for (var i = 0; i < sortedRiceEntries.length; i++) {
+    var ent = sortedRiceEntries[i];
+    if (!ent || !ent.order || !ent.item || Boolean(ent.item.done)) continue;
+    activeEntries.push({
+      uid: ent.order._key + "_" + ent.itemIndex,
+      orderKey: ent.order._key,
+      sig: extractDishCoreSignature(ent.item)
+    });
+  }
+
+  for (var a = 0; a < activeEntries.length; a++) {
+    for (var b = a + 1; b < activeEntries.length; b++) {
+      if (activeEntries[a].orderKey === activeEntries[b].orderKey) continue;
+      if (canCookDishesTogether(activeEntries[a].sig, activeEntries[b].sig)) {
+        batchableMap[activeEntries[a].uid] = true;
+        break;
+      }
+    }
+  }
+  return batchableMap;
+}
+
+function getDisplayUnitWord(item) {
+  if (!item) return "รายการ";
+  var opts = item.options || {};
+  var menuId = (opts.menuId || "").toLowerCase();
+  var rawTitle = item.menuLabel || item.menu || item.baseMenu || "";
+  var orderType = opts.orderType || (rawTitle.indexOf("กลับบ้าน") !== -1 ? "กลับบ้าน" : "ทานที่ร้าน");
+
+  if (orderType === "กลับบ้าน") {
+    if (menuId === "radna" || rawTitle.indexOf("ราดหน้า") === 0) {
+      return "ถุง";
+    }
+    if (menuId === "plainrice" || menuId === "steamedrice" || /ข้าวเปล่า/.test(rawTitle)) {
+      return "ถุง";
+    }
+  }
+  return item.unitWord || "รายการ";
+}
+
+function formatSpeechDishTitle(item) {
+  var parts = parseDishDisplayParts(item);
+  var portionWord = parts.portionTag ? (" " + parts.portionTag) : "";
+  return (parts.title + portionWord)
+    .replace(/\s*\+\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildOrderSpeechPhrases(targetOrder, isAutoIncoming) {
+  if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return [];
+
+  var itemsList = Array.isArray(targetOrder.items) ? targetOrder.items : [];
+  var dishPhrases = [];
+
+  for (var j = 0; j < itemsList.length; j++) {
+    var it = itemsList[j];
+    if (Boolean(it.done)) continue;
+
+    var title = formatSpeechDishTitle(it);
+    var qty = it.qty || 1;
+    var unit = getDisplayUnitWord(it);
+    var line = title + " " + qty + " " + unit;
+    if (it.note && it.note.trim() !== "" && it.note.trim() !== "-") {
+      var cleanNote = it.note.trim().replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ");
+      line += " หมายเหตุ " + cleanNote;
+    }
+    dishPhrases.push(line);
+  }
+
+  if (dishPhrases.length === 0) return [];
+
+  var phrases = [];
+  var headerText = (isAutoIncoming ? "ออเดอร์ใหม่ " : "") + (targetOrder.customer || "ไม่ระบุโต๊ะ");
+  phrases.push({ text: headerText, pauseAfterMs: 550 });
+
+  for (var k = 0; k < dishPhrases.length; k++) {
+    var isLastDish = (k === dishPhrases.length - 1);
+    var spokenDishText = (dishPhrases.length > 1 && isLastDish)
+      ? ("และ " + dishPhrases[k])
+      : dishPhrases[k];
+
+    phrases.push({
+      text: spokenDishText,
+      pauseAfterMs: isLastDish ? 400 : 700
+    });
+  }
+
+  return phrases;
+}
+
+// ==================== สร้างคิวเสียงอ่านรายการทั้งหมดในโซน (ข้าว หรือ ก๋วยเตี๋ยว) ====================
+function buildZoneSpeechPhrases(zoneType) {
+  var todayKey = getTodayDateKey();
+  var zoneEntries = [];
+
+  for (var i = 0; i < allOrders.length; i++) {
+    var ord = allOrders[i];
+    if (!ord || ord.status === "done" || ord.isPaperBill || ord._dateKey !== todayKey) continue;
+    var items = Array.isArray(ord.items) ? ord.items : [];
+    for (var j = 0; j < items.length; j++) {
+      if (Boolean(items[j].done)) continue;
+      var cat = detectDishCategory(items[j]);
+      if (cat === zoneType) {
+        zoneEntries.push({ order: ord, item: items[j] });
+      }
+    }
+  }
+
+  if (zoneEntries.length === 0) return [];
+
+  var phrases = [];
+  var zoneHeader = zoneType === "noodle"
+    ? ("รายการก๋วยเตี๋ยวทั้งหมด " + zoneEntries.length + " รายการ")
+    : ("รายการข้าวทั้งหมด " + zoneEntries.length + " รายการ");
+  phrases.push({ text: zoneHeader, pauseAfterMs: 600 });
+
+  for (var k = 0; k < zoneEntries.length; k++) {
+    var ent = zoneEntries[k];
+    var title = formatSpeechDishTitle(ent.item);
+    var qty = ent.item.qty || 1;
+    var unit = getDisplayUnitWord(ent.item);
+    var customerName = ent.order.customer || "ไม่ระบุโต๊ะ";
+
+    var line = speakZoneCustomerName
+      ? (title + " " + qty + " " + unit + " ของ " + customerName)
+      : (title + " " + qty + " " + unit);
+
+    if (ent.item.note && ent.item.note.trim() !== "" && ent.item.note.trim() !== "-") {
+      var cleanNote = ent.item.note.trim().replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ");
+      line += " หมายเหตุ " + cleanNote;
+    }
+
+    var isLast = (k === zoneEntries.length - 1);
+    phrases.push({
+      text: line,
+      pauseAfterMs: isLast ? 400 : 650
+    });
+  }
+
+  return phrases;
+}
+
+function speakZoneItems(zoneType, ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  if (!("speechSynthesis" in window)) return;
+
+  if (!soundEnabled) unlockAudioCore(false, false);
+
+  if (speakingZoneType === zoneType && isSpeakingQueueActive) {
+    stopSpeakingNow();
+    return;
+  }
+
+  stopSpeakingNow();
+  var phrases = buildZoneSpeechPhrases(zoneType);
+  if (!phrases || phrases.length === 0) return;
+
+  isSpeakingQueueActive = true;
+  speakingZoneType = zoneType;
+  speechPhraseQueue = phrases;
+  syncForegroundStateToServiceWorker();
+  renderOrders();
+
+  speakNextPhraseInOrder();
+}
+
+function speakNextPhraseInOrder() {
+  if (speechPhraseQueue.length === 0) {
+    processNextSpeechQueue();
+    return;
+  }
+
+  var currentPhrase = speechPhraseQueue.shift();
+  var phraseText = currentPhrase.text;
+  var pauseMs = currentPhrase.pauseAfterMs || 650;
+
+  try {
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
+
+    var utter = new SpeechSynthesisUtterance(phraseText);
+    utter.lang = "th-TH";
+    var thVoice = getPreferredThaiVoice();
+    if (thVoice) utter.voice = thVoice;
+    utter.volume = 1.0;
+    utter.rate = speechRate;
+
+    var advanced = false;
+    function advanceAfterPause() {
+      if (advanced) return;
+      advanced = true;
+      clearTimeout(safetyTimeout);
+      if (speechPhraseQueue.length > 0) {
+        speechPauseTimer = setTimeout(function() {
+          speechPauseTimer = null;
+          speakNextPhraseInOrder();
+        }, pauseMs);
+      } else {
+        processNextSpeechQueue();
+      }
+    }
+
+    var safetyTimeout = setTimeout(advanceAfterPause, Math.max(3000, phraseText.length * 160));
+
+    utter.onend = advanceAfterPause;
+    utter.onerror = advanceAfterPause;
+
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    processNextSpeechQueue();
+  }
+}
+
+function processNextSpeechQueue() {
+  if (speechPauseTimer) {
+    clearTimeout(speechPauseTimer);
+    speechPauseTimer = null;
+  }
+
+  if (speechQueue.length === 0) {
+    isSpeakingQueueActive = false;
+    speakingZoneType = null;
+    syncForegroundStateToServiceWorker();
+    renderOrders();
+    if (incomingChimeQueue.length > 0) {
+      scheduleNextIncomingChime();
+    }
+    return;
+  }
+
+  var job = speechQueue.shift();
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === job.orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+
+  if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) {
+    processNextSpeechQueue();
+    return;
+  }
+
+  var phrases = buildOrderSpeechPhrases(targetOrder, Boolean(job.isAutoIncoming));
+  if (!phrases || phrases.length === 0) {
+    processNextSpeechQueue();
+    return;
+  }
+
+  isSpeakingQueueActive = true;
+  speakingZoneType = null;
+  speechPhraseQueue = phrases;
+  syncForegroundStateToServiceWorker();
+  renderOrders();
+
+  speakNextPhraseInOrder();
+}
+
+function enqueueOrderSpeech(orderKey, isAutoIncoming) {
+  if (!("speechSynthesis" in window)) return;
+  speechQueue.push({ orderKey: orderKey, isAutoIncoming: Boolean(isAutoIncoming) });
+  if (!isSpeakingQueueActive) {
+    processNextSpeechQueue();
+  }
+}
+
+function getDateKeyOffset(daysOffset) {
+  var d = new Date();
+  d.setDate(d.getDate() + (daysOffset || 0));
+  var y = d.getFullYear();
+  var m = (d.getMonth() + 1).toString().padStart(2, "0");
+  var day = d.getDate().toString().padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
+function getTodayDateKey() {
+  return getDateKeyOffset(0);
+}
+
+function getOrderDateKey(ord) {
+  if (ord && typeof ord.orderDate === "string" && ord.orderDate.trim() !== "") {
+    return ord.orderDate.trim();
+  }
+  if (ord && ord.createdAt) {
+    var d = new Date(Number(ord.createdAt));
+    if (!isNaN(d.getTime())) {
+      var y = d.getFullYear();
+      var m = (d.getMonth() + 1).toString().padStart(2, "0");
+      var day = d.getDate().toString().padStart(2, "0");
+      return y + "-" + m + "-" + day;
+    }
+  }
+  return getTodayDateKey();
+}
+
+function formatThaiDateHeading(dateKey) {
+  var todayKey = getTodayDateKey();
+  var yesterdayKey = getDateKeyOffset(-1);
+
+  var parts = (dateKey || "").split("-");
+  var dateText = dateKey;
+  if (parts.length === 3) {
+    var months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    var day = parseInt(parts[2], 10);
+    var mIdx = parseInt(parts[1], 10) - 1;
+    var thaiYear = parseInt(parts[0], 10) + 543;
+    dateText = day + " " + (months[mIdx] || parts[1]) + " " + thaiYear;
+  }
+
+  if (dateKey === todayKey) return "วันนี้ (" + dateText + ")";
+  if (dateKey === yesterdayKey) return "เมื่อวาน (" + dateText + ")";
+  return "วันที่ " + dateText;
+}
+
+function togglePastDateGroup(dateKey) {
+  expandedPastDates[dateKey] = !expandedPastDates[dateKey];
+  renderOrders();
+}
+
+function formatOrderTimeFallback(ord) {
+  if (ord && typeof ord.time === "string" && ord.time.trim() !== "") {
+    return ord.time.trim();
+  }
+  if (ord && ord.createdAt) {
+    var d = new Date(Number(ord.createdAt));
+    if (!isNaN(d.getTime())) {
+      return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0") + " น.";
+    }
+  }
+  return "";
+}
+
+function fetchOrdersFromFirebase() {
+  if (activeHoldTimer || activeItemRevertTimer || isClearingDoneOrders) return;
+
+  fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (isClearingDoneOrders || activeItemRevertTimer) return;
+      var today = getTodayDateKey();
+      var list = [];
+      var newlyArrivedOrders = [];
+
+      if (data && typeof data === "object") {
+        var keys = Object.keys(data);
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i];
+          var ord = data[k];
+          if (!ord || typeof ord !== "object") continue;
+          ord._key = k;
+          ord._dateKey = getOrderDateKey(ord);
+          ord._timeLabel = formatOrderTimeFallback(ord);
+
+          list.push(ord);
+
+          if (!knownBatchIds[k]) {
+            knownBatchIds[k] = true;
+            if (!isFirstLoad && ord._dateKey === today && ord.status !== "done" && !ord.isPaperBill) {
+              unreadOrderKeys[k] = true;
+              newlyArrivedOrders.push(ord);
+            }
+          }
+        }
+      }
+
+      list.sort(function(a, b) {
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      allOrders = list;
+      isFirstLoad = false;
+
+      renderOrders();
+
+      if (newlyArrivedOrders.length > 0 && soundEnabled) {
+        newlyArrivedOrders.sort(function(a, b) {
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+        triggerIncomingOrderChime(newlyArrivedOrders);
+      }
+    })
+    .catch(function() {});
+}
+
+function setFilter(filterKey, btnEl, shouldPlayTone) {
+  var isChanged = (currentFilter !== filterKey);
+  currentFilter = filterKey;
+  var btns = document.querySelectorAll(".fb-nav-pill");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.remove("active");
+  }
+  if (btnEl) {
+    btnEl.classList.add("active");
+  } else {
+    var fallbackBtn = document.querySelector('.fb-nav-pill[data-filter="' + filterKey + '"]');
+    if (fallbackBtn) fallbackBtn.classList.add("active");
+  }
+
+  if (shouldPlayTone && isChanged) {
+    playUiFeedbackTone("tab");
+  }
+  renderOrders();
+}
+
+function startHoldAction(btnEl, orderKey, nextStatus, defaultLabelText) {
+  cancelHoldAction(false);
+  activeHoldBtn = btnEl;
+  activeHoldDefaultText = defaultLabelText;
+
+  var labelEl = btnEl.querySelector(".hold-btn-label");
+  if (labelEl) {
+    labelEl.innerText = "กดค้าง 1 วิ...";
+  }
+
+  void btnEl.offsetWidth;
+  btnEl.classList.add("is-holding");
+
+  activeHoldTimer = setTimeout(function() {
+    cancelHoldAction(true);
+    markOrderStatus(orderKey, nextStatus);
+  }, 500);
+}
+
+function cancelHoldAction(isCompleted) {
+  if (activeHoldTimer) {
+    clearTimeout(activeHoldTimer);
+    activeHoldTimer = null;
+  }
+  if (activeHoldBtn) {
+    activeHoldBtn.classList.remove("is-holding");
+    if (!isCompleted) {
+      var labelEl = activeHoldBtn.querySelector(".hold-btn-label");
+      if (labelEl) {
+        labelEl.innerText = activeHoldDefaultText;
+      }
+    }
+    activeHoldBtn = null;
+  }
+}
+
+// ==================== กดค้างที่แถวเมนูในหน้า "บิลรายคน" เพื่อย้อนกลับทีละจาน ====================
+function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
+  if (!rowEl) return;
+  if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+  cancelRevertDishHold(false);
+
+  activeItemRevertRow = rowEl;
+  if (ev && ev.pointerId !== undefined) {
+    activeItemRevertPointerId = ev.pointerId;
+    try {
+      rowEl.setPointerCapture(ev.pointerId);
+    } catch (e) {}
+  }
+
+  var badgeEl = rowEl.querySelector(".done-status-badge");
+  if (badgeEl) {
+    badgeEl.innerText = "กดค้างเพื่อย้อนกลับ...";
+  }
+
+  void rowEl.offsetWidth;
+  rowEl.classList.add("is-holding-revert");
+
+  activeItemRevertTimer = setTimeout(function() {
+    cancelRevertDishHold(true);
+    revertSingleDishToActive(orderKey, itemIndex);
+  }, 600);
+}
+
+function checkRevertDishMove(rowEl, ev) {
+  if (!activeItemRevertTimer || !rowEl || !ev) return;
+  var rect = rowEl.getBoundingClientRect();
+  var margin = 25;
+  var isOutside =
+    ev.clientX < rect.left - margin ||
+    ev.clientX > rect.right + margin ||
+    ev.clientY < rect.top - margin ||
+    ev.clientY > rect.bottom + margin;
+
+  if (isOutside) {
+    cancelRevertDishHold(false, ev);
+  }
+}
+
+function cancelRevertDishHold(isCompleted, ev) {
+  if (activeItemRevertTimer) {
+    clearTimeout(activeItemRevertTimer);
+    activeItemRevertTimer = null;
+  }
+  if (activeItemRevertRow) {
+    if (activeItemRevertPointerId !== null) {
+      try {
+        activeItemRevertRow.releasePointerCapture(activeItemRevertPointerId);
+      } catch (e) {}
+      activeItemRevertPointerId = null;
+    }
+    activeItemRevertRow.classList.remove("is-holding-revert");
+    if (!isCompleted) {
+      var badgeEl = activeItemRevertRow.querySelector(".done-status-badge");
+      if (badgeEl) {
+        badgeEl.innerText = "✓ เสร็จ";
+      }
+    }
+    activeItemRevertRow = null;
+  }
+}
+
+function revertSingleDishToActive(orderKey, itemIndex) {
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+  if (!targetOrder || !Array.isArray(targetOrder.items) || !targetOrder.items[itemIndex]) return;
+
+  targetOrder.status = "pending";
+  targetOrder.items[itemIndex].done = false;
+
+  playActionChimeEffect("reopen");
+  renderOrders();
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify("pending")
+  }).catch(function() {});
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/done.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(false)
+  }).catch(function() {});
+}
+
+// ==================== แตะเมนูในหน้า "กำลังทำ": ครั้งแรกเอาขอบแดงออก ครั้งที่สองถึงขีดฆ่า ====================
+function onKdsDishRowTap(orderKey, itemIndex, ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+
+  if (unreadOrderKeys[orderKey]) {
+    markOrderAsRead(orderKey);
+    return;
+  }
+
+  toggleDishDone(orderKey, itemIndex, ev);
+}
+
+function toggleDishDone(orderKey, itemIndex, ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+  if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return;
+  if (!Array.isArray(targetOrder.items) || !targetOrder.items[itemIndex]) return;
+
+  var nextItemDone = !Boolean(targetOrder.items[itemIndex].done);
+  targetOrder.items[itemIndex].done = nextItemDone;
+
+  var allItemsFinished = targetOrder.items.every(function(it) {
+    return Boolean(it && it.done);
+  });
+
+  if (allItemsFinished) {
+    markOrderStatus(orderKey, "done");
+    return;
+  }
+
+  renderOrders();
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + "/done.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(nextItemDone)
+  }).catch(function() {});
+}
+
+function markOrderStatus(orderKey, nextStatus) {
+  var targetOrder = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (allOrders[i]._key === orderKey) {
+      targetOrder = allOrders[i];
+      break;
+    }
+  }
+  if (!targetOrder) return;
+
+  targetOrder.status = nextStatus;
+  markOrderAsRead(orderKey);
+
+  if (nextStatus === "done") {
+    targetOrder.doneAt = Date.now();
+    playActionChimeEffect("complete");
+  } else {
+    playActionChimeEffect("reopen");
+  }
+
+  if (Array.isArray(targetOrder.items)) {
+    for (var j = 0; j < targetOrder.items.length; j++) {
+      targetOrder.items[j].done = (nextStatus === "done");
+    }
+  }
+
+  renderOrders();
+
+  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(nextStatus)
+  }).catch(function() {});
+
+  if (Array.isArray(targetOrder.items)) {
+    fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items.json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(targetOrder.items)
+    }).catch(function() {});
+  }
+}
+
+// ==================== สร้างแถวรายการในโซน ข้าว (บน) / ก๋วยเตี๋ยว (ล่าง) ====================
+function createKdsZoneDishRow(entry, batchableMap) {
+  var ord = entry.order;
+  var it = entry.item;
+  var itemIndex = entry.itemIndex;
+  var itemUid = ord._key + "_" + itemIndex;
+
+  var isUnread = Boolean(unreadOrderKeys[ord._key]);
+  var isItemDone = Boolean(it.done);
+  var dishParts = parseDishDisplayParts(it);
+  var qty = it.qty || 1;
+  var unit = getDisplayUnitWord(it);
+  var qtyLineText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
+  var hasNote = it.note && it.note.trim() !== "" && it.note.trim() !== "-";
+  var isBatchMatch = !isItemDone && batchableMap && Boolean(batchableMap[itemUid]);
+
+  var row = document.createElement("div");
+  row.setAttribute("data-order-key", ord._key);
+  row.className = "kds-dish-row" +
+    (isUnread ? " is-unread" : "") +
+    (isItemDone ? " is-item-done" : "");
+
+  row.onclick = function(ev) {
+    onKdsDishRowTap(ord._key, itemIndex, ev);
+  };
+
+  var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
+  var batchTagHTML = isBatchMatch ? '<span class="batch-match-tag">ผัดร่วมได้</span>' : '';
+
+  row.innerHTML =
+    '<div class="kds-dish-info">' +
+      '<div class="kds-dish-title-line">' +
+        '<span class="kds-dish-title">' + dishParts.title + '</span>' +
+        batchTagHTML +
+      '</div>' +
+      '<div class="kds-dish-qty-line">' +
+        '<span class="kds-dish-qty-unit">' + qtyLineText + '</span>' +
+        unreadTagHTML +
+      '</div>' +
+      (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + it.note + '</div>' : '') +
+    '</div>' +
+    '<div class="kds-origin-meta">' +
+      '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+      '<span class="kds-time-sub">' + (ord._timeLabel || "") + '</span>' +
+    '</div>';
+
+  if (isUnread && unreadCardObserver) {
+    unreadCardObserver.observe(row);
+  }
+
+  return row;
+}
+
+function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap) {
+  var panel = document.createElement("div");
+  panel.className = "kds-zone-panel " + (zoneType === "noodle" ? "zone-noodle" : "zone-rice");
+
+  var remainingCount = 0;
+  for (var c = 0; c < entriesList.length; c++) {
+    if (!Boolean(entriesList[c].item.done)) {
+      remainingCount += 1;
+    }
+  }
+
+  var isSpeakingZone = (speakingZoneType === zoneType && isSpeakingQueueActive);
+
+  var speakerWaveSVG =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+      '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+      '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>' +
+    '</svg>';
+
+  var countSpeakBtnHTML = remainingCount > 0
+    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
+        speakerWaveSVG +
+        '<span>' + remainingCount + ' รายการ</span>' +
+      '</button>'
+    : '<button type="button" class="btn-zone-count-speak" disabled><span>0 รายการ</span></button>';
+
+  panel.innerHTML =
+    '<div class="kds-zone-header">' +
+      '<span class="kds-zone-title">' + zoneTitle + '</span>' +
+      countSpeakBtnHTML +
+    '</div>' +
+    '<div class="kds-zone-body"></div>';
+
+  var bodyEl = panel.querySelector(".kds-zone-body");
+
+  if (entriesList.length === 0) {
+    bodyEl.innerHTML = '<div class="kds-zone-empty">ไม่มีรายการค้าง</div>';
+  } else {
+    for (var i = 0; i < entriesList.length; i++) {
+      bodyEl.appendChild(createKdsZoneDishRow(entriesList[i], batchableMap));
+    }
+  }
+
+  return panel;
+}
+
+function createPaperBillCardElement(ord) {
+  var isDoneCard = ord.status === "done";
+  var card = document.createElement("div");
+  card.setAttribute("data-order-key", ord._key);
+  card.className = "order-card is-paper-bill" + (isDoneCard ? " is-done" : "");
+
+  var paperBtnText = isDoneCard ? "↩ ย้อนกลับ" : "✓ เสร็จ";
+  var paperBtnHTML = isDoneCard
+    ? '<button type="button" class="btn-hold-action btn-hold-reopen" ' +
+        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'pending\', \'' + paperBtnText + '\')" ' +
+        'onpointerup="cancelHoldAction(false)" ' +
+        'onpointerleave="cancelHoldAction(false)" ' +
+        'onpointercancel="cancelHoldAction(false)" ' +
+        'oncontextmenu="return false;">' +
+        '<span class="hold-progress-fill"></span>' +
+        '<span class="hold-btn-label">' + paperBtnText + '</span>' +
+      '</button>'
+    : '<button type="button" class="btn-hold-action btn-hold-complete" ' +
+        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'done\', \'' + paperBtnText + '\')" ' +
+        'onpointerup="cancelHoldAction(false)" ' +
+        'onpointerleave="cancelHoldAction(false)" ' +
+        'onpointercancel="cancelHoldAction(false)" ' +
+        'oncontextmenu="return false;">' +
+        '<span class="hold-progress-fill"></span>' +
+        '<span class="hold-btn-label">' + paperBtnText + '</span>' +
+      '</button>';
+
+  card.innerHTML =
+    '<div class="header-left-group">' +
+      '<span class="customer-tag">' + (ord.customer || "บิลกระดาษ") + '</span>' +
+      '<span class="time-tag">' + (ord._timeLabel || "") + '</span>' +
+    '</div>' +
+    paperBtnHTML;
+
+  return card;
+}
+
+// ==================== การ์ดในหน้า "บิลรายคน" ====================
+function createCustomerSummaryBillCard(customerGroup) {
+  if (customerGroup.isPaperBill && customerGroup.orders.length === 1) {
+    return createPaperBillCardElement(customerGroup.orders[0]);
+  }
+
+  var hasPending = customerGroup.pendingCount > 0;
+  var card = document.createElement("div");
+  card.className = "order-card" + (hasPending ? " has-pending-items" : "");
+
+  var statusPillHTML = hasPending
+    ? '<span class="bill-status-pill is-partial">กำลังทำอยู่ ' + customerGroup.pendingCount + ' รายการ</span>'
+    : '<span class="bill-status-pill">ครบแล้ว (' + customerGroup.totalCount + ' รายการ)</span>';
+
+  var dishesHTML = "";
+  for (var j = 0; j < customerGroup.allItems.length; j++) {
+    var entry = customerGroup.allItems[j];
+    var it = entry.item;
+    var isItemFinished = Boolean(it.done) || entry.orderStatus === "done";
+    var dishParts = parseDishDisplayParts(it);
+    var qty = it.qty || 1;
+    var unit = getDisplayUnitWord(it);
+    var subQtyText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
+
+    var holdAttrs = isItemFinished
+      ? ' title="กดค้างที่เมนูนี้เพื่อย้อนกลับไปหน้ากำลังทำ"' +
+        ' onpointerdown="startRevertDishHold(this, \'' + entry.orderKey + '\', ' + entry.itemIndex + ', event)"' +
+        ' onpointermove="checkRevertDishMove(this, event)"' +
+        ' onpointerup="cancelRevertDishHold(false, event)"' +
+        ' onpointercancel="cancelRevertDishHold(false, event)"' +
+        ' oncontextmenu="return false;"'
+      : '';
+
+    dishesHTML +=
+      '<div class="done-dish-row ' + (isItemFinished ? 'is-finished' : 'is-still-cooking') + '"' + holdAttrs + '>' +
+        (isItemFinished ? '<span class="dish-revert-fill"></span>' : '') +
+        '<div class="done-dish-info-col">' +
+          '<span class="done-dish-text">' + dishParts.title + '</span>' +
+          '<span class="done-dish-sub">' + subQtyText + '</span>' +
+        '</div>' +
+        (isItemFinished
+          ? '<span class="done-status-badge">✓ เสร็จ</span>'
+          : '<span class="cooking-status-badge">กำลังทำอยู่</span>') +
+      '</div>';
+  }
+
+  card.innerHTML =
+    '<div class="order-card-header">' +
+      '<div class="header-left-group">' +
+        '<div class="customer-tag">' + customerGroup.customerName + '</div>' +
+        statusPillHTML +
+      '</div>' +
+      '<div class="header-right-group">' +
+        '<div class="time-tag">' + customerGroup.latestTimeLabel + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="done-dish-list">' + dishesHTML + '</div>';
+
+  return card;
+}
+
+function buildCustomerBillingGroups(ordersForDate) {
+  var groupMap = {};
+  var orderedGroups = [];
+
+  for (var i = 0; i < ordersForDate.length; i++) {
+    var ord = ordersForDate[i];
+    if (!ord) continue;
+
+    var rawName = (ord.customer || "ไม่ระบุโต๊ะ").trim();
+    var groupKey = ord.isPaperBill ? ("paper_" + ord._key) : rawName.toLowerCase();
+
+    if (!groupMap[groupKey]) {
+      groupMap[groupKey] = {
+        customerName: rawName,
+        isPaperBill: Boolean(ord.isPaperBill),
+        latestTimeLabel: ord._timeLabel || "",
+        orders: [],
+        doneOrderKeys: [],
+        allItems: [],
+        doneCount: 0,
+        pendingCount: 0,
+        totalCount: 0,
+        totalDishesQty: 0
+      };
+      orderedGroups.push(groupMap[groupKey]);
+    }
+
+    var grp = groupMap[groupKey];
+    grp.orders.push(ord);
+    if (ord.status === "done") {
+      grp.doneOrderKeys.push(ord._key);
+    }
+
+    var items = Array.isArray(ord.items) ? ord.items : [];
+    for (var j = 0; j < items.length; j++) {
+      var isDoneItem = Boolean(items[j].done) || ord.status === "done";
+      var itemQty = Number(items[j].qty) || 1;
+      grp.allItems.push({
+        orderKey: ord._key,
+        itemIndex: j,
+        item: items[j],
+        orderStatus: ord.status
+      });
+      grp.totalCount += 1;
+      grp.totalDishesQty += itemQty;
+      if (isDoneItem) {
+        grp.doneCount += 1;
+      } else {
+        grp.pendingCount += 1;
+      }
+    }
+  }
+
+  return orderedGroups;
+}
+
+function renderOrders() {
+  var savedScrollY = window.scrollY || window.pageYOffset || 0;
+
+  var todayKey = getTodayDateKey();
+  var activeTodayList = [];
+  var ordersByDateMap = {};
+  var allDateKeys = [];
+
+  for (var i = 0; i < allOrders.length; i++) {
+    var ord = allOrders[i];
+    var dk = ord._dateKey || todayKey;
+    if (!ordersByDateMap[dk]) {
+      ordersByDateMap[dk] = [];
+      allDateKeys.push(dk);
+    }
+    ordersByDateMap[dk].push(ord);
+
+    if (dk === todayKey && ord.status !== "done") {
+      activeTodayList.push(ord);
+    }
+  }
+
+  // แสดงตัวเลขสีแดงเฉพาะปุ่ม "กำลังทำ"
+  var countActiveEl = document.getElementById("countActive");
+  if (countActiveEl) {
+    countActiveEl.innerText = activeTodayList.length;
+  }
+  updateClearDoneButtonState();
+
+  var grid = document.getElementById("ordersGrid");
+  grid.innerHTML = "";
+
+  if (currentFilter === "active") {
+    var riceEntries = [];
+    var noodleEntries = [];
+    var paperBills = [];
+
+    for (var k = 0; k < activeTodayList.length; k++) {
+      var actOrd = activeTodayList[k];
+      if (actOrd.isPaperBill) {
+        paperBills.push(actOrd);
+        continue;
+      }
+      var items = Array.isArray(actOrd.items) ? actOrd.items : [];
+      for (var m = 0; m < items.length; m++) {
+        var cat = detectDishCategory(items[m]);
+        var entryObj = {
+          order: actOrd,
+          item: items[m],
+          itemIndex: m
+        };
+        if (cat === "noodle") {
+          noodleEntries.push(entryObj);
+        } else {
+          riceEntries.push(entryObj);
+        }
+      }
+    }
+
+    if (showRiceZone) {
+      var riceBatchMap = computeTopBatchableRiceKeys(riceEntries);
+      grid.appendChild(createKdsZonePanel("rice", "ข้าว", riceEntries, riceBatchMap));
+    }
+
+    if (showNoodleZone) {
+      grid.appendChild(createKdsZonePanel("noodle", "ก๋วยเตี๋ยว", noodleEntries, null));
+    }
+
+    if (paperBills.length > 0) {
+      var paperStrip = document.createElement("div");
+      paperStrip.className = "paper-bills-strip";
+      for (var p = 0; p < paperBills.length; p++) {
+        paperStrip.appendChild(createPaperBillCardElement(paperBills[p]));
+      }
+      grid.appendChild(paperStrip);
+    }
+
+    if (savedScrollY > 0) {
+      window.scrollTo(0, savedScrollY);
+    }
+    return;
+  }
+
+  // ==================== แท็บ "บิลรายคน": หัวข้อวันที่จัดกึ่งกลางพร้อมสรุปจำนวนคนและจานรวม ====================
+  allDateKeys.sort(function(a, b) {
+    return b.localeCompare(a);
+  });
+
+  var hasAnyGroups = false;
+  for (var g = 0; g < allDateKeys.length; g++) {
+    var groupDateKey = allDateKeys[g];
+    var customerGroupsForDay = buildCustomerBillingGroups(ordersByDateMap[groupDateKey] || []);
+    if (customerGroupsForDay.length === 0) continue;
+
+    hasAnyGroups = true;
+    var isTodayGroup = groupDateKey === todayKey;
+    var isExpanded = isTodayGroup ? true : Boolean(expandedPastDates[groupDateKey]);
+
+    var totalDishesForDay = 0;
+    for (var cIdx = 0; cIdx < customerGroupsForDay.length; cIdx++) {
+      totalDishesForDay += customerGroupsForDay[cIdx].totalDishesQty;
+    }
+
+    var headerEl = document.createElement("div");
+    headerEl.className = "date-group-header" + (isTodayGroup ? " is-today-group" : "");
+    if (!isTodayGroup) {
+      headerEl.onclick = (function(targetDate) {
+        return function() { togglePastDateGroup(targetDate); };
+      })(groupDateKey);
+    }
+
+    var arrowText = isTodayGroup ? "" : (isExpanded ? "▲ ซ่อน" : "▼ แตะดูรายการ");
+    headerEl.innerHTML =
+      '<div class="date-group-center-wrap">' +
+        '<span>' + formatThaiDateHeading(groupDateKey) + '</span>' +
+        '<span class="date-group-count">' + customerGroupsForDay.length + ' คน/โต๊ะ · รวม ' + totalDishesForDay + ' จาน</span>' +
+      '</div>' +
+      (arrowText ? '<div class="date-group-toggle-hint">' + arrowText + '</div>' : '');
+
+    grid.appendChild(headerEl);
+
+    if (isExpanded) {
+      for (var n = 0; n < customerGroupsForDay.length; n++) {
+        grid.appendChild(createCustomerSummaryBillCard(customerGroupsForDay[n]));
+      }
+    }
+  }
+
+  if (!hasAnyGroups) {
+    grid.innerHTML =
+      '<div class="empty-state">' +
+        '<div class="empty-icon">✨</div>' +
+        '<div>ยังไม่มีรายการสั่งอาหารจ้า</div>' +
+      '</div>';
+  }
+
+  if (savedScrollY > 0) {
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
+initSettingsUI();
+fetchOrdersFromFirebase();
+setInterval(function() {
+  syncForegroundStateToServiceWorker();
+  if (!document.hidden) {
+    fetchOrdersFromFirebase();
+  }
+}, 3000);
