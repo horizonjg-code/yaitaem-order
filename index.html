@@ -27,16 +27,29 @@
   <div class="card">
     <!-- แถบหัวตอนเข้าดูเฉพาะหน้าตะกร้า -->
     <div id="cartFocusBar" class="cart-focus-bar" style="display: none;">
-      <button type="button" class="btn-cart-back" onclick="exitCartFocusView()">← กลับไปเลือกเมนู</button>
-      <span class="cart-focus-title">ตะกร้าสินค้า</span>
+      <button type="button" class="btn-cart-back" onclick="exitCartFocusView()">← เลือกเมนู</button>
+      <span class="cart-focus-title">ตะกร้า</span>
       <span class="cart-focus-spacer"></span>
     </div>
 
     <div class="shop-header-wrap">
       <h2 id="shopTitle">ร้านยายแต้ม</h2>
       <div class="header-action-group">
+        <button type="button" id="soundToggleBtn" class="btn-header-icon btn-icon-sound is-sound-on" onclick="toggleStoreSound()" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง">
+          <svg class="sound-svg-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="sound-svg-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
         <button type="button" class="btn-header-icon btn-icon-settings" onclick="openAdminLoginModal()" aria-label="ตั้งค่าร้าน" title="ตั้งค่าร้าน">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
@@ -228,45 +241,21 @@
       <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="deselectMenuToInitial(true, false)">ยกเลิกการแก้ไข</button>
     </div>
 
-    <!-- ตะกร้าสินค้า -->
-    <div id="cartBox" class="cart-box">
+    <!-- ตะกร้าสินค้า (มินิมอล แสดงเฉพาะเมื่อเปิดหน้าตะกร้า) -->
+    <div id="cartBox" class="cart-box" style="display: none;">
       <div class="cart-title">
-        <span>ตะกร้าสินค้า</span>
-        <div class="cart-header-right">
-          <span class="cart-total-badge"><span id="cartCount">0</span> รายการ</span>
-          <button type="button" id="btnClearCart" class="btn-clear-cart" onclick="clearAllCartItems(event)" style="display: none;">ล้างตะกร้า</button>
-        </div>
+        <span>รายการ (<span id="cartCount">0</span>)</span>
+        <button type="button" id="btnClearCart" class="btn-clear-cart" onclick="clearAllCartItems(event)" style="display: none;">ล้างทั้งหมด</button>
       </div>
       <div id="cartList">
-        <div class="cart-empty-state">
-          <div>ยังไม่มีรายการอาหารในตะกร้าจ้า</div>
-        </div>
+        <div class="cart-empty-state">ยังไม่มีรายการ</div>
       </div>
       <div id="cartInlineNotice" class="inline-notice" style="margin-bottom: 6px;"></div>
       <button type="button" id="submitBtn" class="btn-submit" onclick="openConfirmOrderModal()" style="display: none;">ส่งออเดอร์เข้าครัว</button>
-
-      <!-- ประวัติที่ส่งเข้าครัวแล้ว ซ่อนอยู่ด้านในตะกร้า -->
-      <div id="cartHistoryDrawer" class="cart-history-drawer">
-        <button type="button" id="toggleCartHistoryBtn" class="btn-toggle-cart-history" onclick="toggleCartHistoryDrawer()">
-          <span id="toggleCartHistoryLabel">ประวัติที่ส่งเข้าครัวแล้ว</span>
-          <span id="toggleCartHistoryArrow">▼</span>
-        </button>
-
-        <div id="historyBox" class="history-box">
-          <div class="history-title">
-            <span>ส่งเข้าครัวแล้ว (<span id="orderCount">0</span> รายการ)</span>
-            <span class="history-date-tag" id="historyDateTag">วันนี้</span>
-          </div>
-          <div id="historyList"></div>
-
-          <button type="button" id="togglePastHistoryBtn" class="btn-toggle-past" onclick="togglePastHistory()" style="display: none;"></button>
-          <div id="pastHistoryWrap" class="past-history-wrap"></div>
-        </div>
-      </div>
     </div>
   </div>
 
-  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (รูปแบบและเอฟเฟกต์เหมือนแถบลอยในหน้าจอครัว) -->
+  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (ขนาดและเอฟเฟกต์เหมือนแถบลอยในหน้าจอครัว) -->
   <div id="floatingCartDock" class="fb-floating-dock-wrap">
     <div class="fb-floating-pill-bar">
       <button type="button" id="floatingCartBtn" class="floating-cart-dock-btn" onclick="openCartFocusView()" aria-label="เปิดหน้าตะกร้า">
@@ -295,21 +284,19 @@
   <!-- ป๊อปอัปยืนยันก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) + แสดงผลส่งสำเร็จในหน้าต่างเดียวกัน -->
   <div id="confirmOrderModal" class="thai-modal-backdrop" onclick="closeConfirmOrderModal()">
     <div class="thai-modal-box" onclick="event.stopPropagation()">
-      <!-- ขั้นตอน 1: ยืนยันการส่งแบบกระชับ -->
       <div id="confirmReviewStep">
-        <div class="thai-modal-title">ยืนยันส่งออเดอร์เข้าครัว</div>
+        <div class="thai-modal-title">ยืนยันส่งออเดอร์</div>
         <div id="confirmCustomerBadge" class="confirm-customer-pill"></div>
-        <div id="confirmSummaryText" class="thai-modal-msg">ยืนยันส่งรายการเข้าครัวเลยไหมจ้า?</div>
+        <div id="confirmSummaryText" class="thai-modal-msg">ยืนยันส่งเข้าครัวเลยไหมจ้า?</div>
         <div class="thai-modal-actions">
           <button type="button" class="thai-modal-btn secondary" onclick="closeConfirmOrderModal()">ยกเลิก</button>
           <button type="button" class="thai-modal-btn" onclick="confirmAndSubmitOrder()">ยืนยันส่ง</button>
         </div>
       </div>
 
-      <!-- ขั้นตอน 2: ส่งออเดอร์เรียบร้อยในหน้าต่างเดิม -->
       <div id="confirmSuccessStep" class="confirm-success-state">
         <div class="confirm-success-icon">✓</div>
-        <div class="confirm-success-title">ร้านยายแต้ม</div>
+        <div class="confirm-success-title">ส่งเรียบร้อย</div>
         <div id="confirmSuccessMsg" class="confirm-success-desc"></div>
         <button type="button" class="thai-modal-btn" style="width: 100%;" onclick="closeConfirmOrderModal()">ตกลง</button>
       </div>
@@ -320,13 +307,13 @@
   <div id="adminLoginModal" class="thai-modal-backdrop" onclick="closeAdminLoginModal()">
     <div class="thai-modal-box pattern-login-box" id="adminLoginBox" onclick="event.stopPropagation()">
       <div class="pattern-header-row">
-        <div class="thai-modal-title" style="margin: 0;">ลากนิ้วปลดล็อกตั้งค่า</div>
+        <div class="thai-modal-title" style="margin: 0;">ปลดล็อกตั้งค่า</div>
         <button type="button" class="btn-mini-pill" onclick="closeAdminLoginModal()">ปิด</button>
       </div>
-      <div class="pattern-subtitle">ลากนิ้วเชื่อมตัวเลขให้ครบเส้น (ไม่ต้องกดปุ่มตกลง)</div>
+      <div class="pattern-subtitle">ลากนิ้วเชื่อมตัวเลข (ลากครบเข้าทันที)</div>
 
       <div id="patternPadArea" class="pattern-pad-area">
-        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 240 240" aria-hidden="true">
+        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 288 288" aria-hidden="true">
           <polyline id="patternBoltPolyline" class="pattern-bolt-line" points=""></polyline>
         </svg>
         <div class="pattern-grid-3x3" id="patternGrid">
@@ -342,8 +329,7 @@
         </div>
       </div>
 
-      <div id="adminPassErrorMsg" class="admin-pass-error-msg pattern-error-center">รหัสลากไม่ถูกต้อง ลองลากใหม่อีกครั้ง</div>
-      <button type="button" class="pattern-reset-btn" onclick="resetPatternLockState()">ลากใหม่</button>
+      <div id="adminPassErrorMsg" class="admin-pass-error-msg pattern-error-center">รหัสไม่ถูกต้อง ลองลากใหม่อีกครั้ง</div>
     </div>
   </div>
 
@@ -413,7 +399,7 @@
         <!-- 5. กลุ่มวัตถุดิบ + ปุ่ม เลือกทั้งหมด / ล้าง -->
         <div class="admin-card-sec">
           <div class="admin-row-between" style="margin-bottom:4px;">
-            <div class="admin-sec-label" style="margin:0;">กลุ่มวัตถุดิบ</div>
+            <div class="admin-sec-label" style="margin:0;" id="adminIngredientGroupTitle">กลุ่มวัตถุดิบ</div>
             <div class="admin-btn-pair">
               <button type="button" class="btn-mini-pill" onclick="selectAllAdminIngredients()">เลือกทั้งหมด</button>
               <button type="button" class="btn-mini-pill danger" onclick="clearAllAdminIngredients()">ล้าง</button>
