@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 15, 11, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 15, 20, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,7 +121,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh + แถบล่างลื่นระดับ 120Hz (requestAnimationFrame) ====================
+// ==================== Pull-to-Refresh + แถบล่าง GPU 120Hz Native Class Toggle ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -132,48 +132,21 @@ var lastStretchStep = 0;
 var PTR_TRIGGER_PULL_PX = 66;
 
 var lastDockScrollY = 0;
-var dockHiddenOffsetPx = 0;
-var dockTargetOffsetPx = 0;
-var dockModeState = "follow";
-var dockRafPending = false;
-var dockSnapTimer = null;
+var dockScrollAccum = 0;
+var isDockHiddenState = false;
 var dockIdleHideTimer = null;
 var cachedDockEl = null;
-var DOCK_MAX_HIDE_PX = 92;
-var DOCK_SCROLL_DAMPING = 0.68;
 var DOCK_IDLE_HIDE_DELAY_MS = 2750;
 
-function flushDockRenderFrame() {
-  dockRafPending = false;
+function applyDockVisibility(shouldHide) {
   if (!cachedDockEl) {
     cachedDockEl = document.querySelector(".fb-floating-dock-wrap");
   }
   if (!cachedDockEl) return;
 
-  var clamped = Math.max(0, Math.min(DOCK_MAX_HIDE_PX, dockTargetOffsetPx));
-  dockHiddenOffsetPx = clamped;
-
-  if (dockModeState === "snap") {
-    cachedDockEl.classList.remove("is-idle-hiding");
-    cachedDockEl.classList.add("is-snapping");
-  } else if (dockModeState === "idle") {
-    cachedDockEl.classList.remove("is-snapping");
-    cachedDockEl.classList.add("is-idle-hiding");
-  } else {
-    cachedDockEl.classList.remove("is-snapping", "is-idle-hiding");
-  }
-
-  cachedDockEl.style.transform = "translate3d(0, " + clamped.toFixed(2) + "px, 0)";
-  cachedDockEl.style.webkitTransform = "translate3d(0, " + clamped.toFixed(2) + "px, 0)";
-  cachedDockEl.style.pointerEvents = clamped >= (DOCK_MAX_HIDE_PX * 0.72) ? "none" : "";
-}
-
-function setDockOffsetSmooth(offsetPx, mode) {
-  dockTargetOffsetPx = Math.max(0, Math.min(DOCK_MAX_HIDE_PX, offsetPx));
-  dockModeState = mode || "follow";
-  if (!dockRafPending) {
-    dockRafPending = true;
-    requestAnimationFrame(flushDockRenderFrame);
+  if (isDockHiddenState !== shouldHide) {
+    isDockHiddenState = shouldHide;
+    cachedDockEl.classList.toggle("is-dock-hidden", shouldHide);
   }
 }
 
@@ -184,16 +157,13 @@ function scheduleDockIdleAutoHide() {
   dockIdleHideTimer = setTimeout(function() {
     dockIdleHideTimer = null;
     if (document.body.classList.contains("modal-open")) return;
-    setDockOffsetSmooth(DOCK_MAX_HIDE_PX, "idle");
+    applyDockVisibility(true);
   }, DOCK_IDLE_HIDE_DELAY_MS);
 }
 
 function showBottomDockNow() {
-  if (dockSnapTimer) {
-    clearTimeout(dockSnapTimer);
-    dockSnapTimer = null;
-  }
-  setDockOffsetSmooth(0, "snap");
+  dockScrollAccum = 0;
+  applyDockVisibility(false);
   scheduleDockIdleAutoHide();
 }
 
@@ -207,31 +177,32 @@ function setupDockAutoHideOnScroll() {
     var deltaY = curY - lastDockScrollY;
     lastDockScrollY = curY;
 
-    if (curY <= 12) {
-      if (dockSnapTimer) {
-        clearTimeout(dockSnapTimer);
-        dockSnapTimer = null;
-      }
-      setDockOffsetSmooth(0, "snap");
+    if (curY <= 16) {
+      dockScrollAccum = 0;
+      applyDockVisibility(false);
       scheduleDockIdleAutoHide();
       return;
     }
 
-    if (Math.abs(deltaY) < 0.2) return;
+    if ((deltaY > 0 && dockScrollAccum < 0) || (deltaY < 0 && dockScrollAccum > 0)) {
+      dockScrollAccum = 0;
+    }
+    dockScrollAccum += deltaY;
 
-    var nextOffset = dockTargetOffsetPx + (deltaY * DOCK_SCROLL_DAMPING);
-    setDockOffsetSmooth(nextOffset, "follow");
-
-    if (dockSnapTimer) clearTimeout(dockSnapTimer);
-    dockSnapTimer = setTimeout(function() {
-      dockSnapTimer = null;
-      if (dockTargetOffsetPx > DOCK_MAX_HIDE_PX * 0.48) {
-        setDockOffsetSmooth(DOCK_MAX_HIDE_PX, "snap");
-      } else {
-        setDockOffsetSmooth(0, "snap");
-        scheduleDockIdleAutoHide();
+    if (dockScrollAccum > 14 && !isDockHiddenState) {
+      dockScrollAccum = 0;
+      if (dockIdleHideTimer) {
+        clearTimeout(dockIdleHideTimer);
+        dockIdleHideTimer = null;
       }
-    }, 150);
+      applyDockVisibility(true);
+    } else if (dockScrollAccum < -10) {
+      dockScrollAccum = 0;
+      applyDockVisibility(false);
+      scheduleDockIdleAutoHide();
+    } else if (!isDockHiddenState) {
+      scheduleDockIdleAutoHide();
+    }
   }, { passive: true });
 }
 
