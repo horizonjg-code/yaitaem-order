@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 40, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 12, 56, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -121,7 +121,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh + แอนิเมชันแถบล่างนุ่มสมูทมีน้ำหนัก ====================
+// ==================== Pull-to-Refresh + แอนิเมชันแถบล่างซ่อนเร็วขึ้น 50% ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -136,8 +136,8 @@ var dockHiddenOffsetPx = 0;
 var dockSnapTimer = null;
 var dockIdleHideTimer = null;
 var DOCK_MAX_HIDE_PX = 86;
-var DOCK_SCROLL_DAMPING = 0.45;
-var DOCK_IDLE_HIDE_DELAY_MS = 5500;
+var DOCK_SCROLL_DAMPING = 0.68;
+var DOCK_IDLE_HIDE_DELAY_MS = 2750;
 
 function setDockOffsetSmooth(offsetPx, mode) {
   var dockEl = document.querySelector(".fb-floating-dock-wrap");
@@ -212,7 +212,7 @@ function setupDockAutoHideOnScroll() {
         setDockOffsetSmooth(0, "snap");
         scheduleDockIdleAutoHide();
       }
-    }, 320);
+    }, 160);
   }, { passive: true });
 }
 
