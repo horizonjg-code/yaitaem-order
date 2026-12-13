@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 15, 20, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 13, 16, 2, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -871,6 +871,15 @@ function onSettingsBackdropClick(ev) {
   }
 }
 
+// เช็กว่ามีบิลที่ทำเสร็จแล้ว หรือ บิลของวันที่ผ่านมา (เก่ากว่าวันนี้) ที่ต้องล้างหรือไม่
+function isOrderEligibleForClear(ord, todayKey) {
+  if (!ord) return false;
+  if (ord.status === "done") return true;
+  var dk = ord._dateKey || getOrderDateKey(ord);
+  if (dk && dk < todayKey) return true;
+  return false;
+}
+
 function updateClearDoneButtonState() {
   var clearBtn = document.getElementById("clearDoneOrdersBtn");
   if (!clearBtn) return;
@@ -882,10 +891,11 @@ function updateClearDoneButtonState() {
     return;
   }
 
-  var hasDoneOrders = allOrders.some(function(ord) {
-    return ord && ord.status === "done";
+  var todayKey = getTodayDateKey();
+  var hasClearableOrders = allOrders.some(function(ord) {
+    return isOrderEligibleForClear(ord, todayKey);
   });
-  clearBtn.disabled = !hasDoneOrders;
+  clearBtn.disabled = !hasClearableOrders;
   if (!clearHoldTimer && labelEl) {
     labelEl.innerText = "ล้างรายการที่ทำเสร็จแล้ว";
   }
@@ -970,11 +980,12 @@ function cancelClearDoneHold(isCompleted, ev) {
 function clearCompletedKitchenOrders() {
   if (isClearingDoneOrders) return;
 
-  var doneOrders = allOrders.filter(function(ord) {
-    return ord && ord.status === "done";
+  var todayKey = getTodayDateKey();
+  var ordersToClear = allOrders.filter(function(ord) {
+    return isOrderEligibleForClear(ord, todayKey);
   });
 
-  if (doneOrders.length === 0) {
+  if (ordersToClear.length === 0) {
     updateClearDoneButtonState();
     return;
   }
@@ -982,9 +993,9 @@ function clearCompletedKitchenOrders() {
   isClearingDoneOrders = true;
   updateClearDoneButtonState();
 
-  var doneKeyMap = {};
-  var deletePromises = doneOrders.map(function(ord) {
-    doneKeyMap[ord._key] = true;
+  var clearKeyMap = {};
+  var deletePromises = ordersToClear.map(function(ord) {
+    clearKeyMap[ord._key] = true;
     delete knownBatchIds[ord._key];
     delete unreadOrderKeys[ord._key];
     return fetch(FIREBASE_DB_URL + "/orders/" + ord._key + ".json", {
@@ -994,7 +1005,7 @@ function clearCompletedKitchenOrders() {
 
   Promise.all(deletePromises).then(function() {
     allOrders = allOrders.filter(function(ord) {
-      return !doneKeyMap[ord._key];
+      return !clearKeyMap[ord._key];
     });
     expandedPastDates = {};
     isClearingDoneOrders = false;
@@ -2454,7 +2465,7 @@ function markOrderStatus(orderKey, nextStatus) {
 }
 
 // ==================== สร้างแถวรายการในโซน ข้าว (บน) / ก๋วยเตี๋ยว (ล่าง) ====================
-function createKdsZoneDishRow(entry, batchableMap) {
+function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue) {
   var ord = entry.order;
   var it = entry.item;
   var itemIndex = entry.itemIndex;
@@ -2487,6 +2498,7 @@ function createKdsZoneDishRow(entry, batchableMap) {
 
   row.className = "kds-dish-row" +
     groupClasses +
+    (isFirstActiveQueue ? " is-current-focus" : "") +
     (isUnread ? " is-unread" : "");
 
   row.onpointerdown = function(ev) {
@@ -2505,6 +2517,7 @@ function createKdsZoneDishRow(entry, batchableMap) {
     onKdsDishRowTap(ord._key, ev);
   };
 
+  var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">คิวปัจจุบัน</span>' : '';
   var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
   var batchTagHTML = batchMatchObj
     ? '<span class="batch-match-tag' + (batchMatchObj.type === "fry" ? " is-continuous-fry" : "") + '">' + batchMatchObj.label + '</span>'
@@ -2539,6 +2552,7 @@ function createKdsZoneDishRow(entry, batchableMap) {
     '<span class="dish-complete-fill"></span>' +
     '<div class="kds-dish-info">' +
       '<div class="kds-dish-title-line">' +
+        focusTagHTML +
         '<span class="kds-dish-title">' + dishParts.title + '</span>' +
         batchTagHTML +
       '</div>' +
@@ -2596,8 +2610,11 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap) {
   if (entriesList.length === 0) {
     bodyEl.innerHTML = '<div class="kds-zone-empty">ไม่มีรายการค้าง</div>';
   } else {
+    var highlightedFirst = false;
     for (var i = 0; i < entriesList.length; i++) {
-      bodyEl.appendChild(createKdsZoneDishRow(entriesList[i], batchableMap));
+      var isFirstFocus = !highlightedFirst && !Boolean(entriesList[i].item.done);
+      if (isFirstFocus) highlightedFirst = true;
+      bodyEl.appendChild(createKdsZoneDishRow(entriesList[i], batchableMap, isFirstFocus));
     }
   }
 
