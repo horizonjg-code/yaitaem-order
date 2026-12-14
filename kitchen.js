@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 14, 12, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 14, 36, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -1437,7 +1437,7 @@ function playActionChimeEffect(effectType) {
   ensureAudioContextAwake(runEffectWithContext);
 }
 
-// เสียงต้อนรับตอนเปิดใช้งานจอครัว: คลื่น triangle อุ่นกังวานสไตล์เดียวกับหน้าร้าน แต่เป็นเอกลักษณ์ของจอครัว (G4 -> B4 -> D5)
+// เสียงต้อนรับตอนเปิดใช้งานจอครัว: G5 -> E5 -> C5 (ไล่ลงนุ่มนวล พร้อมรับออเดอร์ คนละทิศกับเสียงออเดอร์เข้าและหน้าร้าน)
 function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
   if (speechVolume <= 0 || !ctx) {
     if (typeof onFinishedCallback === "function") onFinishedCallback();
@@ -1445,7 +1445,7 @@ function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
   }
 
   var now = ctx.currentTime + 0.025;
-  var effectiveGainScale = Math.min(1.35, calculateActualChimeGain(speechVolume) * 0.85);
+  var effectiveGainScale = Math.min(1.25, calculateActualChimeGain(speechVolume) * 0.85);
 
   var masterGain = ctx.createGain();
   masterGain.gain.setValueAtTime(effectiveGainScale, now);
@@ -1463,34 +1463,46 @@ function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
     masterGain.connect(ctx.destination);
   }
 
-  // เมโลดี้ต้อนรับเฉพาะของจอครัว: ซอล4 -> ที4 -> เร5 (ต่างจากหน้าร้าน C5-G5-E5 และต่างจากเสียงออเดอร์เข้า E5-G#5-B5)
   var notes = [
-    { freq: 392.00, start: 0.00, dur: 0.36, vol: 0.44 },
-    { freq: 493.88, start: 0.14, dur: 0.42, vol: 0.48 },
-    { freq: 587.33, start: 0.28, dur: 0.78, vol: 0.52 }
+    { freq: 783.99, start: 0.00, dur: 0.36, vol: 0.44 },
+    { freq: 659.25, start: 0.14, dur: 0.42, vol: 0.46 },
+    { freq: 523.25, start: 0.28, dur: 0.82, vol: 0.50 }
   ];
 
   for (var i = 0; i < notes.length; i++) {
     var n = notes[i];
+
     var osc = ctx.createOscillator();
     var noteGain = ctx.createGain();
-
     osc.type = "triangle";
     osc.frequency.setValueAtTime(n.freq, now + n.start);
 
     noteGain.gain.setValueAtTime(0.0001, now + n.start);
-    noteGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, n.vol), now + n.start + 0.025);
+    noteGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, n.vol), now + n.start + 0.022);
     noteGain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
 
     osc.connect(noteGain);
     noteGain.connect(masterGain);
-
     osc.start(now + n.start);
     osc.stop(now + n.start + n.dur + 0.02);
+
+    var shimmerOsc = ctx.createOscillator();
+    var shimmerGain = ctx.createGain();
+    shimmerOsc.type = "sine";
+    shimmerOsc.frequency.setValueAtTime(n.freq * 2, now + n.start);
+
+    shimmerGain.gain.setValueAtTime(0.0001, now + n.start);
+    shimmerGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, n.vol * 0.15), now + n.start + 0.015);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + (n.dur * 0.55));
+
+    shimmerOsc.connect(shimmerGain);
+    shimmerGain.connect(masterGain);
+    shimmerOsc.start(now + n.start);
+    shimmerOsc.stop(now + n.start + (n.dur * 0.6));
   }
 
   if (typeof onFinishedCallback === "function") {
-    setTimeout(onFinishedCallback, 1150);
+    setTimeout(onFinishedCallback, 1200);
   }
 }
 
