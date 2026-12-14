@@ -53,7 +53,7 @@ body {
 }
 .welcome-tap-overlay.is-closing {
   opacity: 0;
-  pointer-events: auto;
+  pointer-events: none;
 }
 .welcome-tap-pill {
   display: inline-flex;
@@ -210,6 +210,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  z-index: 20;
 }
 .btn-header-icon {
   width: 34px;
