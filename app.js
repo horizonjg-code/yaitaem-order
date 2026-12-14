@@ -44,13 +44,14 @@ var isUnlockInProgress = false;
 var sharedAudioCtx = null;
 
 // ==================== ระบบเสียงต้อนรับและปลุก/คืนสภาพระบบเสียง (สไตล์เดียวกับหน้าจอครัว) ====================
-function getOrCreateStoreAudioCtx() {
-  var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return null;
-  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-    sharedAudioCtx = new AudioContextClass();
-  }
-  return sharedAudioCtx;
+function recreateStoreAudioCtx() {
+  try {
+    if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
+      sharedAudioCtx.close().catch(function() {});
+    }
+  } catch (e) {}
+  sharedAudioCtx = null;
+  return getOrCreateStoreAudioCtx();
 }
 
 function ensureStoreAudioContextAwake(callback) {
@@ -243,15 +244,28 @@ function playOrderSentChime() {
 
 function toggleStoreSound() {
   if (!storeSoundEnabled) {
-    try {
-      if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
-        sharedAudioCtx.close().catch(function() {});
-      }
-    } catch (e) {}
-    sharedAudioCtx = null;
+    storeSoundEnabled = true;
+    userMutedStoreSound = false;
     isUnlockInProgress = false;
-    unlockStoreAudioCore(false, false);
-    playOrderSentChime();
+    recreateStoreAudioCtx();
+    updateStoreSoundUI();
+
+    ensureStoreAudioContextAwake(function(ctx) {
+      if (!ctx) return;
+      var now = ctx.currentTime + 0.02;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(880.00, now + 0.12);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    });
   } else {
     storeSoundEnabled = false;
     userMutedStoreSound = true;
