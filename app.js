@@ -3,6 +3,7 @@ var adminConfig = {
   shopClosed: false,
   closedReason: DEFAULT_CLOSED_REASON,
   telegramEnabled: true,
+  appTheme: "green",
   password: "admin",
   patternCode: "123568",
   disabledMenus: {},
@@ -15,6 +16,7 @@ var adminConfig = {
 var draftAdminState = {
   shopClosed: false,
   telegramEnabled: true,
+  appTheme: "green",
   kaicheekOverride: null
 };
 
@@ -94,7 +96,7 @@ function scheduleStoreWelcomeChime(ctx) {
   var now = ctx.currentTime + 0.025;
 
   var masterGain = ctx.createGain();
-  masterGain.gain.setValueAtTime(2.6, now);
+  masterGain.gain.setValueAtTime(1.05, now);
 
   if (typeof ctx.createDynamicsCompressor === 'function') {
     var compressor = ctx.createDynamicsCompressor();
@@ -109,26 +111,43 @@ function scheduleStoreWelcomeChime(ctx) {
     masterGain.connect(ctx.destination);
   }
 
+  // เสียงต้อนรับหน้าร้าน: F5 -> A5 -> C6 (สดใส อบอุ่น ต้อนรับลูกค้า) ผสมเสียงระฆังใส (sine overtone)
   var notes = [
-    { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.46 },
-    { freq: 440.00, time: 0.13, dur: 0.46, vol: 0.48 },
-    { freq: 523.25, time: 0.26, dur: 0.52, vol: 0.50 },
-    { freq: 659.25, time: 0.39, dur: 0.72, vol: 0.54 }
+    { freq: 698.46, time: 0.00, dur: 0.40, vol: 0.42 },
+    { freq: 880.00, time: 0.14, dur: 0.46, vol: 0.46 },
+    { freq: 1046.50, time: 0.28, dur: 0.85, vol: 0.50 }
   ];
 
   for (var i = 0; i < notes.length; i++) {
     var n = notes[i];
+
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
-    osc.type = 'sine';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(n.freq, now + n.time);
+
     gain.gain.setValueAtTime(0.0001, now + n.time);
-    gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.045);
+    gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.022);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
+
     osc.connect(gain);
     gain.connect(masterGain);
     osc.start(now + n.time);
-    osc.stop(now + n.time + n.dur + 0.04);
+    osc.stop(now + n.time + n.dur + 0.02);
+
+    var shimmerOsc = ctx.createOscillator();
+    var shimmerGain = ctx.createGain();
+    shimmerOsc.type = 'sine';
+    shimmerOsc.frequency.setValueAtTime(n.freq * 2, now + n.time);
+
+    shimmerGain.gain.setValueAtTime(0.0001, now + n.time);
+    shimmerGain.gain.exponentialRampToValueAtTime(n.vol * 0.16, now + n.time + 0.015);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + (n.dur * 0.55));
+
+    shimmerOsc.connect(shimmerGain);
+    shimmerGain.connect(masterGain);
+    shimmerOsc.start(now + n.time);
+    shimmerOsc.stop(now + n.time + (n.dur * 0.6));
   }
 }
 
@@ -266,7 +285,7 @@ function setupWelcomeTapOverlay() {
     hideWelcomeTapOverlay();
 
     if (!userMutedStoreSound && !hasPlayedWelcomeSound) {
-      unlockStoreAudioCore(false, false);
+      unlockStoreAudioCore(true, false);
       setTimeout(function() {
         if (!userMutedStoreSound && !hasPlayedWelcomeSound) {
           unlockStoreAudioCore(true, false);
@@ -947,6 +966,45 @@ function buildAllConcreteAdminDishes() {
   }
   return groups;
 }
+
+// ==================== จัดการธีมสีของหน้าหลัก (3 โทน: เขียวยายแต้ม / โทนเทา / ชมพูพาสเทล) ====================
+var STORE_THEME_META = {
+  green: { label: "เขียวยายแต้ม", bg: "#f3f7f4" },
+  gray: { label: "โทนเทา", bg: "#f3f4f6" },
+  pink: { label: "ชมพูพาสเทล", bg: "#fdf6f9" }
+};
+
+function applyStoreTheme(themeKey) {
+  var cleanTheme = STORE_THEME_META[themeKey] ? themeKey : "green";
+  document.documentElement.setAttribute("data-theme", cleanTheme);
+
+  var metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", STORE_THEME_META[cleanTheme].bg);
+  }
+}
+
+function updateAdminThemeSelectorUI(activeTheme) {
+  var cleanTheme = STORE_THEME_META[activeTheme] ? activeTheme : "green";
+  var btns = document.querySelectorAll("#adminThemeSelector .admin-theme-swatch");
+  for (var i = 0; i < btns.length; i++) {
+    var val = btns[i].getAttribute("data-theme-val");
+    btns[i].classList.toggle("is-active", val === cleanTheme);
+  }
+  var hintEl = document.getElementById("adminThemeLabelHint");
+  if (hintEl) {
+    hintEl.innerText = STORE_THEME_META[cleanTheme].label;
+  }
+}
+
+function selectAdminAppTheme(themeKey) {
+  var cleanTheme = STORE_THEME_META[themeKey] ? themeKey : "green";
+  draftAdminState.appTheme = cleanTheme;
+  applyStoreTheme(cleanTheme);
+  updateAdminThemeSelectorUI(cleanTheme);
+  markAdminSettingsDirty();
+}
+
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
 function applyAdminConfigObject(parsed, shouldRefreshUI) {
   if (!parsed || typeof parsed !== "object") return;
@@ -954,6 +1012,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
     shopClosed: adminConfig.shopClosed,
     closedReason: adminConfig.closedReason,
     telegramEnabled: adminConfig.telegramEnabled,
+    appTheme: adminConfig.appTheme,
     disabledMenus: adminConfig.disabledMenus,
     disabledDishVariants: adminConfig.disabledDishVariants,
     disabledIngredients: adminConfig.disabledIngredients,
@@ -963,6 +1022,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   adminConfig.shopClosed = Boolean(parsed.shopClosed);
   adminConfig.closedReason = (parsed.closedReason && String(parsed.closedReason).trim()) ? String(parsed.closedReason).trim() : DEFAULT_CLOSED_REASON;
   adminConfig.telegramEnabled = (typeof parsed.telegramEnabled === "boolean") ? parsed.telegramEnabled : true;
+  adminConfig.appTheme = STORE_THEME_META[parsed.appTheme] ? parsed.appTheme : (adminConfig.appTheme || "green");
   if (parsed.password) adminConfig.password = String(parsed.password);
   if (parsed.patternCode) adminConfig.patternCode = String(parsed.patternCode);
   adminConfig.disabledMenus = parsed.disabledMenus || {};
@@ -977,6 +1037,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
     shopClosed: adminConfig.shopClosed,
     closedReason: adminConfig.closedReason,
     telegramEnabled: adminConfig.telegramEnabled,
+    appTheme: adminConfig.appTheme,
     disabledMenus: adminConfig.disabledMenus,
     disabledDishVariants: adminConfig.disabledDishVariants,
     disabledIngredients: adminConfig.disabledIngredients,
@@ -984,6 +1045,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   });
 
   if (shouldRefreshUI && prevSerialized !== nextSerialized) {
+    applyStoreTheme(adminConfig.appTheme);
     renderMenuGrid();
     if (selectedMenuObj) {
       if (!isMenuAvailableToday(selectedMenuObj)) {
@@ -1022,6 +1084,7 @@ function syncAdminConfigToFirebase() {
       shopClosed: Boolean(adminConfig.shopClosed),
       closedReason: adminConfig.closedReason || DEFAULT_CLOSED_REASON,
       telegramEnabled: Boolean(adminConfig.telegramEnabled),
+      appTheme: adminConfig.appTheme || "green",
       disabledMenus: adminConfig.disabledMenus || {},
       disabledDishVariants: adminConfig.disabledDishVariants || {},
       disabledIngredients: adminConfig.disabledIngredients || {},
@@ -1029,6 +1092,21 @@ function syncAdminConfigToFirebase() {
       updatedAt: adminConfig.updatedAt || Date.now()
     })
   }).catch(function() {});
+}
+
+function syncAdminConfigFromFirebase() {
+  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
+  fetch(FIREBASE_DB_URL + "/settings.json?t=" + Date.now())
+    .then(function(res) { return res.json(); })
+    .then(function(remoteCfg) {
+      if (remoteCfg && typeof remoteCfg === "object") {
+        var remoteUpdated = Number(remoteCfg.updatedAt) || 0;
+        if (remoteUpdated >= (Number(adminConfig.updatedAt) || 0)) {
+          applyAdminConfigObject(remoteCfg, true);
+        }
+      }
+    })
+    .catch(function() {});
 }
 
 function checkKitchenFirebaseStatus() {
@@ -1058,7 +1136,7 @@ function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
 
-// ==================== ระบบสุ่มออเดอร์ทดสอบ (1-5 คน, คนละ 1-3 รายการ, ข้าว/ก๋วยเตี๋ยว/ทั้งสองอย่าง, เวลาต่างกัน ไม่เกินเวลาปัจจุบัน และห่างกันไม่เกิน 30 นาที) ====================
+// ==================== ระบบสุ่มออเดอร์ทดสอบ ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
   if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
@@ -1254,13 +1332,17 @@ function sendRandomTestOrdersToKitchen() {
 }
 
 function syncAdminConfigFromServer() {
+  syncAdminConfigFromFirebase();
   fetch(SCRIPT_URL + "?action=get_admin_config&t=" + Date.now())
     .then(function(res) { return res.json(); })
     .then(function(result) {
       if (!result) return;
       var remoteCfg = result.adminConfig || result.config || (typeof result.shopClosed !== "undefined" ? result : null);
       if (remoteCfg && typeof remoteCfg === "object") {
-        applyAdminConfigObject(remoteCfg, true);
+        var remoteUpdated = Number(remoteCfg.updatedAt) || 0;
+        if (remoteUpdated >= (Number(adminConfig.updatedAt) || 0)) {
+          applyAdminConfigObject(remoteCfg, true);
+        }
       }
     })
     .catch(function() {});
@@ -1315,7 +1397,7 @@ function applyShopClosedUI() {
   renderCart();
 }
 
-// ==================== ระบบลากนิ้วผ่านตัวเลขปลดล็อกตั้งค่า (รหัส 123568 คล้ายสายฟ้า ลากครบเข้าตั้งค่าทันที) ====================
+// ==================== ระบบลากนิ้วผ่านตัวเลขปลดล็อกตั้งค่า ====================
 var patternSequence = [];
 var isDrawingPattern = false;
 var activePatternPointerId = null;
@@ -1736,10 +1818,12 @@ function buildAdminImageGuideText() {
 function openAdminPanelModal() {
   draftAdminState.shopClosed = Boolean(adminConfig.shopClosed);
   draftAdminState.telegramEnabled = (typeof adminConfig.telegramEnabled === "boolean") ? adminConfig.telegramEnabled : true;
+  draftAdminState.appTheme = STORE_THEME_META[adminConfig.appTheme] ? adminConfig.appTheme : "green";
   draftAdminState.kaicheekOverride = adminConfig.kaicheekOverride;
 
   updateAdminShopToggleUI();
   updateAdminTelegramToggleUI();
+  updateAdminThemeSelectorUI(draftAdminState.appTheme);
   checkKitchenFirebaseStatus();
 
   var fbEl = document.getElementById('adminTestOrderFeedback');
@@ -1901,6 +1985,7 @@ function openAdminPanelModal() {
 }
 
 function closeAdminPanelModal() {
+  applyStoreTheme(adminConfig.appTheme || "green");
   document.getElementById('adminPanelModal').style.display = 'none';
 }
 
@@ -1912,6 +1997,7 @@ function saveAdminSettings() {
 
   adminConfig.shopClosed = Boolean(draftAdminState.shopClosed);
   adminConfig.telegramEnabled = Boolean(draftAdminState.telegramEnabled);
+  adminConfig.appTheme = STORE_THEME_META[draftAdminState.appTheme] ? draftAdminState.appTheme : "green";
   adminConfig.kaicheekOverride = draftAdminState.kaicheekOverride;
   adminConfig.updatedAt = Date.now();
 
@@ -1956,6 +2042,7 @@ function saveAdminSettings() {
     }
   }
 
+  applyStoreTheme(adminConfig.appTheme);
   saveAdminConfigToStorage();
   syncAdminConfigToFirebase();
 
@@ -3979,6 +4066,7 @@ function initApp() {
   if (focusBar) focusBar.style.display = 'none';
 
   loadAdminConfig();
+  applyStoreTheme(adminConfig.appTheme || "green");
   updateStoreSoundUI();
   setupWelcomeTapOverlay();
   setupPullToRefresh();
