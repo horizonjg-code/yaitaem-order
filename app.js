@@ -4540,7 +4540,7 @@ function openConfirmOrderModal() {
 
   var summaryEl = document.getElementById('confirmSummaryText');
   if (summaryEl) {
-    summaryEl.innerText = "ยืนยันส่งออเดอร์เข้าครัวเลยไหมจ๊ะ?";
+    summaryEl.innerText = "ยืนยันส่งออเดอร์เข้าครัวเลยไหม";
   }
 
   document.getElementById('confirmOrderModal').style.display = 'flex';
