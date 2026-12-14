@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>รับออเดอร์โทรศัพท์ - ร้านยายแต้ม</title>
+  <title>รับออเดอร์-ร้านยายแต้ม</title>
 
   <meta name="theme-color" content="#eef0f3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="รับสาย ร้านยายแต้ม">
+  <meta name="apple-mobile-web-app-title" content="รับออเดอร์-ร้านยายแต้ม">
 
   <link rel="icon" type="image/png" href="../images/apple-touch-icon.png">
   <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
@@ -16,86 +16,70 @@
 </head>
 <body>
   <div class="container">
-    <!-- แถบหัวข้อด้านบน สไตล์เดียวกับจอครัว -->
+    <!-- แถบหัวข้อด้านบน: ชื่อ + จุดสถานะ + ปุ่มลำโพง + ปุ่มตั้งค่า -->
     <div class="topbar">
       <div class="corner-icons-group">
         <button type="button" id="soundToggleBtn" class="btn-icon-plain is-sound-on" onclick="togglePhoneSound()" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง">
-          <svg class="sound-svg-on" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="sound-svg-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
-          <svg class="sound-svg-off" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="sound-svg-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <line x1="23" y1="9" x2="17" y2="15"></line>
             <line x1="17" y1="9" x2="23" y2="15"></line>
           </svg>
         </button>
 
-        <button type="button" id="tgStatusBtn" class="btn-pill-top is-on" onclick="togglePhoneTelegram()" title="เปิด/ปิดส่งแจ้งเตือน Telegram">
-          TG: เปิด
+        <button type="button" id="settingsCornerBtn" class="btn-icon-plain btn-icon-settings" onclick="openPhoneSettingsModal()" title="ตั้งค่า" aria-label="ตั้งค่า">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
         </button>
       </div>
 
       <div class="brand-row">
-        <h1>รับออเดอร์โทรศัพท์ - ร้านยายแต้ม</h1>
-        <span class="live-dot-only" title="พร้อมรับสาย"></span>
+        <h1>รับออเดอร์-ร้านยายแต้ม</h1>
+        <span class="live-dot-only" title="พร้อมใช้งาน"></span>
       </div>
     </div>
 
-    <!-- พื้นที่หลัก 2 คอลัมน์บนจอใหญ่ / ปัดสลับบนมือถือ -->
+    <!-- พื้นที่หลัก -->
     <div class="pos-workspace">
-      <!-- ฝั่งซ้าย: ชื่อผู้สั่ง + แผงเมนูแยกสีหมวดข้าว (ส้ม) / ก๋วยเตี๋ยว (ฟ้า) -->
+      <!-- ฝั่งซ้าย: ชื่อลูกค้า + แท็บหมวด + ปุ่มเมนู -->
       <div class="pos-left-col" id="posMenuCol">
-        <!-- การ์ดระบุชื่อลูกค้า / เบอร์โทร -->
+        <!-- การ์ดชื่อลูกค้า -->
         <div class="kds-panel customer-panel">
-          <div class="customer-prefix-bar">
-            <div class="prefix-chips">
-              <button type="button" class="prefix-btn" onclick="applyPrefix('โทร-')">โทร-</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('คุณ')">คุณ</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('พี่')">พี่</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('น้อง')">น้อง</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('ไรเดอร์-')">ไรเดอร์-</button>
-            </div>
-            <button type="button" class="btn-clear-name" onclick="clearCustomerField()">ล้างชื่อ</button>
+          <div class="prefix-chips">
+            <button type="button" class="prefix-btn" onclick="applyPrefix('คุณ')">คุณ</button>
+            <button type="button" class="prefix-btn" onclick="applyPrefix('พี่')">พี่</button>
+            <button type="button" class="prefix-btn" onclick="applyPrefix('น้อง')">น้อง</button>
           </div>
-          <input
-            type="text"
-            id="customerInput"
-            class="pos-input-lg"
-            placeholder="พิมพ์ชื่อลูกค้า / เบอร์โทร / จุดนัดรับ..."
-            autocomplete="off"
-          >
+
+          <div class="customer-input-box">
+            <input
+              type="text"
+              id="customerInput"
+              class="pos-input-lg"
+              placeholder="พิมพ์ชื่อลูกค้า / เบอร์โทร..."
+              autocomplete="off"
+            >
+            <button type="button" class="btn-clear-inside" onclick="clearCustomerField()">ล้าง</button>
+          </div>
           <div id="customerErrorBox" class="inline-alert" style="display: none;"></div>
         </div>
 
-        <!-- ช่องค้นหาเมนูไว -->
-        <div class="search-bar-wrap">
-          <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input
-            type="search"
-            id="menuSearchInput"
-            class="pos-search-input"
-            placeholder="พิมพ์ค้นหาเมนู เช่น กะเพรา หมูกรอบ บะหมี่..."
-            oninput="renderMenuPanels()"
-          >
-          <button type="button" class="btn-clear-search" onclick="clearSearchField()">✕</button>
+        <!-- แท็บสลับหมวดสำหรับหน้าจอมือถือ -->
+        <div class="mobile-cat-tabs" id="mobileCatTabs">
+          <button type="button" class="m-cat-btn active" data-cat="all" onclick="setMenuCategory('all', this)">ทั้งหมด</button>
+          <button type="button" class="m-cat-btn" data-cat="rice" onclick="setMenuCategory('rice', this)">ข้าว</button>
+          <button type="button" class="m-cat-btn" data-cat="noodle" onclick="setMenuCategory('noodle', this)">ก๋วยเตี๋ยว</button>
         </div>
 
-        <!-- โซนเมนู 2 หมวด สไตล์เดียวกับจอครัว -->
+        <!-- โซนเมนู 2 หมวด -->
         <div class="zones-stack" id="menuZonesContainer">
-          <!-- หมวดก๋วยเตี๋ยว (หัวฟ้า) -->
-          <div class="kds-zone-panel zone-noodle" id="noodleZonePanel">
-            <div class="kds-zone-header">
-              <span class="kds-zone-title">ก๋วยเตี๋ยว · เกาเหลา</span>
-              <span class="zone-sub-badge" id="noodleMenuCount">0 เมนู</span>
-            </div>
-            <div class="menu-tile-grid" id="noodleTileGrid"></div>
-          </div>
-
           <!-- หมวดข้าว (หัวส้ม) -->
           <div class="kds-zone-panel zone-rice" id="riceZonePanel">
             <div class="kds-zone-header">
@@ -103,6 +87,15 @@
               <span class="zone-sub-badge" id="riceMenuCount">0 เมนู</span>
             </div>
             <div class="menu-tile-grid" id="riceTileGrid"></div>
+          </div>
+
+          <!-- หมวดก๋วยเตี๋ยว (หัวฟ้า) -->
+          <div class="kds-zone-panel zone-noodle" id="noodleZonePanel">
+            <div class="kds-zone-header">
+              <span class="kds-zone-title">ก๋วยเตี๋ยว · เกาเหลา</span>
+              <span class="zone-sub-badge" id="noodleMenuCount">0 เมนู</span>
+            </div>
+            <div class="menu-tile-grid" id="noodleTileGrid"></div>
           </div>
         </div>
       </div>
@@ -112,7 +105,7 @@
         <div class="kds-panel bill-panel">
           <div class="bill-panel-header">
             <div class="bill-title-group">
-              <span class="bill-panel-title">บิลสายปัจจุบัน</span>
+              <span class="bill-panel-title">บิลสายนี้</span>
               <span class="bill-count-pill" id="billTotalBadge">0 รายการ</span>
             </div>
             <button type="button" id="btnClearBill" class="btn-clear-bill" onclick="clearCurrentBill()" style="display: none;">ล้างบิล</button>
@@ -134,8 +127,8 @@
         <!-- ประวัติสายที่ส่งแล้ววันนี้ -->
         <div class="kds-panel history-panel">
           <div class="bill-panel-header">
-            <span class="bill-panel-title">สายที่ส่งแล้ววันนี้</span>
-            <span class="history-sub-hint">กดเพื่อทวนออเดอร์</span>
+            <span class="bill-panel-title">ส่งแล้ววันนี้</span>
+            <span class="history-sub-hint">แตะเพื่อทวน</span>
           </div>
           <div id="sentCallsContainer" class="sent-calls-list">
             <div class="empty-bill-box">ยังไม่มีประวัติสายวันนี้</div>
@@ -145,14 +138,14 @@
     </div>
   </div>
 
-  <!-- แถบเมนูลอยด้านล่างสำหรับจอมือถือ (สลับหน้า เมนู / บิล) -->
+  <!-- แถบเมนูลอยด้านล่างสำหรับจอมือถือ -->
   <div class="fb-floating-dock-wrap mobile-only-dock">
     <div class="fb-floating-pill-bar">
       <div id="phoneNavPillBg" class="fb-nav-active-pill-bg"></div>
 
       <button type="button" class="fb-nav-pill active" data-tab="menu" onclick="switchMobileTab('menu')">
         <span class="fb-nav-icon-wrap">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
             <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
             <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
@@ -164,7 +157,7 @@
 
       <button type="button" class="fb-nav-pill" data-tab="bill" onclick="switchMobileTab('bill')">
         <span class="fb-nav-icon-wrap">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="8" y1="13" x2="16" y2="13"></line>
@@ -177,7 +170,7 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปปรุงเมนูกลางจอ (สไตล์เดียวกับหน้าตั้งค่าจอครัว) -->
+  <!-- ป๊อปอัปปรุงเมนูกลางจอ -->
   <div id="dishModalBackdrop" class="settings-modal-backdrop" onclick="onDishModalBackdropClick(event)">
     <div class="settings-modal-card dish-modal-card" role="dialog" aria-modal="true">
       <div class="settings-modal-header">
@@ -218,7 +211,7 @@
         <div id="modalToppingChips" class="opt-chip-grid cols-3"></div>
       </div>
 
-      <!-- ขนาด + รูปแบบการสั่ง (ค่าเริ่มต้น: ธรรมดา + กลับบ้าน) -->
+      <!-- ขนาด + รูปแบบการสั่ง -->
       <div class="settings-section-box">
         <div id="modalSizeWrap">
           <div class="opt-section-title">ขนาด</div>
@@ -283,6 +276,36 @@
       </div>
       <div class="settings-section-box">
         <div id="repeatModalContent" class="repeat-content-text"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ป๊อปอัปตั้งค่า -->
+  <div id="phoneSettingsBackdrop" class="settings-modal-backdrop" onclick="onPhoneSettingsBackdropClick(event)">
+    <div class="settings-modal-card" onclick="event.stopPropagation()">
+      <div class="settings-modal-header">
+        <h2 class="settings-modal-title">ตั้งค่า</h2>
+        <button type="button" class="btn-close-modal" onclick="closePhoneSettingsModal()">เสร็จสิ้น</button>
+      </div>
+
+      <div class="settings-section-box">
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">ส่งแจ้งเตือนเข้า Telegram</span>
+            <span class="toggle-desc">ส่งข้อความออเดอร์เข้ากลุ่มอัตโนมัติ</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="settingsTelegramToggle" checked onchange="onSettingsTelegramChange(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section-box">
+        <div class="settings-version-row">
+          <span>เวอร์ชันแอป</span>
+          <span id="phoneVersionBadge" class="version-code-badge">YT-PHONE-1.0</span>
+        </div>
       </div>
     </div>
   </div>
