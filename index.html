@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="green">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#f3f7f4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ร้านยายแต้ม">
@@ -379,7 +380,28 @@
           </div>
         </div>
 
-        <!-- 3. สถานะอาหาร (เชื่อมต่อจอครัว) -->
+        <!-- 3. ธีมสีของแอป (ไอคอนสี 3 โทน แตะเปลี่ยนทันที) -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">ธีมสีหน้าร้าน</div>
+              <div class="sub-hint" id="adminThemeLabelHint">เขียวยายแต้ม</div>
+            </div>
+            <div class="admin-theme-icon-row" id="adminThemeSelector" role="radiogroup" aria-label="เลือกธีมสีหน้าร้าน">
+              <button type="button" class="admin-theme-swatch is-active" data-theme-val="green" onclick="selectAdminAppTheme('green')" title="เขียวยายแต้ม" aria-label="เขียวยายแต้ม">
+                <span class="swatch-fill" style="background: linear-gradient(135deg, #14532d 55%, #eaf3ed 55%);"></span>
+              </button>
+              <button type="button" class="admin-theme-swatch" data-theme-val="gray" onclick="selectAdminAppTheme('gray')" title="โทนเทา" aria-label="โทนเทา">
+                <span class="swatch-fill" style="background: linear-gradient(135deg, #334155 55%, #e2e8f0 55%);"></span>
+              </button>
+              <button type="button" class="admin-theme-swatch" data-theme-val="pink" onclick="selectAdminAppTheme('pink')" title="ชมพูพาสเทล" aria-label="ชมพูพาสเทล">
+                <span class="swatch-fill" style="background: linear-gradient(135deg, #db2777 55%, #fce7f3 55%);"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. สถานะอาหาร (เชื่อมต่อจอครัว) -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
@@ -397,7 +419,7 @@
           </div>
         </div>
 
-        <!-- 4. ทดสอบออเดอร์ -->
+        <!-- 5. ทดสอบออเดอร์ -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div class="admin-sec-label" style="margin:0;">ทดสอบออเดอร์</div>
@@ -408,7 +430,7 @@
           <div id="adminTestOrderFeedback" class="admin-test-feedback"></div>
         </div>
 
-        <!-- 5. กลุ่มวัตถุดิบ + ปุ่ม เลือกทั้งหมด / ล้าง -->
+        <!-- 6. กลุ่มวัตถุดิบ + ปุ่ม เลือกทั้งหมด / ล้าง -->
         <div class="admin-card-sec">
           <div class="admin-row-between" style="margin-bottom:4px;">
             <div class="admin-sec-label" style="margin:0;" id="adminIngredientGroupTitle">กลุ่มวัตถุดิบ</div>
@@ -420,29 +442,29 @@
           <div id="adminIngredientGroupContainer" class="admin-ing-wrap"></div>
         </div>
 
-        <!-- 6. รายการเมนูทั้งหมด -->
+        <!-- 7. รายการเมนูทั้งหมด -->
         <div class="admin-card-sec">
           <div class="admin-sec-label" style="margin-bottom: 6px;">รายการเมนูทั้งหมด</div>
           <div id="adminMenuListContainer"></div>
         </div>
 
-        <!-- 7. คู่มือชื่อไฟล์รูปภาพสำหรับอัปโหลดเพิ่ม -->
+        <!-- 8. คู่มือชื่อไฟล์รูปภาพสำหรับอัปโหลดเพิ่ม -->
         <div class="admin-card-sec">
           <div class="admin-sec-label">ชื่อไฟล์รูปภาพในโฟลเดอร์ images/</div>
           <div id="adminImgGuideList" class="admin-img-guide"></div>
         </div>
 
-        <!-- 8. รหัสผ่านหลังบ้าน -->
+        <!-- 9. รหัสผ่านหลังบ้าน -->
         <div class="admin-card-sec">
           <div class="admin-sec-label">รหัสผ่านหลังบ้าน</div>
           <input type="text" id="adminNewPassInput" class="admin-menu-name-input" placeholder="รหัสผ่านหลังบ้าน" oninput="markAdminSettingsDirty()">
         </div>
 
-        <!-- 9. เวอร์ชันแอป (รูปแบบเดียวกับหน้าจอครัว) -->
+        <!-- 10. เวอร์ชันแอป (รูปแบบเดียวกับหน้าจอครัว) -->
         <div class="admin-card-sec" style="margin-bottom: 2px;">
           <div class="admin-version-footer">
             <span>เวอร์ชันหน้าร้าน</span>
-            <span id="customerAppVersionBadge" class="admin-version-badge">YT-1213-0004-N</span>
+            <span id="customerAppVersionBadge" class="admin-version-badge">YT-1214-1719-F</span>
           </div>
         </div>
       </div>
