@@ -1508,26 +1508,40 @@ input[type="text"].note-compact::placeholder {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 .cart-sent-dish-text {
   flex: 1;
   min-width: 0;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.38;
+  color: var(--text-primary);
+}
+.cart-sent-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.cart-sent-meta-under-badge {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.cart-sent-bottom-line {
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--text-primary);
 }
-.cart-sent-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.cart-sent-note-line {
   font-size: 12.5px;
   color: var(--text-secondary);
-}
-.cart-sent-time-inline {
-  white-space: nowrap;
+  margin-top: 2px;
 }
 .sync-status {
   display: inline-block;
