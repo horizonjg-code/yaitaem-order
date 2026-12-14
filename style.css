@@ -2149,3 +2149,66 @@ input[type="text"].note-compact::placeholder {
   padding: 2px 9px;
   border-radius: 999px;
 }
+/* ==================== ปรับปุ่มลำโพงและปุ่มตั้งค่าหน้าเมนูให้เหมือนจอครัว ==================== */
+.header-corner-actions,
+.shop-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#soundToggleBtn,
+#adminGearBtn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+}
+
+#adminGearBtn {
+  width: 30px;
+  height: 30px;
+}
+
+#soundToggleBtn:hover,
+#adminGearBtn:hover {
+  color: #64748b !important;
+  background: rgba(148, 163, 184, 0.08) !important;
+}
+
+#soundToggleBtn:active,
+#adminGearBtn:active {
+  transform: scale(0.93);
+}
+
+#soundToggleBtn.is-sound-on {
+  color: #64748b !important;
+  background: transparent !important;
+}
+
+#soundToggleBtn.is-sound-off {
+  color: #94a3b8 !important;
+  background: transparent !important;
+}
+
+@media (max-width: 560px) {
+  #soundToggleBtn {
+    width: 34px;
+    height: 34px;
+  }
+  #adminGearBtn {
+    width: 28px;
+    height: 28px;
+  }
+}
