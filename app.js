@@ -4276,11 +4276,11 @@ function renderCartSentHistory() {
     var splitIdx = fullTitle.lastIndexOf(" · ");
     if (splitIdx !== -1) {
       dishPart = fullTitle.substring(0, splitIdx).trim();
-      suffixPart = fullTitle.substring(splitIdx).trim();
+      suffixPart = fullTitle.substring(splitIdx + 3).trim();
     }
 
     var bottomLineText = suffixPart
-      ? (suffixPart + " " + qtyNum + " " + unitWord)
+      ? ("· " + suffixPart + " " + qtyNum + " " + unitWord)
       : ("· " + qtyNum + " " + unitWord);
 
     var statusBadge = it.syncStatus === "error"
