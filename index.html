@@ -3,18 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>จอครัว - ร้านยายแต้ม</title>
+
+  <meta name="theme-color" content="#eef0f3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="ร้านยายแต้ม">
-  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="images/apple-touch-icon.png">
-  <title>ร้านยายแต้ม</title>
-  <link rel="manifest" href="manifest.json">
-  <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css">
+  <meta name="apple-mobile-web-app-title" content="จอครัว ร้านยายแต้ม">
+
+  <link rel="manifest" href="./manifest-kitchen.json">
+  <link rel="icon" type="image/svg+xml" href="./kitchen-icon.svg">
+  <link rel="apple-touch-icon" href="./kitchen-icon.svg">
+
+  <link rel="stylesheet" href="./kitchen.css?v=YT-1214-1350-C">
 </head>
 <body>
-  <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
+  <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าจอครัว -->
   <div id="welcomeTapOverlay" class="welcome-tap-overlay" role="button" tabindex="0" aria-label="แตะหน้าจอเพื่อเริ่มใช้งาน">
     <div class="welcome-tap-pill">
       <span class="welcome-tap-icon">🔊</span>
@@ -22,438 +25,196 @@
     </div>
   </div>
 
-  <!-- ช่องดึงลงเพื่อรีเฟรชด้านบนหน้าจอ (รูปแบบเดียวกับหน้าจอครัว) -->
-  <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
-    <div id="pullRefreshCircle" class="pull-refresh-circle">
-      <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-        <polyline points="21 3 21 9 15 9"></polyline>
-      </svg>
-    </div>
-  </div>
-
-  <div class="card">
-    <!-- แถบหัวตอนเข้าดูเฉพาะหน้าตะกร้า -->
-    <div id="cartFocusBar" class="cart-focus-bar" style="display: none;">
-      <button type="button" class="btn-cart-back" onclick="exitCartFocusView()">← เลือกเมนู</button>
-      <span class="cart-focus-title">ตะกร้า</span>
-      <span class="cart-focus-spacer"></span>
+  <div class="container">
+    <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
+      <div id="pullRefreshCircle" class="pull-refresh-circle">
+        <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+      </div>
     </div>
 
-    <div class="shop-header-wrap">
-      <h2 id="shopTitle">ร้านยายแต้ม</h2>
-      <div class="header-action-group">
-        <button type="button" id="soundToggleBtn" class="btn-header-icon btn-icon-sound is-sound-on" onclick="toggleStoreSound()" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง">
-          <svg class="sound-svg-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="topbar">
+      <div class="corner-icons-group">
+        <button type="button" id="soundToggleBtn" class="btn-icon-plain is-sound-off" onclick="toggleKitchenSound()" title="เปิด/ปิดเสียงแจ้งเตือน" aria-label="เปิด/ปิดเสียงแจ้งเตือน">
+          <svg id="soundIconOnSvg" class="sound-svg-on" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
-          <svg class="sound-svg-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="soundIconOffSvg" class="sound-svg-off" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <line x1="23" y1="9" x2="17" y2="15"></line>
             <line x1="17" y1="9" x2="23" y2="15"></line>
           </svg>
         </button>
 
-        <button type="button" class="btn-header-icon btn-icon-settings" onclick="openAdminLoginModal()" aria-label="ตั้งค่าร้าน" title="ตั้งค่าร้าน">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" id="settingsCornerBtn" class="btn-icon-plain btn-icon-settings" onclick="openSettingsModal()" title="ตั้งค่าจอครัว" aria-label="ตั้งค่าจอครัว">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
-        </button>
-      </div>
-    </div>
-
-    <!-- กล่องแจ้งเตือนเมื่อปิดร้านชั่วคราว -->
-    <div id="shopClosedBanner" class="shop-closed-banner">
-      <div class="shop-closed-icon">🛑</div>
-      <div class="shop-closed-title">ขณะนี้ปิดรับออเดอร์ชั่วคราว</div>
-      <div id="shopClosedMsgText" class="shop-closed-desc"></div>
-    </div>
-
-    <!-- สไลด์ป้ายแบนเนอร์โฆษณา -->
-    <div id="promoCarousel" class="promo-carousel">
-      <div id="promoTrack" class="promo-track"></div>
-      <div id="promoDots" class="promo-dots"></div>
-    </div>
-
-    <!-- โซนเลือกโต๊ะ 1-6 + ช่องพิมพ์ชื่อ (เลือกได้อย่างใดอย่างหนึ่ง) -->
-    <div id="customerSection">
-      <label class="section-title" style="margin-top: 0;">โต๊ะ / ชื่อผู้สั่ง</label>
-
-      <div class="table-grid-6" id="tableGrid">
-        <button type="button" class="table-btn" data-table="โต๊ะ 1" onclick="toggleTableSelect('โต๊ะ 1')">โต๊ะ 1</button>
-        <button type="button" class="table-btn" data-table="โต๊ะ 2" onclick="toggleTableSelect('โต๊ะ 2')">โต๊ะ 2</button>
-        <button type="button" class="table-btn" data-table="โต๊ะ 3" onclick="toggleTableSelect('โต๊ะ 3')">โต๊ะ 3</button>
-        <button type="button" class="table-btn" data-table="โต๊ะ 4" onclick="toggleTableSelect('โต๊ะ 4')">โต๊ะ 4</button>
-        <button type="button" class="table-btn" data-table="โต๊ะ 5" onclick="toggleTableSelect('โต๊ะ 5')">โต๊ะ 5</button>
-        <button type="button" class="table-btn" data-table="โต๊ะ 6" onclick="toggleTableSelect('โต๊ะ 6')">โต๊ะ 6</button>
-      </div>
-
-      <div class="customer-input-wrap">
-        <input type="text" id="customerNameInput" placeholder="พิมพ์ชื่อผู้สั่ง (หรือเลือกโต๊ะด้านบน)" onfocus="onCustomerNameFocus()" oninput="onCustomerNameInput()">
-        <button type="button" id="clearCustomerBtn" class="btn-clear-customer" onclick="clearCustomerName()">ล้าง</button>
-      </div>
-      <div id="customerInlineNotice" class="inline-notice"></div>
-    </div>
-
-    <!-- โซนรายการเมนูหลักทั้งหมด -->
-    <div id="menuBrowserSection">
-      <div class="menu-header-row" id="menuSectionAnchor">
-        <label class="section-title">เลือกเมนู</label>
-        <button type="button" id="randomIconBtn" class="btn-random-suggest" onclick="pickRandomMenu(false)">
-          🎲 นึกไม่ออกบอกเรา เราสุ่มให้จ้า
+          <span id="settingsAlertDot" class="icon-alert-dot"></span>
         </button>
       </div>
 
-      <div class="cat-tabs" id="catTabs">
-        <button type="button" class="cat-btn active" onclick="filterCategory('all', this)">ทั้งหมด</button>
-        <button type="button" class="cat-btn" onclick="filterCategory('rice', this)">ข้าว</button>
-        <button type="button" class="cat-btn" onclick="filterCategory('noodle', this)">ก๋วยเตี๋ยว</button>
-      </div>
-
-      <div id="menuBrowserNotice" class="inline-notice" style="margin-bottom: 8px;"></div>
-      <div class="menu-grid" id="menuGrid"></div>
-    </div>
-
-    <!-- ส่วนย่อยทั้งหมด (แสดงเมื่อกดเลือกเมนูหลัก) -->
-    <div id="menuSubOptions">
-      <div id="menuSpecificCard" class="context-panel">
-        <button type="button" class="btn-deselect-badge" onclick="deselectMenuToInitial(true, false)" aria-label="กลับไปหน้าเลือกเมนู" title="กลับไปหน้าเลือกเมนู">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-
-        <!-- พรีวิวรูปเมนู + ปุ่มกดสุ่มเมนูใหม่ได้เรื่อยๆ -->
-        <div id="selectedPreviewHeader" class="selected-preview-header">
-          <div id="selectedPreviewThumb" class="selected-preview-thumb"></div>
-          <div class="selected-preview-info">
-            <span class="selected-preview-badge" id="selectedPreviewBadge">เมนูที่เลือก</span>
-            <div id="selectedPreviewTitle" class="selected-preview-title"></div>
-            <button type="button" id="rerollInsideBtn" class="btn-reroll-inline" onclick="pickRandomMenu(true)">🎲 สุ่มเมนูใหม่</button>
-          </div>
-        </div>
-
-        <!-- 1. เลือกวัตถุดิบ -->
-        <div id="ingredientSection" class="context-sub-section">
-          <label class="section-title" id="ingredientTitle">เลือกวัตถุดิบ</label>
-          <div class="chip-group" id="ingredientOptions"></div>
-          <div id="ingredientInlineNotice" class="inline-notice"></div>
-        </div>
-
-        <!-- 2. เลือกเส้น -->
-        <div id="noodleTypeSection" class="context-sub-section">
-          <label class="section-title">เลือกเส้น</label>
-          <div class="chip-group" id="noodleOptions"></div>
-          <div id="noodleInlineNotice" class="inline-notice"></div>
-        </div>
-
-        <!-- 3. ระดับความเผ็ด -->
-        <div id="spicySection" class="context-sub-section">
-          <label class="section-title">ระดับความเผ็ด</label>
-          <div class="spicy-row">
-            <label class="chip"><input type="radio" name="spicy" value="เผ็ดมาก" onchange="scrollElementToCenter('spicySection')"> มาก</label>
-            <label class="chip"><input type="radio" id="defaultSpicy" name="spicy" value="เผ็ดปกติ" checked onchange="scrollElementToCenter('spicySection')"> ปกติ</label>
-            <label class="chip"><input type="radio" name="spicy" value="เผ็ดน้อย" onchange="scrollElementToCenter('spicySection')"> น้อย</label>
-            <label class="chip"><input type="radio" name="spicy" value="ไม่เผ็ด" onchange="scrollElementToCenter('spicySection')"> ไม่เผ็ด</label>
-          </div>
-        </div>
-
-        <!-- 4. ผักในผัดกะเพรา -->
-        <div id="kapraoOptionSection" class="context-sub-section">
-          <label class="section-title">ผักในผัดกะเพรา</label>
-          <div class="kaprao-veg-row">
-            <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่ถั่วฝักยาว" onchange="scrollElementToCenter('kapraoOptionSection')"> ใส่ถั่วฝักยาว</label>
-            <label class="chip"><input type="checkbox" name="kapraoVeg" value="ใส่หน่อไม้" onchange="scrollElementToCenter('kapraoOptionSection')"> ใส่หน่อไม้</label>
-            <label class="chip"><input type="checkbox" name="kapraoVeg" value="ไม่ใส่ใบกะเพรา" onchange="scrollElementToCenter('kapraoOptionSection')"> ไม่ใส่ใบกะเพรา</label>
-          </div>
-        </div>
-
-        <!-- 5. ท็อปปิ้ง -->
-        <div id="toppingSection" class="context-sub-section">
-          <label class="section-title" id="toppingTitle">ท็อปปิ้ง</label>
-          <div class="topping-row-3" id="toppingOptions"></div>
-        </div>
-      </div>
-
-      <!-- ย้ายขนาดมาอยู่เหนือรูปแบบการสั่ง -->
-      <div id="sizeSection">
-        <label class="section-title">ขนาด</label>
-        <div class="size-row">
-          <label class="chip">
-            <input type="radio" name="portionSize" value="ธรรมดา" onchange="onPortionSizeChange()">
-            ธรรมดา
-          </label>
-          <label class="chip">
-            <input type="radio" name="portionSize" value="พิเศษ" onchange="onPortionSizeChange()">
-            พิเศษ
-          </label>
-        </div>
-        <div id="sizeInlineNotice" class="inline-notice"></div>
-      </div>
-
-      <div id="orderTypeSection">
-        <label class="section-title">รูปแบบการสั่ง</label>
-        <div class="order-type-row">
-          <label class="chip">
-            <input type="radio" name="orderType" value="ทานที่ร้าน" onchange="onOrderTypeChange()">
-            ทานที่ร้าน
-          </label>
-          <label class="chip">
-            <input type="radio" name="orderType" value="กลับบ้าน" onchange="onOrderTypeChange()">
-            กลับบ้าน
-          </label>
-        </div>
-        <div id="orderTypeInlineNotice" class="inline-notice"></div>
-      </div>
-
-      <div id="takeawayPackWrap" class="takeaway-pack-panel">
-        <div class="takeaway-pack-grid">
-          <label class="chip">
-            <input type="radio" name="takeawayPack" value="ใส่กล่องราดข้าว" onchange="onTakeawayPackChange()">
-            ใส่กล่องราดข้าว
-          </label>
-          <label class="chip">
-            <input type="radio" name="takeawayPack" value="สั่งเป็นกับข้าว" onchange="onTakeawayPackChange()">
-            สั่งเป็นกับข้าว
-          </label>
-        </div>
-        <div id="takeawayPackInlineNotice" class="inline-notice"></div>
-      </div>
-
-      <div id="takeawaySection" class="context-panel">
-        <label class="section-title">สำหรับกลับบ้าน</label>
-        <div class="chip-group" id="takeawayOptions"></div>
-      </div>
-
-      <div id="noteSection">
-        <label class="note-label" for="note">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
-        <input type="text" id="note" class="note-compact" placeholder="เช่น ไม่ใส่ผัก, แยกน้ำ" onfocus="scrollElementToCenter('noteSection')" oninput="sanitizeProfanityInput(this, 'noteInlineNotice', 'noteSection', 'หมายเหตุ')">
-        <div id="noteInlineNotice" class="inline-notice"></div>
-      </div>
-
-      <!-- แถบปรับจำนวน ระหว่างเลือกเมนู -->
-      <div class="qty-selector-row" id="qtySelectorSection">
-        <span class="qty-selector-label" id="formQtyUnitLabel">จำนวน</span>
-        <div class="qty-controls-box">
-          <button type="button" id="btnFormQtyMinus" class="btn-qty-step" onclick="changeFormQty(-1)" aria-label="ลดจำนวน" disabled>−</button>
-          <span id="formQtyDisplay" class="qty-step-value">1</span>
-          <button type="button" id="btnFormQtyPlus" class="btn-qty-step plus" onclick="changeFormQty(1)" aria-label="เพิ่มจำนวน">+</button>
-        </div>
-      </div>
-
-      <button type="button" id="addToCartBtn" class="btn-add" onclick="addToCart()">เพิ่มลงตะกร้า</button>
-      <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="deselectMenuToInitial(true, false)">ยกเลิกการแก้ไข</button>
-    </div>
-
-    <!-- ตะกร้าสินค้า (มินิมอล + ประวัติที่ส่งสำเร็จแล้วในหน้าเดียวกัน) -->
-    <div id="cartBox" class="cart-box" style="display: none;">
-      <div class="cart-title">
-        <span>รายการ (<span id="cartCount">0</span>)</span>
-        <button type="button" id="btnClearCart" class="btn-clear-cart" onclick="clearAllCartItems(event)" style="display: none;">ล้างทั้งหมด</button>
-      </div>
-      <div id="cartList">
-        <div class="cart-empty-state">ยังไม่มีรายการ</div>
-      </div>
-      <div id="cartInlineNotice" class="inline-notice" style="margin-bottom: 6px;"></div>
-      <button type="button" id="submitBtn" class="btn-submit" onclick="openConfirmOrderModal()" style="display: none;">ส่งออเดอร์เข้าครัว</button>
-
-      <!-- ประวัติที่ส่งสำเร็จแล้วในหน้าตะกร้า -->
-      <div id="cartSentHistorySection" class="cart-sent-history" style="display: none;">
-        <div class="cart-sent-title">ส่งสำเร็จแล้ว</div>
-        <div id="cartSentHistoryList"></div>
+      <div class="brand-row">
+        <h1>จอครัว - ร้านยายแต้ม</h1>
+        <span class="live-dot-only" title="ซิงก์ข้อมูลอัตโนมัติ"></span>
       </div>
     </div>
+
+    <div id="ordersGrid" class="orders-grid"></div>
   </div>
 
-  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (ซ่อนตอนเข้าหน้าแรกและดึงรีเฟรช ค่อยโผล่เมื่อสไลด์ลงครั้งแรก) -->
-  <div id="floatingCartDock" class="fb-floating-dock-wrap is-dock-hidden">
-    <div class="fb-floating-pill-bar">
-      <button type="button" id="floatingCartBtn" class="floating-cart-dock-btn" onclick="openCartFocusView()" aria-label="เปิดหน้าตะกร้า">
+  <!-- แถบเมนูลอยด้านล่าง (มีตัวไฮไลต์สีฟ้าเลื่อนตามนิ้วเวลาปัดซ้าย-ขวา และเลื่อนวนได้) -->
+  <div class="fb-floating-dock-wrap">
+    <div class="fb-floating-pill-bar" role="tablist" aria-label="สลับมุมมองจอครัว">
+      <div id="fbNavActivePillBg" class="fb-nav-active-pill-bg"></div>
+
+      <button type="button" class="fb-nav-pill active" data-filter="active" onclick="setFilter('active', this, true)">
         <span class="fb-nav-icon-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="9" cy="21" r="1.5"></circle>
-            <circle cx="20" cy="21" r="1.5"></circle>
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 14h18"></path>
+            <path d="M5 14a7 7 0 0 0 14 0"></path>
+            <path d="M8 6c0 1.5 1 2 1 3.5"></path>
+            <path d="M12 5c0 1.5 1 2 1 3.5"></path>
+            <path d="M16 6c0 1.5 1 2 1 3.5"></path>
           </svg>
-          <span id="floatingCartCount" class="floating-cart-pill">0</span>
+          <span id="countActive" class="fb-nav-badge-red is-hidden">0</span>
         </span>
-        <span class="fb-nav-label">ตะกร้า</span>
+        <span class="fb-nav-label">กำลังทำ</span>
+      </button>
+
+      <button type="button" class="fb-nav-pill" data-filter="billing" onclick="setFilter('billing', this, true)">
+        <span class="fb-nav-icon-wrap">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </span>
+        <span class="fb-nav-label">บิลรายคน</span>
       </button>
     </div>
   </div>
 
-  <!-- ป๊อปอัปแจ้งเตือนทั่วไป (เฉพาะกรณีจำเป็น) -->
-  <div id="thaiModal" class="thai-modal-backdrop" onclick="closeThaiAlert()">
-    <div class="thai-modal-box" onclick="event.stopPropagation()">
-      <div class="thai-modal-title">ร้านยายแต้ม</div>
-      <div id="thaiModalMsg" class="thai-modal-msg"></div>
-      <button type="button" class="thai-modal-btn" onclick="closeThaiAlert()">ตกลง</button>
-    </div>
-  </div>
+  <!-- หน้าต่างป๊อปอัปตั้งค่า -->
+  <div id="settingsModalBackdrop" class="settings-modal-backdrop" onclick="onSettingsBackdropClick(event)">
+    <div class="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="settings-modal-header">
+        <h2 id="settingsModalTitle" class="settings-modal-title">ตั้งค่าจอครัว</h2>
+        <button type="button" class="btn-close-modal" onclick="closeSettingsModal()">เสร็จสิ้น</button>
+      </div>
 
-  <!-- ป๊อปอัปยืนยันก่อนส่ง + แสดง "ส่งเรียบร้อยแล้วจ้า" ในหน้าต่างเดียวกัน -->
-  <div id="confirmOrderModal" class="thai-modal-backdrop" onclick="closeConfirmOrderModal()">
-    <div class="thai-modal-box" onclick="event.stopPropagation()">
-      <div id="confirmReviewStep">
-        <div class="thai-modal-title">ยืนยันส่งออเดอร์</div>
-        <div id="confirmSummaryText" class="thai-modal-msg">ยืนยันส่งออเดอร์เข้าครัวเลยไหมจ๊ะ?</div>
-        <div class="thai-modal-actions">
-          <button type="button" class="thai-modal-btn secondary" onclick="closeConfirmOrderModal()">ยกเลิก</button>
-          <button type="button" class="thai-modal-btn" onclick="confirmAndSubmitOrder()">ยืนยันส่ง</button>
+      <div class="settings-section-box">
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">แสดงรายการหมวดข้าว</span>
+            <span class="toggle-desc">อาหารตามสั่ง ราดหน้า ผัดซีอิ๊ว สุกี้</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="showRiceZoneToggle" checked onchange="onZoneVisibilityToggleChange('rice', this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">แสดงรายการหมวดก๋วยเตี๋ยว</span>
+            <span class="toggle-desc">ก๋วยเตี๋ยว เกี๊ยว เกาเหลา ข้าวเปล่า</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="showNoodleZoneToggle" checked onchange="onZoneVisibilityToggleChange('noodle', this.checked)">
+            <span class="switch-slider"></span>
+          </label>
         </div>
       </div>
 
-      <div id="confirmSuccessStep" class="confirm-success-state">
-        <div class="confirm-success-icon">✓</div>
-        <div class="confirm-success-title">ส่งเรียบร้อยแล้วจ้า</div>
-        <div id="confirmSuccessMsg" class="confirm-success-desc"></div>
-        <button type="button" class="thai-modal-btn" style="width: 100%;" onclick="closeConfirmOrderModal()">ตกลง</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ป๊อปอัปล็อกอินหลังบ้านแบบลากนิ้วผ่านตัวเลข (ไม่มีกรอบครอบ ไม่มีข้อความใต้หัวข้อ ลากครบเข้าตั้งค่าทันที) -->
-  <div id="adminLoginModal" class="thai-modal-backdrop" onclick="closeAdminLoginModal()">
-    <div class="thai-modal-box pattern-login-box" id="adminLoginBox" onclick="event.stopPropagation()">
-      <div class="pattern-header-row">
-        <div class="thai-modal-title" style="margin: 0;">ปลดล็อกตั้งค่า</div>
-        <button type="button" class="btn-mini-pill" onclick="closeAdminLoginModal()">ปิด</button>
-      </div>
-
-      <div id="patternPadArea" class="pattern-pad-area">
-        <svg id="patternSvgOverlay" class="pattern-svg-overlay" viewBox="0 0 312 312" aria-hidden="true">
-          <polyline id="patternBoltPolyline" class="pattern-bolt-line" points=""></polyline>
-        </svg>
-        <div class="pattern-grid-3x3" id="patternGrid">
-          <button type="button" class="pattern-node-btn" data-num="1" tabindex="-1">1</button>
-          <button type="button" class="pattern-node-btn" data-num="2" tabindex="-1">2</button>
-          <button type="button" class="pattern-node-btn" data-num="3" tabindex="-1">3</button>
-          <button type="button" class="pattern-node-btn" data-num="4" tabindex="-1">4</button>
-          <button type="button" class="pattern-node-btn" data-num="5" tabindex="-1">5</button>
-          <button type="button" class="pattern-node-btn" data-num="6" tabindex="-1">6</button>
-          <button type="button" class="pattern-node-btn" data-num="7" tabindex="-1">7</button>
-          <button type="button" class="pattern-node-btn" data-num="8" tabindex="-1">8</button>
-          <button type="button" class="pattern-node-btn" data-num="9" tabindex="-1">9</button>
+      <div class="settings-section-box">
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>ความดังเสียงกระดิ่ง</span>
+            <span id="volumeLabel" class="slider-val-badge">100%</span>
+          </div>
+          <input type="range" id="volumeSlider" class="range-bar" min="30" max="100" step="5" value="100" oninput="onVolumeSliderInput(this.value)" onchange="previewChimeSetting()">
         </div>
-      </div>
 
-      <div id="adminPassErrorMsg" class="admin-pass-error-msg pattern-error-center">รหัสไม่ถูกต้อง ลองลากใหม่อีกครั้ง</div>
-    </div>
-  </div>
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>ความเร็วเสียงอ่าน</span>
+            <span id="speedLabel" class="slider-val-badge">ปกติ (1.0x)</span>
+          </div>
+          <input type="range" id="speedSlider" class="range-bar" min="0.6" max="1.5" step="0.1" value="1.0" oninput="onSpeedSliderInput(this.value)" onchange="previewVoiceSetting('ทดสอบความเร็วเสียง')">
+        </div>
 
-  <!-- ป๊อปอัปจัดการหลังบ้าน Admin -->
-  <div id="adminPanelModal" class="thai-modal-backdrop">
-    <div class="thai-modal-box admin-panel-box" onclick="event.stopPropagation()">
-      <div class="admin-header-bar">
-        <div class="thai-modal-title" style="margin:0;">ตั้งค่าร้าน (หลังบ้าน)</div>
-        <button type="button" class="btn-mini-pill" onclick="closeAdminPanelModal()">ปิด</button>
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">อ่านรายการอัตโนมัติ</span>
+            <span class="toggle-desc">เมื่อมีออเดอร์ใหม่เข้ามา</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="autoPlayToggle" onchange="onAutoPlayToggleChange(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-toggle-row">
+          <div class="toggle-text-col">
+            <span class="toggle-title">อ่านชื่อคนสั่งตอนกดฟังรวมหมวด</span>
+            <span class="toggle-desc">ระบุชื่อโต๊ะ/ลูกค้าต่อท้ายแต่ละรายการ</span>
+          </div>
+          <label class="switch-pill">
+            <input type="checkbox" id="speakZoneCustomerToggle" onchange="onSpeakZoneCustomerToggleChange(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
       </div>
 
-      <div class="admin-scroll-body">
-        <!-- 1. เปิด/ปิดร้านชั่วคราว -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">สถานะการเปิดรับออเดอร์</div>
-              <div class="sub-hint" id="adminShopStatusHint">ร้านเปิดรับออเดอร์ตามปกติ</div>
-            </div>
-            <button type="button" id="adminShopToggleBtn" class="admin-toggle-btn is-open" onclick="toggleAdminShopClosed()">เปิดร้านอยู่</button>
+      <div class="settings-section-box">
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>เปิดหน้าจอค้างไว้</span>
           </div>
-          <div style="margin-top:8px;">
-            <input type="text" id="adminClosedReasonInput" class="admin-menu-name-input" placeholder="ขออภัยในความไม่สะดวก ร้านปิดรับออเดอร์ชั่วคราว" oninput="markAdminSettingsDirty()">
-          </div>
-        </div>
-
-        <!-- 2. เปิด/ปิด การเชื่อมต่อ Telegram -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">เชื่อมต่อแจ้งเตือน Telegram</div>
-              <div class="sub-hint" id="adminTelegramStatusHint">ส่งแจ้งเตือนออเดอร์เข้า Telegram</div>
-            </div>
-            <button type="button" id="adminTelegramToggleBtn" class="admin-toggle-btn is-open" onclick="toggleAdminTelegram()">เปิดเชื่อมต่อ</button>
-          </div>
-        </div>
-
-        <!-- 3. สถานะอาหาร (เชื่อมต่อจอครัว) -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">สถานะอาหาร · จอครัว</div>
-              <div class="sub-hint" id="adminKitchenConnHint"><span class="kitchen-status-dot" id="kitchenStatusDot"></span>เชื่อมต่อจอครัวเรียลไทม์แล้ว</div>
-            </div>
-            <button type="button" class="admin-kitchen-btn" onclick="openKitchenScreen()">
-              เปิดจอครัว
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- 4. ทดสอบออเดอร์ -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div class="admin-sec-label" style="margin:0;">ทดสอบออเดอร์</div>
-            <button type="button" id="btnSendTestOrders" class="admin-test-btn" onclick="sendRandomTestOrdersToKitchen()">
-              สุ่ม
-            </button>
-          </div>
-          <div id="adminTestOrderFeedback" class="admin-test-feedback"></div>
-        </div>
-
-        <!-- 5. กลุ่มวัตถุดิบ + ปุ่ม เลือกทั้งหมด / ล้าง -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between" style="margin-bottom:4px;">
-            <div class="admin-sec-label" style="margin:0;" id="adminIngredientGroupTitle">กลุ่มวัตถุดิบ</div>
-            <div class="admin-btn-pair">
-              <button type="button" class="btn-mini-pill" onclick="selectAllAdminIngredients()">เลือกทั้งหมด</button>
-              <button type="button" class="btn-mini-pill danger" onclick="clearAllAdminIngredients()">ล้าง</button>
-            </div>
-          </div>
-          <div id="adminIngredientGroupContainer" class="admin-ing-wrap"></div>
-        </div>
-
-        <!-- 6. รายการเมนูทั้งหมด -->
-        <div class="admin-card-sec">
-          <div class="admin-sec-label" style="margin-bottom: 6px;">รายการเมนูทั้งหมด</div>
-          <div id="adminMenuListContainer"></div>
-        </div>
-
-        <!-- 7. คู่มือชื่อไฟล์รูปภาพสำหรับอัปโหลดเพิ่ม -->
-        <div class="admin-card-sec">
-          <div class="admin-sec-label">ชื่อไฟล์รูปภาพในโฟลเดอร์ images/</div>
-          <div id="adminImgGuideList" class="admin-img-guide"></div>
-        </div>
-
-        <!-- 8. รหัสผ่านหลังบ้าน -->
-        <div class="admin-card-sec">
-          <div class="admin-sec-label">รหัสผ่านหลังบ้าน</div>
-          <input type="text" id="adminNewPassInput" class="admin-menu-name-input" placeholder="รหัสผ่านหลังบ้าน" oninput="markAdminSettingsDirty()">
-        </div>
-
-        <!-- 9. เวอร์ชันแอป (รูปแบบเดียวกับหน้าจอครัว) -->
-        <div class="admin-card-sec" style="margin-bottom: 2px;">
-          <div class="admin-version-footer">
-            <span>เวอร์ชันหน้าร้าน</span>
-            <span id="customerAppVersionBadge" class="admin-version-badge">YT-1213-0004-N</span>
+          <div id="keepAwakeOptions" class="awake-options-row">
+            <button type="button" class="btn-awake-opt is-selected" data-mins="0" onclick="setKeepAwakeMinutes(0)">ปิด</button>
+            <button type="button" class="btn-awake-opt" data-mins="15" onclick="setKeepAwakeMinutes(15)">15 น.</button>
+            <button type="button" class="btn-awake-opt" data-mins="30" onclick="setKeepAwakeMinutes(30)">30 น.</button>
+            <button type="button" class="btn-awake-opt" data-mins="60" onclick="setKeepAwakeMinutes(60)">1 ชม.</button>
           </div>
         </div>
       </div>
 
-      <div class="thai-modal-actions">
-        <button type="button" class="thai-modal-btn" id="btnSaveAdminSettings" onclick="saveAdminSettings()">บันทึกการตั้งค่า</button>
+      <div class="settings-section-box">
+        <button type="button" id="pushEnableBtn" class="btn-push-status" onclick="enableBackgroundPushNotification()">
+          🔔 เปิดแจ้งเตือนตอนปิดหน้าจอ
+        </button>
+        <div id="pushGuideBanner" class="push-guide-banner"></div>
+      </div>
+
+      <div class="settings-section-box">
+        <button type="button" id="clearDoneOrdersBtn" class="btn-clear-done"
+          onpointerdown="startClearDoneHold(this, event)"
+          onpointermove="checkClearDoneMove(this, event)"
+          onpointerup="cancelClearDoneHold(false, event)"
+          onpointercancel="cancelClearDoneHold(false, event)"
+          oncontextmenu="return false;">
+          <span class="clear-hold-fill"></span>
+          <span class="clear-btn-label">ล้างรายการที่ทำเสร็จแล้ว</span>
+        </button>
+
+        <div class="settings-version-row">
+          <span>เวอร์ชันแอป</span>
+          <span id="appVersionBadge" class="version-code-badge">YT-1214-1350-C</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <script src="menu-data.js"></script>
-  <script src="app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="./kitchen.js?v=YT-1214-1350-C"></script>
 </body>
 </html>
