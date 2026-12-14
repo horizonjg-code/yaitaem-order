@@ -243,7 +243,15 @@ function playOrderSentChime() {
 
 function toggleStoreSound() {
   if (!storeSoundEnabled) {
-    unlockStoreAudioCore(true, false);
+    try {
+      if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
+        sharedAudioCtx.close().catch(function() {});
+      }
+    } catch (e) {}
+    sharedAudioCtx = null;
+    isUnlockInProgress = false;
+    unlockStoreAudioCore(false, false);
+    playOrderSentChime();
   } else {
     storeSoundEnabled = false;
     userMutedStoreSound = true;
