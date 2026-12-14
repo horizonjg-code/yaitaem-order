@@ -33,12 +33,14 @@ var isFlushingQueue = false;
 var currentPreviewImgUrl = "";
 var adminSyncTimer = null;
 var isSendingTestOrders = false;
+
 var storeSoundEnabled = true;
 var userMutedStoreSound = false;
 var hasPlayedWelcomeSound = false;
+var isUnlockInProgress = false;
 var sharedAudioCtx = null;
 
-// ==================== เสียงต้อนรับ + เสียงแตะเลือก + เสียงตอนส่งออเดอร์ ====================
+// ==================== ระบบเสียงต้อนรับและปลุก/คืนสภาพระบบเสียง (สไตล์เดียวกับหน้าจอครัว) ====================
 function getOrCreateStoreAudioCtx() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
@@ -46,6 +48,70 @@ function getOrCreateStoreAudioCtx() {
     sharedAudioCtx = new AudioContextClass();
   }
   return sharedAudioCtx;
+}
+
+function ensureStoreAudioContextAwake(callback) {
+  try {
+    var ctx = getOrCreateStoreAudioCtx();
+    if (!ctx) {
+      if (typeof callback === 'function') callback(null);
+      return;
+    }
+    if (ctx.state === 'running') {
+      if (typeof callback === 'function') callback(ctx);
+      return;
+    }
+    if (typeof ctx.resume === 'function') {
+      var settled = false;
+      var fallbackTimer = setTimeout(function() {
+        if (settled) return;
+        settled = true;
+        if (typeof callback === 'function') callback(ctx);
+      }, 220);
+
+      ctx.resume().then(function() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        if (typeof callback === 'function') callback(ctx);
+      }).catch(function() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        if (typeof callback === 'function') callback(ctx);
+      });
+    } else if (typeof callback === 'function') {
+      callback(ctx);
+    }
+  } catch (e) {
+    if (typeof callback === 'function') callback(null);
+  }
+}
+
+function scheduleStoreWelcomeChime(ctx) {
+  if (!ctx || !storeSoundEnabled) return;
+  var now = ctx.currentTime + 0.025;
+  var notes = [
+    { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.12 },
+    { freq: 440.00, time: 0.13, dur: 0.46, vol: 0.12 },
+    { freq: 523.25, time: 0.26, dur: 0.52, vol: 0.13 },
+    { freq: 659.25, time: 0.39, dur: 0.72, vol: 0.14 }
+  ];
+
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(n.freq, now + n.time);
+    gain.gain.setValueAtTime(0.0001, now + n.time);
+    gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.045);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + n.time);
+    osc.stop(now + n.time + n.dur + 0.04);
+  }
 }
 
 function updateStoreSoundUI() {
@@ -57,140 +123,122 @@ function updateStoreSoundUI() {
   btn.setAttribute('aria-label', storeSoundEnabled ? 'เปิดเสียงอยู่ แตะเพื่อปิดเสียง' : 'ปิดเสียงอยู่ แตะเพื่อเปิดเสียง');
 }
 
-function playYayTaemWelcomeChime(forcePlay) {
-  if (!storeSoundEnabled) return;
-  if (hasPlayedWelcomeSound && !forcePlay) return;
+function unlockStoreAudioCore(playWelcome, requireRunningState) {
+  var playedInThisCall = false;
+
+  function confirmUnlockedAndPlay(ctx) {
+    storeSoundEnabled = true;
+    userMutedStoreSound = false;
+    updateStoreSoundUI();
+
+    if (playedInThisCall || !playWelcome) return;
+    playedInThisCall = true;
+    hasPlayedWelcomeSound = true;
+    scheduleStoreWelcomeChime(ctx);
+  }
+
   try {
     var ctx = getOrCreateStoreAudioCtx();
-    if (!ctx) return;
-
-    var runChime = function() {
-      if (hasPlayedWelcomeSound && !forcePlay) return;
-      hasPlayedWelcomeSound = true;
-      var now = ctx.currentTime + 0.015;
-      var notes = [
-        { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.11 },
-        { freq: 440.00, time: 0.13, dur: 0.46, vol: 0.11 },
-        { freq: 523.25, time: 0.26, dur: 0.52, vol: 0.12 },
-        { freq: 659.25, time: 0.39, dur: 0.72, vol: 0.13 }
-      ];
-
-      for (var i = 0; i < notes.length; i++) {
-        var n = notes[i];
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(n.freq, now + n.time);
-        gain.gain.setValueAtTime(0.0001, now + n.time);
-        gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.045);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + n.time);
-        osc.stop(now + n.time + n.dur + 0.04);
+    if (!ctx) {
+      if (!requireRunningState) {
+        storeSoundEnabled = true;
+        userMutedStoreSound = false;
+        updateStoreSoundUI();
       }
-    };
+      return;
+    }
 
     if (ctx.state === 'running') {
-      runChime();
+      confirmUnlockedAndPlay(ctx);
     } else if (typeof ctx.resume === 'function') {
       ctx.resume().then(function() {
-        if (ctx.state === 'running') runChime();
-      }).catch(function() {});
+        if (ctx.state === 'running' || !requireRunningState) {
+          confirmUnlockedAndPlay(ctx);
+        }
+      }).catch(function() {
+        if (!requireRunningState) {
+          confirmUnlockedAndPlay(ctx);
+        }
+      });
+    } else if (!requireRunningState) {
+      confirmUnlockedAndPlay(ctx);
     }
   } catch (e) {}
 }
 
-function playTapSound(freqHint) {
-  if (!storeSoundEnabled) return;
-  try {
-    var ctx = getOrCreateStoreAudioCtx();
+function playYayTaemWelcomeChime(forcePlay) {
+  if (!storeSoundEnabled || userMutedStoreSound) return;
+  if (hasPlayedWelcomeSound && !forcePlay) return;
+  ensureStoreAudioContextAwake(function(ctx) {
     if (!ctx) return;
-    var baseFreq = Number(freqHint) || 540;
-
-    var runTap = function() {
-      var now = ctx.currentTime + 0.004;
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.22, now + 0.055);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.11, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
-    };
-
     if (ctx.state === 'running') {
-      runTap();
-    } else if (typeof ctx.resume === 'function') {
-      ctx.resume().then(runTap).catch(function() {});
+      hasPlayedWelcomeSound = true;
+      scheduleStoreWelcomeChime(ctx);
     }
-  } catch (e) {}
+  });
 }
 
 function playOrderSentChime() {
   if (!storeSoundEnabled) return;
-  try {
-    var ctx = getOrCreateStoreAudioCtx();
+  ensureStoreAudioContextAwake(function(ctx) {
     if (!ctx) return;
-
-    var runSentTone = function() {
-      var now = ctx.currentTime + 0.01;
-      var tones = [
-        { freq: 587.33, start: 0.00, dur: 0.14, vol: 0.18 },
-        { freq: 880.00, start: 0.11, dur: 0.32, vol: 0.20 }
-      ];
-      for (var d = 0; d < tones.length; d++) {
-        var dt = tones[d];
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(dt.freq, now + dt.start);
-        gain.gain.setValueAtTime(0.0001, now + dt.start);
-        gain.gain.exponentialRampToValueAtTime(dt.vol, now + dt.start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + dt.start + dt.dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + dt.start);
-        osc.stop(now + dt.start + dt.dur + 0.02);
-      }
-    };
-
-    if (ctx.state === 'running') {
-      runSentTone();
-    } else if (typeof ctx.resume === 'function') {
-      ctx.resume().then(runSentTone).catch(function() {});
+    var now = ctx.currentTime + 0.01;
+    var tones = [
+      { freq: 587.33, start: 0.00, dur: 0.14, vol: 0.18 },
+      { freq: 880.00, start: 0.11, dur: 0.32, vol: 0.20 }
+    ];
+    for (var d = 0; d < tones.length; d++) {
+      var dt = tones[d];
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(dt.freq, now + dt.start);
+      gain.gain.setValueAtTime(0.0001, now + dt.start);
+      gain.gain.exponentialRampToValueAtTime(dt.vol, now + dt.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dt.start + dt.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + dt.start);
+      osc.stop(now + dt.start + dt.dur + 0.02);
     }
-  } catch (e) {}
+  });
 }
 
 function toggleStoreSound() {
   if (!storeSoundEnabled) {
-    storeSoundEnabled = true;
-    userMutedStoreSound = false;
-    updateStoreSoundUI();
-    playYayTaemWelcomeChime(true);
+    unlockStoreAudioCore(true, false);
   } else {
     storeSoundEnabled = false;
     userMutedStoreSound = true;
+    isUnlockInProgress = false;
     updateStoreSoundUI();
   }
 }
 
-['touchstart', 'pointerdown', 'click', 'keydown'].forEach(function(evtName) {
-  document.addEventListener(evtName, function onFirstUserInteraction(ev) {
-    if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) return;
-    if (!userMutedStoreSound && !hasPlayedWelcomeSound) {
-      storeSoundEnabled = true;
-      updateStoreSoundUI();
-      playYayTaemWelcomeChime(false);
-    }
-  }, { passive: true, once: true });
-});
+function handleStoreScreenGesture(ev) {
+  if (ev && (ev.type === 'touchstart' || ev.type === 'pointerdown' || ev.type === 'click')) {
+    showBottomDockNow();
+  }
+  if (storeSoundEnabled || userMutedStoreSound || isUnlockInProgress) {
+    return;
+  }
+  if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) {
+    return;
+  }
+  isUnlockInProgress = true;
+  unlockStoreAudioCore(!hasPlayedWelcomeSound, true);
+  setTimeout(function() {
+    isUnlockInProgress = false;
+  }, 300);
+}
+
+document.addEventListener('touchstart', handleStoreScreenGesture, { passive: true });
+document.addEventListener('touchmove', handleStoreScreenGesture, { passive: true });
+document.addEventListener('touchend', handleStoreScreenGesture, { passive: true });
+document.addEventListener('pointerdown', handleStoreScreenGesture, { passive: true });
+document.addEventListener('pointerup', handleStoreScreenGesture, { passive: true });
+document.addEventListener('wheel', handleStoreScreenGesture, { passive: true });
+document.addEventListener('click', handleStoreScreenGesture);
 
 // ==================== จัดการสถานะปุ่มบันทึกการตั้งค่า ====================
 function setAdminSaveButtonDirty(isDirty) {
@@ -252,15 +300,11 @@ function resetPullRefreshVisualAndState() {
 
 function playElasticStretchTick(stepLevel) {
   if (!storeSoundEnabled) return;
-  var ctx = getOrCreateStoreAudioCtx();
-  if (!ctx) return;
-  try {
-    if (ctx.state === 'suspended') {
-      ctx.resume();
-    }
+  ensureStoreAudioContextAwake(function(ctx) {
+    if (!ctx) return;
     var now = ctx.currentTime + 0.002;
     var masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.14, now);
+    masterGain.gain.setValueAtTime(0.12, now);
     masterGain.connect(ctx.destination);
 
     var baseFreq = 280 + (stepLevel * 85);
@@ -278,25 +322,21 @@ function playElasticStretchTick(stepLevel) {
     g.connect(masterGain);
     osc.start(now);
     osc.stop(now + 0.065);
-  } catch (e) {}
+  });
 }
 
 function playRefreshChimeTone() {
   if (!storeSoundEnabled) return;
-  try {
-    var ctx = getOrCreateStoreAudioCtx();
+  ensureStoreAudioContextAwake(function(ctx) {
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume();
-    }
     var now = ctx.currentTime + 0.005;
     var masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.20, now);
+    masterGain.gain.setValueAtTime(0.18, now);
     masterGain.connect(ctx.destination);
 
     var notes = [
-      { freq: 523.25, start: 0.00, dur: 0.10, vol: 0.38 },
-      { freq: 783.99, start: 0.07, dur: 0.18, vol: 0.44 }
+      { freq: 523.25, start: 0.00, dur: 0.10, vol: 0.36 },
+      { freq: 783.99, start: 0.07, dur: 0.18, vol: 0.42 }
     ];
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
@@ -312,7 +352,7 @@ function playRefreshChimeTone() {
       osc.start(now + n.start);
       osc.stop(now + n.start + n.dur + 0.015);
     }
-  } catch (e) {}
+  });
 }
 
 function triggerPullRefreshAction() {
@@ -516,7 +556,6 @@ function setupDockAutoHideOnScroll() {
 
 // ==================== โหมดโฟกัสเฉพาะหน้าตะกร้า ====================
 function openCartFocusView() {
-  playTapSound(620);
   if (selectedMenuObj) {
     deselectMenuToInitial(false, false);
   }
@@ -530,7 +569,6 @@ function openCartFocusView() {
 }
 
 function exitCartFocusView() {
-  playTapSound(520);
   isCartFocusMode = false;
   document.body.classList.remove("cart-focus-mode");
   var focusBar = document.getElementById("cartFocusBar");
@@ -901,7 +939,6 @@ function checkKitchenFirebaseStatus() {
 }
 
 function openKitchenScreen() {
-  playTapSound(640);
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
 
@@ -910,7 +947,6 @@ function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
   if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
 
-  playTapSound(680);
   isSendingTestOrders = true;
   var btn = document.getElementById('btnSendTestOrders');
   var fbEl = document.getElementById('adminTestOrderFeedback');
@@ -1251,7 +1287,6 @@ function addPatternNodeByEl(nodeEl, pointerSvgPt) {
   if (patternSequence.length === 0 || patternSequence[patternSequence.length - 1] !== num) {
     patternSequence.push(num);
     nodeEl.classList.add('is-active');
-    playTapSound(520 + (patternSequence.length * 45));
     updatePatternBoltLine(pointerSvgPt);
 
     var expectedCode = String(adminConfig.patternCode || "123568").trim();
@@ -1323,7 +1358,6 @@ function onPatternPointerUp(ev) {
   var expectedCode = String(adminConfig.patternCode || "123568").trim();
   var currentCode = patternSequence.join("");
   if (currentCode.length > 0 && currentCode !== expectedCode) {
-    playTapSound(320);
     updatePatternBoltLine(null);
     if (padEl) padEl.classList.add('is-error');
     var errEl = document.getElementById('adminPassErrorMsg');
@@ -1347,7 +1381,6 @@ function setupPatternLockEvents() {
 }
 
 function openAdminLoginModal() {
-  playTapSound(560);
   setupPatternLockEvents();
   resetPatternLockState();
   var modal = document.getElementById('adminLoginModal');
@@ -1355,7 +1388,6 @@ function openAdminLoginModal() {
 }
 
 function closeAdminLoginModal() {
-  playTapSound(480);
   resetPatternLockState();
   var modal = document.getElementById('adminLoginModal');
   if (modal) modal.style.display = 'none';
@@ -1376,7 +1408,6 @@ function updateAdminShopToggleUI() {
 }
 
 function toggleAdminShopClosed() {
-  playTapSound(580);
   draftAdminState.shopClosed = !draftAdminState.shopClosed;
   updateAdminShopToggleUI();
 
@@ -1413,7 +1444,6 @@ function updateAdminTelegramToggleUI() {
 }
 
 function toggleAdminTelegram() {
-  playTapSound(580);
   draftAdminState.telegramEnabled = !draftAdminState.telegramEnabled;
   updateAdminTelegramToggleUI();
 
@@ -1640,7 +1670,6 @@ function openAdminPanelModal() {
     if (mIng.isKaicheekToggle) {
       chk.setAttribute('data-is-kaicheek', '1');
       chk.onchange = function() {
-        playTapSound(560);
         var nextActive = this.checked;
         draftAdminState.kaicheekOverride = nextActive;
         var menuChecks = document.querySelectorAll('#adminMenuListContainer input[type="checkbox"]');
@@ -1655,7 +1684,6 @@ function openAdminPanelModal() {
     } else {
       chk.setAttribute('data-ing-ids', mIng.ingIds.join(','));
       chk.onchange = function() {
-        playTapSound(560);
         syncAdminDraftMenusFromIngredients();
         markAdminSettingsDirty();
       };
@@ -1720,7 +1748,6 @@ function openAdminPanelModal() {
       }
 
       mChk.onchange = function() {
-        playTapSound(560);
         var menuId = this.getAttribute('data-menu-id');
         this.removeAttribute('data-auto-closed');
         if (menuId === "noodle-kaicheek") {
@@ -1758,12 +1785,10 @@ function openAdminPanelModal() {
 }
 
 function closeAdminPanelModal() {
-  playTapSound(480);
   document.getElementById('adminPanelModal').style.display = 'none';
 }
 
 function saveAdminSettings() {
-  playTapSound(660);
   var reasonVal = document.getElementById('adminClosedReasonInput').value.trim();
   adminConfig.closedReason = reasonVal || DEFAULT_CLOSED_REASON;
   var newPass = document.getElementById('adminNewPassInput').value.trim();
@@ -1852,7 +1877,6 @@ function getDefaultKaicheekTodayFlag() {
 }
 
 function selectAllAdminIngredients() {
-  playTapSound(600);
   var defaultKaicheekToday = getDefaultKaicheekTodayFlag();
   draftAdminState.kaicheekOverride = null;
 
@@ -1878,7 +1902,6 @@ function selectAllAdminIngredients() {
 }
 
 function clearAllAdminIngredients() {
-  playTapSound(460);
   var ingChecks = document.querySelectorAll('#adminIngredientGroupContainer input[type="checkbox"]');
   for (var i = 0; i < ingChecks.length; i++) {
     ingChecks[i].checked = false;
@@ -1898,7 +1921,6 @@ function clearAllAdminIngredients() {
 }
 
 function selectAdminMenuGroup(catKey) {
-  playTapSound(600);
   var defaultKaicheekToday = getDefaultKaicheekTodayFlag();
   var menuChecks = document.querySelectorAll('#adminMenuListContainer input[type="checkbox"][data-group-cat="' + catKey + '"]');
 
@@ -1920,7 +1942,6 @@ function selectAdminMenuGroup(catKey) {
 }
 
 function clearAdminMenuGroup(catKey) {
-  playTapSound(460);
   var menuChecks = document.querySelectorAll('#adminMenuListContainer input[type="checkbox"][data-group-cat="' + catKey + '"]');
   for (var j = 0; j < menuChecks.length; j++) {
     menuChecks[j].checked = false;
@@ -1999,7 +2020,6 @@ function updateCustomerUI() {
 }
 
 function toggleTableSelect(tableName) {
-  playTapSound(560);
   selectedTable = tableName;
   customCustomerName = "";
   var inputEl = document.getElementById('customerNameInput');
@@ -2009,7 +2029,6 @@ function toggleTableSelect(tableName) {
 }
 
 function onCustomerNameFocus() {
-  playTapSound(520);
   if (selectedTable) {
     selectedTable = "";
     saveCustomerState();
@@ -2082,7 +2101,6 @@ function onCustomerNameInput() {
 }
 
 function clearCustomerName() {
-  playTapSound(460);
   selectedTable = "";
   customCustomerName = "";
   var inputEl = document.getElementById('customerNameInput');
@@ -2131,7 +2149,6 @@ function isMenuAvailableToday(menuObj) {
 
 function pickRandomMenu(isReroll) {
   if (adminConfig.shopClosed) return;
-  playTapSound(640);
   hideAllInlineNotices();
 
   var currentId = selectedMenuObj ? selectedMenuObj.id : "";
@@ -2320,7 +2337,6 @@ function initPromoCarousel() {
 
 function onBannerClick(bannerObj) {
   if (!bannerObj || !bannerObj.targetMenu || adminConfig.shopClosed) return;
-  playTapSound(580);
   filterCategory('all', document.querySelector('.cat-btn'));
   selectMenu(bannerObj.targetMenu);
 }
@@ -2383,7 +2399,6 @@ function buildPromoDOM() {
     dot.onclick = (function(targetIdx) {
       return function(e) {
         e.stopPropagation();
-        playTapSound(520);
         jumpPromoToIndex(targetIdx);
         restartPromoAutoPlay();
       };
@@ -2686,7 +2701,6 @@ function showThaiAlert(message, onClose) {
 }
 
 function closeThaiAlert() {
-  playTapSound(500);
   document.getElementById('thaiModal').style.display = 'none';
   if (typeof modalCallback === 'function') {
     var cb = modalCallback;
@@ -2721,7 +2735,6 @@ function updateTakeawayPackVisibility() {
 }
 
 function onOrderTypeChange() {
-  playTapSound(560);
   hideInlineNotice('orderTypeInlineNotice');
   updateTakeawayPackVisibility();
   renderTakeawayOptions();
@@ -2735,14 +2748,12 @@ function onOrderTypeChange() {
 }
 
 function onTakeawayPackChange() {
-  playTapSound(560);
   hideInlineNotice('takeawayPackInlineNotice');
   updateFormQtyUnitLabel();
   scrollElementToCenter('takeawayPackWrap');
 }
 
 function onPortionSizeChange() {
-  playTapSound(560);
   hideInlineNotice('sizeInlineNotice');
   scrollElementToCenter('sizeSection');
 }
@@ -2756,7 +2767,6 @@ function updateFormQtyUI() {
 }
 
 function changeFormQty(delta) {
-  playTapSound(delta > 0 ? 620 : 480);
   var next = currentQty + delta;
   if (next < 1) return;
   currentQty = next;
@@ -3095,7 +3105,6 @@ function autoSwitchComboChipIfMatched() {
 
 function onIngredientToggle(changedInput) {
   if (!selectedMenuObj) return;
-  playTapSound(560);
   hideInlineNotice('ingredientInlineNotice');
   var maxMix = selectedMenuObj.maxMix || 1;
   var ingId = changedInput.value;
@@ -3261,7 +3270,6 @@ function renderNoodleOptions(menuObj) {
     input.name = 'noodleType';
     input.value = options[i];
     input.onchange = function() {
-      playTapSound(560);
       hideInlineNotice('noodleInlineNotice');
       updateDynamicMenuPreview();
       scrollElementToCenter('noodleTypeSection');
@@ -3308,13 +3316,8 @@ function renderToppingOptions() {
     if (isSingleEgg) {
       input.className = 'egg-option';
       input.onchange = function() {
-        playTapSound(560);
         selectOnlyOneEgg(this);
         scrollElementToCenter('toppingSection');
-      };
-    } else {
-      input.onchange = function() {
-        playTapSound(560);
       };
     }
     label.appendChild(input);
@@ -3393,7 +3396,6 @@ function renderTakeawayOptions() {
     input.name = 'takeawayExtra';
     input.value = options[i];
     input.onchange = function() {
-      playTapSound(560);
       scrollElementToCenter('takeawaySection');
     };
     label.appendChild(input);
@@ -3526,7 +3528,6 @@ function renderMenuGrid() {
 }
 
 function filterCategory(cat, btnEl) {
-  playTapSound(550);
   var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
   var grid = document.getElementById('menuGrid');
   if (grid) {
@@ -3585,9 +3586,6 @@ function clearAllOptionSelections() {
 }
 
 function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
-  if (selectedMenuObj || editingCartIndex !== -1) {
-    playTapSound(480);
-  }
   if (clearLastHighlight) {
     lastClosedMenuName = "";
   } else if (selectedMenuObj) {
@@ -3692,7 +3690,6 @@ function selectMenu(name) {
     return;
   }
 
-  playTapSound(600);
   openMenuCustomization(targetObj, false);
 }
 
@@ -3701,7 +3698,6 @@ function editCartItem(index, ev) {
     ev.preventDefault();
     ev.stopPropagation();
   }
-  playTapSound(580);
   var item = cartItems[index];
   if (!item) return;
 
@@ -3797,7 +3793,6 @@ function removeCartItem(index, ev) {
     ev.preventDefault();
     ev.stopPropagation();
   }
-  playTapSound(440);
   var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
   if (!cartItems[index]) return;
   if (editingCartIndex === index) {
@@ -3817,7 +3812,6 @@ function clearAllCartItems(ev) {
     ev.preventDefault();
     ev.stopPropagation();
   }
-  playTapSound(430);
   var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
   cartItems = [];
   editingCartIndex = -1;
@@ -3833,7 +3827,6 @@ function updateCartItemQty(index, delta, ev) {
     ev.stopPropagation();
   }
   if (!cartItems[index]) return;
-  playTapSound(delta > 0 ? 620 : 480);
   var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
 
   var currentItemQty = cartItems[index].qty || 1;
@@ -4012,8 +4005,6 @@ function addToCart() {
     return;
   }
 
-  playTapSound(660);
-
   var composedMenuName = computeComposedDishName(selectedMenuObj, selectedIngs);
   var imgCandidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
   var primaryImg = currentPreviewImgUrl || (imgCandidates.length > 0 ? imgCandidates[0] : selectedMenuObj.defaultImg);
@@ -4185,18 +4176,24 @@ function renderCartSentHistory() {
     var qtyNum = it.qty || 1;
     var unitWord = getItemUnitWord(it);
     var titleText = it.menuLabel || it.menu;
-    var statusBadge = "";
-    if (it.syncStatus === "error") {
-      statusBadge = "<span class='sync-status error' onclick='retryFailedBatch(\"" + it.batchId + "\")'>ส่งไม่สำเร็จ · แตะลองใหม่</span>";
-    } else {
-      statusBadge = "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>";
-    }
+    var statusBadge = it.syncStatus === "error"
+      ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + it.batchId + "\")'>ส่งไม่สำเร็จ</span>"
+      : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>";
+
+    var custText = it.customer || "";
+    var timeText = it.time || "";
+    var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
 
     var row = document.createElement('div');
     row.className = 'cart-sent-item';
     row.innerHTML =
-      "<div><strong>" + (i + 1) + ". " + titleText + "</strong> <span class='qty-pill-badge'>" + qtyNum + " " + unitWord + "</span>" + statusBadge + "</div>" +
-      "<div class='cart-sent-meta'>" + (it.customer || "") + (it.time ? " · " + it.time : "") + "</div>";
+      "<div class='cart-sent-top-row'>" +
+        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + titleText + " <span class='cart-qty-inline'>" + qtyNum + " " + unitWord + "</span></div>" +
+        statusBadge +
+      "</div>" +
+      "<div class='cart-sent-meta-row'>" +
+        "<span>" + custAndTime + "</span>" +
+      "</div>";
     listEl.appendChild(row);
   }
 }
@@ -4271,7 +4268,7 @@ function renderCart() {
       "<div class='cart-item-top'>" +
         "<div class='cart-item-thumb'>" + thumbHTML + "</div>" +
         "<div class='cart-item-info'>" +
-          "<strong>" + (i + 1) + ". " + displayTitle + "</strong> <span class='qty-pill-badge'>" + qtyNum + " " + unitWord + "</span>" +
+          "<strong>" + (i + 1) + ". " + displayTitle + "</strong> <span class='cart-qty-inline'>" + qtyNum + " " + unitWord + "</span>" +
           noteHTML +
         "</div>" +
       "</div>" +
@@ -4322,7 +4319,6 @@ function updateBatchSyncStatus(batchId, status) {
 }
 
 function retryFailedBatch(batchId) {
-  playTapSound(580);
   updateBatchSyncStatus(batchId, "done");
   flushPendingOrders();
 }
@@ -4396,7 +4392,7 @@ function flushPendingOrders() {
 
 window.addEventListener("online", flushPendingOrders);
 
-// ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ (ไม่ต้องเห็นรายการแล้ว) ====================
+// ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ ====================
 function openConfirmOrderModal() {
   hideAllInlineNotices();
   if (adminConfig.shopClosed) {
@@ -4437,25 +4433,23 @@ function openConfirmOrderModal() {
     return;
   }
 
-  playTapSound(600);
-
   var reviewStep = document.getElementById('confirmReviewStep');
   var successStep = document.getElementById('confirmSuccessStep');
   if (reviewStep) reviewStep.style.display = 'block';
   if (successStep) successStep.style.display = 'none';
 
-  var totalItems = getTotalItems(cartItems);
-  document.getElementById('confirmCustomerBadge').innerText = customer + " · รวม " + totalItems + " รายการ";
+  var badgeEl = document.getElementById('confirmCustomerBadge');
+  if (badgeEl) badgeEl.style.display = 'none';
+
   var summaryEl = document.getElementById('confirmSummaryText');
   if (summaryEl) {
-    summaryEl.innerText = "ยืนยันส่งออเดอร์ " + totalItems + " รายการเข้าครัวเลยไหมจ้า?";
+    summaryEl.innerText = "ยืนยันส่งออเดอร์เข้าครัวเลยไหมจ๊ะ?";
   }
 
   document.getElementById('confirmOrderModal').style.display = 'flex';
 }
 
 function closeConfirmOrderModal() {
-  playTapSound(480);
   document.getElementById('confirmOrderModal').style.display = 'none';
   var reviewStep = document.getElementById('confirmReviewStep');
   var successStep = document.getElementById('confirmSuccessStep');
