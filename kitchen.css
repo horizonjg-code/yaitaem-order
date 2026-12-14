@@ -50,6 +50,55 @@ body.modal-open {
   touch-action: none;
 }
 
+/* ==================== ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าจอครัว ==================== */
+.welcome-tap-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: opacity 0.2s ease;
+}
+
+.welcome-tap-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  display: none !important;
+}
+
+.welcome-tap-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.welcome-tap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: 999px;
+  background: rgba(20, 23, 28, 0.9);
+  color: #ffffff;
+  font-size: 16.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+}
+
+.welcome-tap-icon {
+  font-size: 19px;
+  line-height: 1;
+}
+
 /* ==================== ช่องดึงลงเพื่อรีเฟรช ==================== */
 .pull-refresh-slot {
   width: 100%;
@@ -157,7 +206,7 @@ h1 {
   50% { opacity: 0.45; transform: scale(0.85); }
 }
 
-/* ไอคอนเปิดเสียง + ตั้งค่า มุมขวาบน (โทนจืดลง และตั้งค่าเล็กลงกว่าปุ่มเสียง) */
+/* ไอคอนเปิดเสียง + ตั้งค่า มุมขวาบน */
 .corner-icons-group {
   position: absolute;
   top: 50%;
@@ -203,7 +252,6 @@ h1 {
   color: #64748b;
 }
 
-/* สถานะไอคอนเสียงที่มุมขวาบน (ไม่มีพื้นหลังสีแดงหรือแอนิเมชันกะพริบ) */
 .btn-icon-plain .sound-svg-on,
 .btn-icon-plain .sound-svg-off {
   display: none;
@@ -592,7 +640,7 @@ h1 {
   border-radius: 8px;
 }
 
-/* ==================== แถบเมนูด้านล่าง (ยกสูงขึ้นอีกหน่อย + เอฟเฟกต์การซ่อนนิ่มนวลขึ้น) ==================== */
+/* ==================== แถบเมนูด้านล่าง ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
   left: 0;
@@ -641,7 +689,6 @@ h1 {
   pointer-events: none;
 }
 
-/* แถบไฮไลต์สีฟ้าที่ขยับตามนิ้วเวลาปัดซ้าย-ขวา (รองรับเลื่อนวนรอบ) */
 .fb-nav-active-pill-bg {
   position: absolute;
   top: 5px;
@@ -706,7 +753,6 @@ h1 {
   white-space: nowrap;
 }
 
-/* ป้ายตัวเลขสีแดงสด (ซ่อนอัตโนมัติเมื่อเป็น 0) */
 .fb-nav-badge-red {
   position: absolute;
   top: -5px;
@@ -731,7 +777,7 @@ h1 {
   display: none !important;
 }
 
-/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram (ล็อกขอบซ้าย-ขวา + ความสูงพอดีหน้า) ==================== */
+/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram ==================== */
 .orders-grid {
   width: 100%;
   overflow-anchor: none;
@@ -766,7 +812,6 @@ h1 {
   gap: 18px;
 }
 
-/* หน้าไม่ถูกเลือกให้ซ่อนความสูงส่วนเกิน เพื่อไม่ให้เลื่อนลงยาวเกินจริง */
 .ig-pager-page.is-inactive-collapsed {
   max-height: 75vh;
   overflow: hidden;
@@ -831,7 +876,6 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-/* ปุ่มจำนวนรายการรวมพร้อมไอคอนลำโพง */
 .btn-zone-count-speak {
   display: inline-flex;
   align-items: center;
@@ -902,7 +946,6 @@ h1 {
   filter: brightness(0.97);
 }
 
-/* บล็อกกลุ่มที่สั่งพร้อมกัน: ชื่อคน+เวลาอยู่กึ่งกลางแนวตั้งด้านซ้าย ส่วนรายการอาหารด้านขวาคั่นด้วยเส้นประ */
 .kds-grouped-bundle {
   display: flex;
   align-items: stretch;
@@ -945,7 +988,6 @@ h1 {
   border-bottom: none;
 }
 
-/* ไฮไลต์คิวปัจจุบัน (รายการแรกสุดที่กำลังทำอยู่ในแต่ละโซน) */
 .kds-dish-row.is-current-focus {
   padding-top: 16px;
   padding-bottom: 16px;
@@ -989,7 +1031,6 @@ h1 {
   background: var(--noodle-head);
 }
 
-/* แถบวิ่งสีเขียวตอนกดค้างเพื่อส่งไปหน้าบิลรายคน */
 .kds-dish-row .dish-complete-fill {
   position: absolute;
   top: 0;
@@ -1012,7 +1053,6 @@ h1 {
   z-index: 2;
 }
 
-/* แจ้งเตือนรายการใหม่ */
 .kds-dish-row.is-unread {
   background: #fff5f5;
   animation: rowUnreadBlink 1.3s ease-in-out infinite;
@@ -1027,7 +1067,6 @@ h1 {
   }
 }
 
-/* ฝั่งซ้ายของแถว */
 .kds-origin-meta {
   display: flex;
   flex-direction: column;
@@ -1065,7 +1104,6 @@ h1 {
   white-space: nowrap;
 }
 
-/* ฝั่งขวาของแถว: ชื่อเมนูไหลตามความกว้างปกติ ตัวอักษรขนาดเท่ากันทั้งพารากราฟ */
 .kds-dish-info {
   display: flex;
   flex-direction: column;
@@ -1128,7 +1166,6 @@ h1 {
   color: var(--noodle-head);
 }
 
-/* จุดสีเล็กๆ แทนป้าย "ทำร่วมกันได้ / ทอดต่อเนื่องได้" เพื่อให้แม่ครัวเห็นแล้วนึกออกทันที */
 .batch-match-dot {
   display: inline-block;
   width: 9px;
@@ -1150,7 +1187,6 @@ h1 {
   50% { transform: scale(0.82); opacity: 0.55; }
 }
 
-/* คำว่าใหม่ กะพริบแบบติด-ดับหายไปเลย */
 .row-unread-tag {
   display: inline-flex;
   align-items: center;
@@ -1175,14 +1211,13 @@ h1 {
   color: #b91c1c;
 }
 
-/* แถบบิลกระดาษ */
 .paper-bills-strip {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* ==================== การ์ดบิลในหน้า "บิลรายคน" (หัวข้อสรุปแบบ Minimal) ==================== */
+/* ==================== การ์ดบิลในหน้า "บิลรายคน" ==================== */
 .date-group-header {
   display: flex;
   flex-direction: column;
@@ -1245,7 +1280,6 @@ h1 {
   transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
-/* คนที่รายการเสร็จทั้งหมดแล้ว หัวข้อสีจืดลง */
 .order-card.is-all-completed .order-card-header {
   opacity: 0.56;
   filter: saturate(0.42);
@@ -1324,7 +1358,6 @@ h1 {
   border-bottom: none;
 }
 
-/* แถบวิ่งสีส้มเมื่อกดค้างที่เมนูเพื่อย้อนกลับ */
 .done-dish-row .dish-revert-fill {
   position: absolute;
   top: 0;
@@ -1463,7 +1496,6 @@ h1 {
   color: #ffffff;
 }
 
-/* การ์ดบิลกระดาษแบบแถบสี่เหลี่ยมกะทัดรัด */
 .order-card.is-paper-bill {
   background: var(--paper-bg);
   border: 1.5px dashed var(--paper-border);
