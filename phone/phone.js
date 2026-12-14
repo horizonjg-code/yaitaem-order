@@ -1,27 +1,25 @@
-var PHONE_BILL_KEY = "yaytaem_phone_standalone_bill_v1";
-var PHONE_CALLS_KEY = "yaytaem_phone_standalone_calls_v1";
-var PHONE_QUEUE_KEY = "yaytaem_phone_standalone_queue_v1";
-var PHONE_PREF_KEY = "yaytaem_phone_standalone_pref_v1";
+var PHONE_BILL_KEY = "yaytaem_phone_standalone_bill_v2";
+var PHONE_CALLS_KEY = "yaytaem_phone_standalone_calls_v2";
+var PHONE_QUEUE_KEY = "yaytaem_phone_standalone_queue_v2";
+var PHONE_PREF_KEY = "yaytaem_phone_standalone_pref_v2";
 
-var phoneCategory = "all";
-var phoneSelectedMenu = null;
-var phoneEditingIdx = -1;
-var phoneSelectedIngIds = [];
-var phoneSelectedNoodle = "";
-var phoneSelectedSpicy = "เผ็ดปกติ";
-var phoneSelectedKapraoVegs = [];
-var phoneSelectedAddon = "";
-var phoneSelectedSize = "ธรรมดา";
-var phoneSelectedOrderType = "กลับบ้าน";
-var phoneSelectedPack = "";
-var phoneFormQty = 1;
+var selectedMenu = null;
+var selectedIngIds = [];
+var selectedNoodle = "";
+var selectedSpicy = "เผ็ดปกติ";
+var selectedKapraoVegs = [];
+var selectedAddon = "";
+var selectedSize = "ธรรมดา";
+var selectedOrderType = "กลับบ้าน";
+var selectedPack = "";
+var modalQty = 1;
 
-var phoneBillItems = [];
-var phoneSentBatches = [];
-var phoneSoundOn = true;
-var phoneTelegramOn = true;
-var phoneAudioCtx = null;
-var isFlushingPhoneQueue = false;
+var billItems = [];
+var sentCalls = [];
+var isSoundOn = true;
+var isTelegramOn = true;
+var audioCtx = null;
+var isFlushing = false;
 
 function getTodayStr() {
   var d = new Date();
@@ -30,95 +28,135 @@ function getTodayStr() {
     String(d.getDate()).padStart(2, "0");
 }
 
-function getPhoneDeviceId() {
-  var key = "yaytaem_phone_standalone_dev_v1";
+function getDeviceId() {
+  var key = "yaytaem_phone_dev_v2";
   try {
     var existing = localStorage.getItem(key) || "";
     if (existing) return existing;
-    var created = "ph_app_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7);
+    var created = "ph_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7);
     localStorage.setItem(key, created);
     return created;
   } catch (e) {
-    return "ph_app_dev";
+    return "ph_dev";
   }
 }
 
-function savePhonePrefs() {
+function playBeep(freqs) {
+  if (!isSoundOn) return;
   try {
-    localStorage.setItem(PHONE_PREF_KEY, JSON.stringify({
-      soundOn: phoneSoundOn,
-      telegramOn: phoneTelegramOn
-    }));
-  } catch (e) {}
-}
-
-function loadPhonePrefs() {
-  try {
-    var raw = localStorage.getItem(PHONE_PREF_KEY);
-    if (raw) {
-      var p = JSON.parse(raw);
-      if (typeof p.soundOn === "boolean") phoneSoundOn = p.soundOn;
-      if (typeof p.telegramOn === "boolean") phoneTelegramOn = p.telegramOn;
-    }
-  } catch (e) {}
-  updatePhoneTopButtons();
-}
-
-function updatePhoneTopButtons() {
-  var sBtn = document.getElementById("phoneSoundBtn");
-  if (sBtn) {
-    sBtn.classList.toggle("is-on", phoneSoundOn);
-    sBtn.innerText = phoneSoundOn ? "🔊" : "🔇";
-  }
-  var tgBtn = document.getElementById("phoneTgBtn");
-  if (tgBtn) {
-    tgBtn.innerText = phoneTelegramOn ? "TG: เปิด" : "TG: ปิด";
-  }
-}
-
-function playPhoneBeep(freqs) {
-  if (!phoneSoundOn) return;
-  try {
-    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!phoneAudioCtx || phoneAudioCtx.state === "closed") {
-      phoneAudioCtx = new AudioCtx();
-    }
-    if (phoneAudioCtx.state === "suspended" && typeof phoneAudioCtx.resume === "function") {
-      phoneAudioCtx.resume();
-    }
-    var now = phoneAudioCtx.currentTime + 0.01;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx || audioCtx.state === "closed") audioCtx = new Ctx();
+    if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") audioCtx.resume();
+    var now = audioCtx.currentTime + 0.01;
     (freqs || [660, 880]).forEach(function(hz, idx) {
-      var osc = phoneAudioCtx.createOscillator();
-      var gain = phoneAudioCtx.createGain();
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(hz, now + idx * 0.09);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.09 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.16);
-      osc.connect(gain);
-      gain.connect(phoneAudioCtx.destination);
-      osc.start(now + idx * 0.09);
-      osc.stop(now + idx * 0.09 + 0.18);
+      osc.frequency.setValueAtTime(hz, now + idx * 0.08);
+      g.gain.setValueAtTime(0.001, now + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.08 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.15);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.17);
     });
   } catch (e) {}
 }
 
+function savePrefs() {
+  try {
+    localStorage.setItem(PHONE_PREF_KEY, JSON.stringify({ soundOn: isSoundOn, telegramOn: isTelegramOn }));
+  } catch (e) {}
+}
+
+function loadPrefs() {
+  try {
+    var raw = localStorage.getItem(PHONE_PREF_KEY);
+    if (raw) {
+      var p = JSON.parse(raw);
+      if (typeof p.soundOn === "boolean") isSoundOn = p.soundOn;
+      if (typeof p.telegramOn === "boolean") isTelegramOn = p.telegramOn;
+    }
+  } catch (e) {}
+  updateTopBarUI();
+}
+
+function updateTopBarUI() {
+  var sBtn = document.getElementById("soundToggleBtn");
+  if (sBtn) {
+    sBtn.classList.toggle("is-sound-on", isSoundOn);
+    sBtn.classList.toggle("is-sound-off", !isSoundOn);
+  }
+  var tgBtn = document.getElementById("tgStatusBtn");
+  if (tgBtn) {
+    tgBtn.classList.toggle("is-on", isTelegramOn);
+    tgBtn.innerText = isTelegramOn ? "TG: เปิด" : "TG: ปิด";
+  }
+}
+
 function togglePhoneSound() {
-  phoneSoundOn = !phoneSoundOn;
-  savePhonePrefs();
-  updatePhoneTopButtons();
-  if (phoneSoundOn) playPhoneBeep([784]);
+  isSoundOn = !isSoundOn;
+  savePrefs();
+  updateTopBarUI();
+  if (isSoundOn) playBeep([784]);
 }
 
 function togglePhoneTelegram() {
-  phoneTelegramOn = !phoneTelegramOn;
-  savePhonePrefs();
-  updatePhoneTopButtons();
-  playPhoneBeep([660]);
+  isTelegramOn = !isTelegramOn;
+  savePrefs();
+  updateTopBarUI();
+  playBeep([660]);
 }
 
-function isMenuAvailableInStandalone(menuObj) {
+function applyPrefix(prefix) {
+  var inp = document.getElementById("customerInput");
+  if (!inp) return;
+  var cur = inp.value.trim();
+  if (!cur) inp.value = prefix;
+  else if (cur.indexOf(prefix) !== 0) inp.value = prefix + cur;
+  document.getElementById("customerErrorBox").style.display = "none";
+  inp.focus();
+}
+
+function clearCustomerField() {
+  var inp = document.getElementById("customerInput");
+  if (inp) {
+    inp.value = "";
+    inp.focus();
+  }
+  document.getElementById("customerErrorBox").style.display = "none";
+}
+
+function clearSearchField() {
+  var s = document.getElementById("menuSearchInput");
+  if (s) s.value = "";
+  renderMenuPanels();
+}
+
+function switchMobileTab(tabKey) {
+  var menuCol = document.getElementById("posMenuCol");
+  var billCol = document.getElementById("posBillCol");
+  var pillBg = document.getElementById("phoneNavPillBg");
+  var btns = document.querySelectorAll(".fb-nav-pill");
+
+  btns.forEach(function(b) {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tabKey);
+  });
+
+  if (pillBg) {
+    pillBg.style.transform = tabKey === "bill" ? "translate3d(calc(100% + 5px), 0, 0)" : "translate3d(0%, 0, 0)";
+  }
+
+  if (menuCol && billCol) {
+    menuCol.classList.toggle("is-mobile-hidden", tabKey !== "menu");
+    billCol.classList.toggle("is-mobile-hidden", tabKey !== "bill");
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+function isMenuAvailableToday(menuObj) {
   if (!menuObj) return false;
   if (Array.isArray(menuObj.allowedDays) && menuObj.allowedDays.length > 0) {
     return menuObj.allowedDays.indexOf(new Date().getDay()) !== -1;
@@ -126,80 +164,37 @@ function isMenuAvailableInStandalone(menuObj) {
   return true;
 }
 
-function appendCustomerPrefix(prefix) {
-  var inp = document.getElementById("phoneCustomerInput");
-  if (!inp) return;
-  var cur = inp.value.trim();
-  if (!cur) {
-    inp.value = prefix;
-  } else if (cur.indexOf(prefix) !== 0) {
-    inp.value = prefix + cur;
-  }
-  document.getElementById("phoneCustomerError").style.display = "none";
-  inp.focus();
-}
-
-function clearPhoneCustomerInput() {
-  var inp = document.getElementById("phoneCustomerInput");
-  if (inp) {
-    inp.value = "";
-    inp.focus();
-  }
-  document.getElementById("phoneCustomerError").style.display = "none";
-}
-
-function clearPhoneSearch() {
-  var s = document.getElementById("phoneMenuSearch");
-  if (s) s.value = "";
-  renderPhoneMenuGrid();
-}
-
-function setPhoneCategory(cat, btnEl) {
-  phoneCategory = cat;
-  document.querySelectorAll("#phoneCatTabs .cat-pill").forEach(function(b) {
-    b.classList.remove("active");
-  });
-  if (btnEl) btnEl.classList.add("active");
-  renderPhoneMenuGrid();
-}
-
-function getBillQtyForMenu(menuId) {
+function getMenuQtyInBill(menuId) {
   var sum = 0;
-  phoneBillItems.forEach(function(it) {
+  billItems.forEach(function(it) {
     if (it.options && it.options.menuId === menuId) sum += (it.qty || 1);
   });
   return sum;
 }
 
-function renderPhoneMenuGrid() {
-  var grid = document.getElementById("phoneMenuGrid");
-  if (!grid || typeof MENU_LIST === "undefined") return;
-  var qEl = document.getElementById("phoneMenuSearch");
-  var kw = (qEl ? qEl.value : "").trim().toLowerCase();
+function renderMenuPanels() {
+  var noodleGrid = document.getElementById("noodleTileGrid");
+  var riceGrid = document.getElementById("riceTileGrid");
+  if (!noodleGrid || !riceGrid || typeof MENU_LIST === "undefined") return;
 
-  grid.innerHTML = "";
+  var kw = (document.getElementById("menuSearchInput").value || "").trim().toLowerCase();
+  noodleGrid.innerHTML = "";
+  riceGrid.innerHTML = "";
+
+  var noodleCount = 0;
+  var riceCount = 0;
 
   MENU_LIST.forEach(function(m) {
     var cleanName = m.name.replace(/\n/g, "");
-    var matchCat = (phoneCategory === "all") ||
-      (Array.isArray(m.cats) ? m.cats.indexOf(phoneCategory) !== -1 : m.cat === phoneCategory);
-    if (!matchCat) return;
+    var ingText = Array.isArray(m.ingredients) ? m.ingredients.map(function(x) { return x.label; }).join(" ") : "";
+    if (kw && (cleanName + " " + ingText).toLowerCase().indexOf(kw) === -1) return;
 
-    var ingSearchText = Array.isArray(m.ingredients)
-      ? m.ingredients.map(function(x) { return x.label + (x.fullLabel || ""); }).join(" ")
-      : "";
-    var hay = (cleanName + " " + ingSearchText).toLowerCase();
-    if (kw && hay.indexOf(kw) === -1) return;
-
-    var avail = isMenuAvailableInStandalone(m);
-    var isSel = phoneSelectedMenu && phoneSelectedMenu.id === m.id;
-    var inBill = getBillQtyForMenu(m.id);
+    var avail = isMenuAvailableToday(m);
+    var inBill = getMenuQtyInBill(m.id);
 
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "phone-menu-btn" +
-      (isSel ? " is-selected" : "") +
-      (!avail ? " is-disabled" : "");
+    btn.className = "menu-tile-btn" + (inBill > 0 ? " has-in-bill" : "");
     btn.disabled = !avail;
 
     var titleSpan = document.createElement("span");
@@ -207,508 +202,510 @@ function renderPhoneMenuGrid() {
     btn.appendChild(titleSpan);
 
     if (!avail) {
-      var tag = document.createElement("span");
-      tag.className = "menu-tag-mini";
-      tag.innerText = "เฉพาะวัน";
-      btn.appendChild(tag);
+      var offBadge = document.createElement("span");
+      offBadge.className = "tile-badge is-day-off";
+      offBadge.innerText = "เฉพาะวัน";
+      btn.appendChild(offBadge);
     } else if (inBill > 0) {
-      var bTag = document.createElement("span");
-      bTag.className = "menu-tag-mini in-bill";
-      bTag.innerText = "ในบิล ×" + inBill;
-      btn.appendChild(bTag);
+      var cntBadge = document.createElement("span");
+      cntBadge.className = "tile-badge";
+      cntBadge.innerText = "ในบิล ×" + inBill;
+      btn.appendChild(cntBadge);
     }
 
     if (avail) {
-      btn.onclick = function() { openPhoneMenu(m); };
+      btn.onclick = function() { openDishModal(m); };
     }
 
-    grid.appendChild(btn);
+    if (m.cat === "noodle") {
+      noodleGrid.appendChild(btn);
+      noodleCount++;
+    } else {
+      riceGrid.appendChild(btn);
+      riceCount++;
+    }
   });
+
+  document.getElementById("noodleMenuCount").innerText = noodleCount + " เมนู";
+  document.getElementById("riceMenuCount").innerText = riceCount + " เมนู";
 }
 
-function openPhoneMenu(menuObj, editIdx) {
-  phoneSelectedMenu = menuObj;
-  phoneEditingIdx = (typeof editIdx === "number") ? editIdx : -1;
-  phoneSelectedIngIds = [];
-  phoneSelectedNoodle = "";
-  phoneSelectedSpicy = "เผ็ดปกติ";
-  phoneSelectedKapraoVegs = [];
-  phoneSelectedAddon = "";
-  phoneSelectedSize = "ธรรมดา";
-  phoneSelectedOrderType = "กลับบ้าน";
-  phoneSelectedPack = "";
-  phoneFormQty = 1;
+function openDishModal(menuObj) {
+  selectedMenu = menuObj;
+  selectedIngIds = [];
+  selectedNoodle = "";
+  selectedSpicy = "เผ็ดปกติ";
+  selectedKapraoVegs = [];
+  selectedAddon = "";
+  selectedSize = "ธรรมดา";
+  selectedOrderType = "กลับบ้าน";
+  selectedPack = "";
+  modalQty = 1;
 
-  document.getElementById("phoneNoteInput").value = "";
-  document.getElementById("phoneFormQtyVal").innerText = "1";
-  document.getElementById("phoneOptionError").style.display = "none";
-  document.getElementById("phoneAddItemBtn").innerText = (phoneEditingIdx !== -1) ? "บันทึกการแก้ไข" : "+ เพิ่มลงบิลนี้";
-  document.getElementById("phoneOptionPanel").style.display = "block";
+  document.getElementById("modalNoteInput").value = "";
+  document.getElementById("modalQtyDisplay").innerText = "1";
+  document.getElementById("modalErrorBox").style.display = "none";
 
-  var ingBlock = document.getElementById("phoneIngBlock");
-  var ingChips = document.getElementById("phoneIngChips");
+  var zBadge = document.getElementById("modalZoneBadge");
+  if (zBadge) {
+    zBadge.classList.toggle("is-noodle", menuObj.cat === "noodle");
+    zBadge.innerText = menuObj.cat === "noodle" ? "ก๋วยเตี๋ยว · เกาเหลา" : "ข้าว · ตามสั่ง";
+  }
+
+  // วัตถุดิบ
+  var ingSec = document.getElementById("modalIngSection");
+  var ingChips = document.getElementById("modalIngChips");
   var ings = Array.isArray(menuObj.ingredients) ? menuObj.ingredients : [];
   if (ings.length > 0 && menuObj.maxMix !== 0) {
-    ingBlock.style.display = "block";
+    ingSec.style.display = "block";
+    document.getElementById("modalIngLabel").innerText = menuObj.ingredientTitle || "เลือกวัตถุดิบ";
     ingChips.innerHTML = "";
     ings.forEach(function(ing) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "opt-chip";
+      b.className = "pos-opt-chip";
       b.innerText = ing.chipLabel || ing.label;
-      b.onclick = function() { togglePhoneIngredient(ing, b); };
+      b.onclick = function() { toggleModalIngredient(ing); };
       ingChips.appendChild(b);
     });
   } else {
-    ingBlock.style.display = "none";
+    ingSec.style.display = "none";
   }
 
-  var noodleBlock = document.getElementById("phoneNoodleBlock");
-  var noodleChips = document.getElementById("phoneNoodleChips");
+  // เส้น
+  var noodleSec = document.getElementById("modalNoodleSection");
+  var noodleChips = document.getElementById("modalNoodleChips");
   if (menuObj.hasNoodle) {
-    noodleBlock.style.display = "block";
-    document.getElementById("phoneNoodleLabel").innerText = menuObj.noodleTitle || "เลือกเส้น";
+    noodleSec.style.display = "block";
+    document.getElementById("modalNoodleLabel").innerText = menuObj.noodleTitle || "เลือกเส้น";
     noodleChips.innerHTML = "";
-    var nList = menuObj.noodleOptions || DEFAULT_NOODLES;
-    nList.forEach(function(nVal) {
+    var nOpts = menuObj.noodleOptions || DEFAULT_NOODLES;
+    nOpts.forEach(function(nVal) {
       var nb = document.createElement("button");
       nb.type = "button";
-      nb.className = "opt-chip";
+      nb.className = "pos-opt-chip";
       nb.innerText = nVal;
       nb.onclick = function() {
-        phoneSelectedNoodle = nVal;
-        noodleChips.querySelectorAll(".opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
+        selectedNoodle = nVal;
+        noodleChips.querySelectorAll(".pos-opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
         nb.classList.add("is-selected");
-        refreshPhoneSelectedTitle();
+        refreshModalTitle();
       };
       noodleChips.appendChild(nb);
     });
   } else {
-    noodleBlock.style.display = "none";
+    noodleSec.style.display = "none";
   }
 
-  var spicyBlock = document.getElementById("phoneSpicyBlock");
-  var spicyChips = document.getElementById("phoneSpicyChips");
+  // เผ็ด + ผักกะเพรา
+  var flavorSec = document.getElementById("modalFlavorSection");
+  var spicySub = document.getElementById("modalSpicySub");
+  var kapraoSub = document.getElementById("modalKapraoSub");
+  flavorSec.style.display = (menuObj.spicy || menuObj.isKaprao) ? "block" : "none";
+
   if (menuObj.spicy) {
-    spicyBlock.style.display = "block";
-    spicyChips.innerHTML = "";
+    spicySub.style.display = "block";
+    var spChips = document.getElementById("modalSpicyChips");
+    spChips.innerHTML = "";
     ["เผ็ดปกติ", "เผ็ดมาก", "เผ็ดน้อย", "ไม่เผ็ด"].forEach(function(sp) {
       var sb = document.createElement("button");
       sb.type = "button";
-      sb.className = "opt-chip" + (sp === "เผ็ดปกติ" ? " is-selected" : "");
+      sb.className = "pos-opt-chip" + (sp === "เผ็ดปกติ" ? " is-selected" : "");
       sb.innerText = sp.replace("เผ็ด", "");
       sb.onclick = function() {
-        phoneSelectedSpicy = sp;
-        spicyChips.querySelectorAll(".opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
+        selectedSpicy = sp;
+        spChips.querySelectorAll(".pos-opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
         sb.classList.add("is-selected");
-        refreshPhoneSelectedTitle();
       };
-      spicyChips.appendChild(sb);
+      spChips.appendChild(sb);
     });
   } else {
-    spicyBlock.style.display = "none";
+    spicySub.style.display = "none";
   }
 
-  var kapBlock = document.getElementById("phoneKapraoBlock");
-  var kapChips = document.getElementById("phoneKapraoChips");
   if (menuObj.isKaprao) {
-    kapBlock.style.display = "block";
-    kapChips.innerHTML = "";
+    kapraoSub.style.display = "block";
+    var kvChips = document.getElementById("modalKapraoChips");
+    kvChips.innerHTML = "";
     ["ใส่ถั่วฝักยาว", "ใส่หน่อไม้", "ไม่ใส่ใบกะเพรา"].forEach(function(kv) {
       var kb = document.createElement("button");
       kb.type = "button";
-      kb.className = "opt-chip";
+      kb.className = "pos-opt-chip";
       kb.innerText = kv;
       kb.onclick = function() {
-        var idx = phoneSelectedKapraoVegs.indexOf(kv);
+        var idx = selectedKapraoVegs.indexOf(kv);
         if (idx === -1) {
-          phoneSelectedKapraoVegs.push(kv);
+          selectedKapraoVegs.push(kv);
           kb.classList.add("is-selected");
         } else {
-          phoneSelectedKapraoVegs.splice(idx, 1);
+          selectedKapraoVegs.splice(idx, 1);
           kb.classList.remove("is-selected");
         }
-        refreshPhoneSelectedTitle();
       };
-      kapChips.appendChild(kb);
+      kvChips.appendChild(kb);
     });
   } else {
-    kapBlock.style.display = "none";
+    kapraoSub.style.display = "none";
   }
 
-  var topBlock = document.getElementById("phoneToppingBlock");
-  var topChips = document.getElementById("phoneToppingChips");
+  // ท็อปปิ้งไข่
+  var topSec = document.getElementById("modalToppingSection");
+  var topChips = document.getElementById("modalToppingChips");
   if (menuObj.toppingType === "rice_egg") {
-    topBlock.style.display = "block";
+    topSec.style.display = "block";
     topChips.innerHTML = "";
     ["ไข่ดาวสุก", "ไข่ดาวไม่สุก", "ไข่เจียว"].forEach(function(eg) {
       var eb = document.createElement("button");
       eb.type = "button";
-      eb.className = "opt-chip";
+      eb.className = "pos-opt-chip";
       eb.innerText = eg;
       eb.onclick = function() {
-        if (phoneSelectedAddon === eg) {
-          phoneSelectedAddon = "";
+        if (selectedAddon === eg) {
+          selectedAddon = "";
           eb.classList.remove("is-selected");
         } else {
-          phoneSelectedAddon = eg;
-          topChips.querySelectorAll(".opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
+          selectedAddon = eg;
+          topChips.querySelectorAll(".pos-opt-chip").forEach(function(x) { x.classList.remove("is-selected"); });
           eb.classList.add("is-selected");
         }
-        refreshPhoneSelectedTitle();
       };
       topChips.appendChild(eb);
     });
   } else {
-    topBlock.style.display = "none";
+    topSec.style.display = "none";
   }
 
-  document.getElementById("phoneSizeBlock").style.display = (menuObj.hasSize !== false) ? "block" : "none";
-  document.querySelectorAll("#phoneSizeBlock .opt-chip").forEach(function(c) {
-    c.classList.toggle("is-selected", c.getAttribute("data-size") === "ธรรมดา");
+  document.getElementById("modalSizeWrap").style.display = (menuObj.hasSize !== false) ? "block" : "none";
+  document.querySelectorAll("#modalSizeWrap .pos-opt-chip").forEach(function(b) {
+    b.classList.toggle("is-selected", b.getAttribute("data-size") === "ธรรมดา");
   });
+  document.querySelectorAll("[data-otype]").forEach(function(b) {
+    b.classList.toggle("is-selected", b.getAttribute("data-otype") === "กลับบ้าน");
+  });
+  updateModalPackVisibility();
+  refreshModalTitle();
 
-  document.querySelectorAll("[data-otype]").forEach(function(c) {
-    c.classList.toggle("is-selected", c.getAttribute("data-otype") === "กลับบ้าน");
-  });
-  updatePhonePackUI();
-  refreshPhoneSelectedTitle();
-  renderPhoneMenuGrid();
+  document.body.classList.add("modal-open");
+  document.getElementById("dishModalBackdrop").classList.add("is-visible");
 }
 
-function togglePhoneIngredient(ing, btnEl) {
-  if (!phoneSelectedMenu) return;
-  var maxMix = phoneSelectedMenu.maxMix || 1;
-  var idx = phoneSelectedIngIds.indexOf(ing.id);
+function closeDishModal() {
+  selectedMenu = null;
+  document.body.classList.remove("modal-open");
+  document.getElementById("dishModalBackdrop").classList.remove("is-visible");
+}
+
+function onDishModalBackdropClick(ev) {
+  if (ev && ev.target && ev.target.id === "dishModalBackdrop") closeDishModal();
+}
+
+function toggleModalIngredient(ing) {
+  if (!selectedMenu) return;
+  var maxMix = selectedMenu.maxMix || 1;
+  var idx = selectedIngIds.indexOf(ing.id);
 
   if (ing.isExtraSide) {
-    if (idx === -1) {
-      phoneSelectedIngIds.push(ing.id);
-      btnEl.classList.add("is-selected");
-    } else {
-      phoneSelectedIngIds.splice(idx, 1);
-      btnEl.classList.remove("is-selected");
-    }
-    refreshPhoneSelectedTitle();
-    return;
-  }
-
-  var mainIds = phoneSelectedIngIds.filter(function(id) {
-    var found = (phoneSelectedMenu.ingredients || []).find(function(x) { return x.id === id; });
-    return found && !found.isExtraSide;
-  });
-
-  if (idx !== -1) {
-    phoneSelectedIngIds.splice(idx, 1);
-    btnEl.classList.remove("is-selected");
+    if (idx === -1) selectedIngIds.push(ing.id);
+    else selectedIngIds.splice(idx, 1);
   } else {
-    if (maxMix === 1 || ing.singleSelect) {
-      mainIds.forEach(function(mid) {
-        var p = phoneSelectedIngIds.indexOf(mid);
-        if (p !== -1) phoneSelectedIngIds.splice(p, 1);
-      });
-      phoneSelectedIngIds.push(ing.id);
-    } else {
-      if (mainIds.length >= maxMix) {
-        var oldest = mainIds.shift();
-        var op = phoneSelectedIngIds.indexOf(oldest);
-        if (op !== -1) phoneSelectedIngIds.splice(op, 1);
-      }
-      if (ing.requires && phoneSelectedIngIds.indexOf(ing.requires) === -1) {
-        phoneSelectedIngIds.push(ing.requires);
-      }
-      phoneSelectedIngIds.push(ing.id);
-    }
-
-    document.querySelectorAll("#phoneIngChips .opt-chip").forEach(function(chip, i) {
-      var item = phoneSelectedMenu.ingredients[i];
-      if (item) chip.classList.toggle("is-selected", phoneSelectedIngIds.indexOf(item.id) !== -1);
+    var mainIds = selectedIngIds.filter(function(id) {
+      var found = (selectedMenu.ingredients || []).find(function(x) { return x.id === id; });
+      return found && !found.isExtraSide;
     });
+
+    if (idx !== -1) {
+      selectedIngIds.splice(idx, 1);
+    } else {
+      if (maxMix === 1 || ing.singleSelect) {
+        mainIds.forEach(function(mid) {
+          var p = selectedIngIds.indexOf(mid);
+          if (p !== -1) selectedIngIds.splice(p, 1);
+        });
+        selectedIngIds.push(ing.id);
+      } else {
+        if (mainIds.length >= maxMix) {
+          var oldest = mainIds.shift();
+          var op = selectedIngIds.indexOf(oldest);
+          if (op !== -1) selectedIngIds.splice(op, 1);
+        }
+        if (ing.requires && selectedIngIds.indexOf(ing.requires) === -1) {
+          selectedIngIds.push(ing.requires);
+        }
+        selectedIngIds.push(ing.id);
+      }
+    }
   }
-  refreshPhoneSelectedTitle();
+
+  document.querySelectorAll("#modalIngChips .pos-opt-chip").forEach(function(chip, i) {
+    var item = selectedMenu.ingredients[i];
+    if (item) chip.classList.toggle("is-selected", selectedIngIds.indexOf(item.id) !== -1);
+  });
+  refreshModalTitle();
 }
 
-function selectPhoneSize(sz, btnEl) {
-  phoneSelectedSize = sz;
-  document.querySelectorAll("#phoneSizeBlock .opt-chip").forEach(function(b) { b.classList.remove("is-selected"); });
+function selectModalSize(sz, btnEl) {
+  selectedSize = sz;
+  document.querySelectorAll("#modalSizeWrap .pos-opt-chip").forEach(function(b) { b.classList.remove("is-selected"); });
   if (btnEl) btnEl.classList.add("is-selected");
-  refreshPhoneSelectedTitle();
 }
 
-function selectPhoneOrderType(ot, btnEl) {
-  phoneSelectedOrderType = ot;
+function selectModalOrderType(ot, btnEl) {
+  selectedOrderType = ot;
   document.querySelectorAll("[data-otype]").forEach(function(b) { b.classList.remove("is-selected"); });
   if (btnEl) btnEl.classList.add("is-selected");
-  updatePhonePackUI();
-  refreshPhoneSelectedTitle();
+  updateModalPackVisibility();
 }
 
-function updatePhonePackUI() {
-  var packBlock = document.getElementById("phonePackBlock");
-  if (!packBlock) return;
-  if (phoneSelectedMenu && phoneSelectedMenu.canAsDish && phoneSelectedOrderType === "กลับบ้าน") {
-    packBlock.style.display = "block";
+function updateModalPackVisibility() {
+  var wrap = document.getElementById("modalPackWrap");
+  if (!wrap) return;
+  if (selectedMenu && selectedMenu.canAsDish && selectedOrderType === "กลับบ้าน") {
+    wrap.style.display = "block";
   } else {
-    packBlock.style.display = "none";
-    phoneSelectedPack = "";
+    wrap.style.display = "none";
+    selectedPack = "";
     document.querySelectorAll("[data-pack]").forEach(function(b) { b.classList.remove("is-selected"); });
   }
 }
 
-function selectPhonePack(pk, btnEl) {
-  phoneSelectedPack = (phoneSelectedPack === pk) ? "" : pk;
+function selectModalPack(pk, btnEl) {
+  selectedPack = (selectedPack === pk) ? "" : pk;
   document.querySelectorAll("[data-pack]").forEach(function(b) {
-    b.classList.toggle("is-selected", b.getAttribute("data-pack") === phoneSelectedPack);
+    b.classList.toggle("is-selected", b.getAttribute("data-pack") === selectedPack);
   });
-  refreshPhoneSelectedTitle();
 }
 
-function addQuickNoteTag(tagText) {
-  var inp = document.getElementById("phoneNoteInput");
+function appendQuickNote(tag) {
+  var inp = document.getElementById("modalNoteInput");
   if (!inp) return;
   var cur = inp.value.trim();
-  if (!cur) {
-    inp.value = tagText;
-  } else if (cur.indexOf(tagText) === -1) {
-    inp.value = cur + ", " + tagText;
-  }
+  if (!cur) inp.value = tag;
+  else if (cur.indexOf(tag) === -1) inp.value = cur + ", " + tag;
 }
 
-function changePhoneFormQty(delta) {
-  var next = phoneFormQty + delta;
-  if (next < 1) return;
-  phoneFormQty = next;
-  document.getElementById("phoneFormQtyVal").innerText = String(phoneFormQty);
+function stepModalQty(delta) {
+  if (modalQty + delta < 1) return;
+  modalQty += delta;
+  document.getElementById("modalQtyDisplay").innerText = String(modalQty);
 }
 
-function closePhoneOptionPanel() {
-  phoneSelectedMenu = null;
-  phoneEditingIdx = -1;
-  document.getElementById("phoneOptionPanel").style.display = "none";
-  renderPhoneMenuGrid();
-}
-
-function composePhoneDishName() {
-  if (!phoneSelectedMenu) return "";
-  var base = phoneSelectedMenu.name.replace(/\n/g, "");
-  var chosenIngs = phoneSelectedIngIds.map(function(id) {
-    return (phoneSelectedMenu.ingredients || []).find(function(x) { return x.id === id; });
+function composeDishTitle() {
+  if (!selectedMenu) return "";
+  var base = selectedMenu.name.replace(/\n/g, "");
+  var chosen = selectedIngIds.map(function(id) {
+    return (selectedMenu.ingredients || []).find(function(x) { return x.id === id; });
   }).filter(Boolean);
 
-  if (chosenIngs.length === 0) return base;
-  var mainIngs = chosenIngs.filter(function(x) { return !x.isExtraSide; });
-  var sideIngs = chosenIngs.filter(function(x) { return x.isExtraSide; });
+  if (chosen.length === 0) return base;
+  var mainIngs = chosen.filter(function(x) { return !x.isExtraSide; });
+  var sideIngs = chosen.filter(function(x) { return x.isExtraSide; });
   var sideTxt = sideIngs.length ? (" + " + sideIngs.map(function(s) { return s.label; }).join(" + ")) : "";
 
   if (mainIngs.length === 0) return base + sideTxt;
 
-  if (Array.isArray(phoneSelectedMenu.specialCombos) && mainIngs.length >= 2) {
+  if (Array.isArray(selectedMenu.specialCombos) && mainIngs.length >= 2) {
     var mIds = mainIngs.map(function(x) { return x.id; });
-    var combo = phoneSelectedMenu.specialCombos.find(function(c) {
+    var combo = selectedMenu.specialCombos.find(function(c) {
       return c.ids.length === mIds.length && c.ids.every(function(id) { return mIds.indexOf(id) !== -1; });
     });
     if (combo && combo.label) {
-      var lbl = combo.label.replace("{BASE}", phoneSelectedNoodle || "สุกี้");
-      return lbl + sideTxt;
+      return combo.label.replace("{BASE}", selectedNoodle || "สุกี้") + sideTxt;
     }
   }
 
   if (mainIngs.length === 1 && mainIngs[0].fullLabel) return mainIngs[0].fullLabel + sideTxt;
   var ingTxt = mainIngs.map(function(x) { return x.label; }).join(" + ");
-  if (phoneSelectedMenu.namePattern === "khao_garlic") return "ข้าว" + ingTxt + "กระเทียม" + sideTxt;
-  if (phoneSelectedMenu.namePattern === "suki") return (phoneSelectedNoodle || "สุกี้") + ingTxt + sideTxt;
-  if (phoneSelectedMenu.namePattern === "noodle_soup") return "ก๋วยเตี๋ยว" + ingTxt + (phoneSelectedMenu.soupSuffix || "") + sideTxt;
+  if (selectedMenu.namePattern === "khao_garlic") return "ข้าว" + ingTxt + "กระเทียม" + sideTxt;
+  if (selectedMenu.namePattern === "suki") return (selectedNoodle || "สุกี้") + ingTxt + sideTxt;
+  if (selectedMenu.namePattern === "noodle_soup") return "ก๋วยเตี๋ยว" + ingTxt + (selectedMenu.soupSuffix || "") + sideTxt;
   return base + ingTxt + sideTxt;
 }
 
-function refreshPhoneSelectedTitle() {
-  var el = document.getElementById("phoneSelectedTitle");
-  if (!el || !phoneSelectedMenu) return;
-  var name = composePhoneDishName();
-  if (phoneSelectedMenu.hasNoodle && phoneSelectedMenu.id !== "suki" && phoneSelectedNoodle) {
-    name += " (" + phoneSelectedNoodle + ")";
+function refreshModalTitle() {
+  var el = document.getElementById("modalDishTitle");
+  if (!el || !selectedMenu) return;
+  var name = composeDishTitle();
+  if (selectedMenu.hasNoodle && selectedMenu.id !== "suki" && selectedNoodle) {
+    name += " (" + selectedNoodle + ")";
   }
   el.innerText = name;
 }
 
-function addPhoneItemToBill() {
-  if (!phoneSelectedMenu) return;
-  var errEl = document.getElementById("phoneOptionError");
+function confirmDishToBill() {
+  if (!selectedMenu) return;
+  var errEl = document.getElementById("modalErrorBox");
   errEl.style.display = "none";
 
-  var ings = Array.isArray(phoneSelectedMenu.ingredients) ? phoneSelectedMenu.ingredients : [];
+  var ings = Array.isArray(selectedMenu.ingredients) ? selectedMenu.ingredients : [];
   var mainIngs = ings.filter(function(x) { return !x.isExtraSide; });
-  var chosenMain = phoneSelectedIngIds.filter(function(id) {
+  var chosenMain = selectedIngIds.filter(function(id) {
     var f = ings.find(function(x) { return x.id === id; });
     return f && !f.isExtraSide;
   });
 
-  if (mainIngs.length > 0 && phoneSelectedMenu.maxMix !== 0 && !phoneSelectedMenu.optionalIngredient && chosenMain.length === 0) {
+  if (mainIngs.length > 0 && selectedMenu.maxMix !== 0 && !selectedMenu.optionalIngredient && chosenMain.length === 0) {
     errEl.style.display = "block";
     errEl.innerText = "กรุณาเลือกวัตถุดิบก่อนเพิ่มลงบิล";
     return;
   }
 
-  if (phoneSelectedMenu.hasNoodle && !phoneSelectedNoodle) {
+  if (selectedMenu.hasNoodle && !selectedNoodle) {
     errEl.style.display = "block";
     errEl.innerText = "กรุณาเลือกเส้น/รูปแบบก่อนเพิ่มลงบิล";
     return;
   }
 
-  if (phoneSelectedMenu.canAsDish && phoneSelectedOrderType === "กลับบ้าน" && !phoneSelectedPack) {
+  if (selectedMenu.canAsDish && selectedOrderType === "กลับบ้าน" && !selectedPack) {
     errEl.style.display = "block";
     errEl.innerText = "กรุณาเลือก ใส่กล่องราดข้าว หรือ สั่งเป็นกับข้าว";
     return;
   }
 
-  var composedName = composePhoneDishName();
+  var composedName = composeDishTitle();
   var parts = [composedName];
-  if (phoneSelectedNoodle && phoneSelectedMenu.id !== "suki") parts.push("(" + phoneSelectedNoodle + ")");
-  if (phoneSelectedKapraoVegs.length) parts.push(phoneSelectedKapraoVegs.join(" "));
-  if (phoneSelectedMenu.spicy) parts.push(phoneSelectedSpicy);
-  if (phoneSelectedAddon) parts.push("+ " + phoneSelectedAddon);
-  if (phoneSelectedPack) parts.push("(" + phoneSelectedPack + ")");
-  if (phoneSelectedMenu.hasSize !== false) parts.push("(" + phoneSelectedSize + ")");
+  if (selectedNoodle && selectedMenu.id !== "suki") parts.push("(" + selectedNoodle + ")");
+  if (selectedKapraoVegs.length) parts.push(selectedKapraoVegs.join(" "));
+  if (selectedMenu.spicy) parts.push(selectedSpicy);
+  if (selectedAddon) parts.push("+ " + selectedAddon);
+  if (selectedPack) parts.push("(" + selectedPack + ")");
+  if (selectedMenu.hasSize !== false) parts.push("(" + selectedSize + ")");
 
-  var menuLabel = parts.join(" ") + " · " + phoneSelectedOrderType;
-  var noteText = (document.getElementById("phoneNoteInput").value || "").trim() || "-";
+  var menuLabel = parts.join(" ") + " · " + selectedOrderType;
+  var noteText = (document.getElementById("modalNoteInput").value || "").trim() || "-";
   var unitWord = "จาน";
-  if (phoneSelectedOrderType === "กลับบ้าน") {
-    unitWord = (phoneSelectedPack === "สั่งเป็นกับข้าว" || phoneSelectedMenu.cat === "noodle" || phoneSelectedMenu.id === "radna" || phoneSelectedMenu.id === "rice") ? "ถุง" : "กล่อง";
-  } else if (phoneSelectedMenu.cat === "noodle" && phoneSelectedMenu.id !== "rice") {
+  if (selectedOrderType === "กลับบ้าน") {
+    unitWord = (selectedPack === "สั่งเป็นกับข้าว" || selectedMenu.cat === "noodle" || selectedMenu.id === "radna" || selectedMenu.id === "rice") ? "ถุง" : "กล่อง";
+  } else if (selectedMenu.cat === "noodle" && selectedMenu.id !== "rice") {
     unitWord = "ชาม";
   }
 
-  var itemObj = {
+  billItems.push({
     signature: menuLabel + "||" + noteText,
     baseMenu: composedName,
     dishCoreLabel: parts.join(" "),
-    orderTypeSuffix: phoneSelectedOrderType,
-    cat: phoneSelectedMenu.cat,
-    cook: phoneSelectedMenu.cook || (phoneSelectedMenu.cat === "noodle" ? "cook1" : "cook2"),
-    qty: phoneFormQty,
+    orderTypeSuffix: selectedOrderType,
+    cat: selectedMenu.cat,
+    cook: selectedMenu.cook || (selectedMenu.cat === "noodle" ? "cook1" : "cook2"),
+    qty: modalQty,
     unitWord: unitWord,
     menuLabel: menuLabel,
     menu: menuLabel,
     note: noteText,
     options: {
-      menuId: phoneSelectedMenu.id,
+      menuId: selectedMenu.id,
       composedMenuName: composedName,
-      ingredientIds: phoneSelectedIngIds.slice(),
-      noodleType: phoneSelectedNoodle,
-      kapraoVegs: phoneSelectedKapraoVegs.slice(),
-      hasSpicy: Boolean(phoneSelectedMenu.spicy),
-      spicy: phoneSelectedSpicy,
-      addons: phoneSelectedAddon ? [phoneSelectedAddon] : [],
-      packType: phoneSelectedPack,
-      hasSize: phoneSelectedMenu.hasSize !== false,
-      portionSize: phoneSelectedSize,
-      orderType: phoneSelectedOrderType,
+      ingredientIds: selectedIngIds.slice(),
+      noodleType: selectedNoodle,
+      kapraoVegs: selectedKapraoVegs.slice(),
+      hasSpicy: Boolean(selectedMenu.spicy),
+      spicy: selectedSpicy,
+      addons: selectedAddon ? [selectedAddon] : [],
+      packType: selectedPack,
+      hasSize: selectedMenu.hasSize !== false,
+      portionSize: selectedSize,
+      orderType: selectedOrderType,
       takeawayExtras: []
     }
-  };
+  });
 
-  if (phoneEditingIdx !== -1 && phoneBillItems[phoneEditingIdx]) {
-    phoneBillItems[phoneEditingIdx] = itemObj;
-  } else {
-    phoneBillItems.push(itemObj);
-  }
-
-  savePhoneBill();
-  renderPhoneBill();
-  closePhoneOptionPanel();
-  playPhoneBeep([784]);
+  saveBill();
+  renderBill();
+  renderMenuPanels();
+  closeDishModal();
+  playBeep([784]);
 }
 
-function savePhoneBill() {
-  try { localStorage.setItem(PHONE_BILL_KEY, JSON.stringify(phoneBillItems)); } catch (e) {}
+function saveBill() {
+  try { localStorage.setItem(PHONE_BILL_KEY, JSON.stringify(billItems)); } catch (e) {}
 }
 
-function loadPhoneBill() {
+function loadBill() {
   try {
     var raw = localStorage.getItem(PHONE_BILL_KEY);
-    if (raw) phoneBillItems = JSON.parse(raw) || [];
+    if (raw) billItems = JSON.parse(raw) || [];
   } catch (e) {}
 }
 
-function renderPhoneBill() {
-  var listEl = document.getElementById("phoneBillList");
-  var countEl = document.getElementById("phoneBillCount");
-  var clearBtn = document.getElementById("phoneClearBillBtn");
-  var sendBtn = document.getElementById("phoneSendOrderBtn");
-  if (!listEl || !countEl || !sendBtn) return;
+function renderBill() {
+  var listEl = document.getElementById("billItemsContainer");
+  var badgeEl = document.getElementById("billTotalBadge");
+  var mobBadge = document.getElementById("mobileBillBadge");
+  var clearBtn = document.getElementById("btnClearBill");
+  var sendBtn = document.getElementById("btnSubmitOrder");
 
-  var totalQty = phoneBillItems.reduce(function(acc, it) { return acc + (it.qty || 1); }, 0);
-  countEl.innerText = String(totalQty);
-  if (clearBtn) clearBtn.style.display = phoneBillItems.length > 0 ? "inline-block" : "none";
-  sendBtn.disabled = phoneBillItems.length === 0;
+  var total = billItems.reduce(function(acc, x) { return acc + (x.qty || 1); }, 0);
+  if (badgeEl) badgeEl.innerText = total + " รายการ";
+  if (mobBadge) {
+    mobBadge.innerText = String(total);
+    mobBadge.classList.toggle("is-hidden", total <= 0);
+  }
+  if (clearBtn) clearBtn.style.display = billItems.length > 0 ? "inline-block" : "none";
+  if (sendBtn) sendBtn.disabled = billItems.length === 0;
 
-  if (phoneBillItems.length === 0) {
-    listEl.innerHTML = '<div class="empty-bill">ยังไม่มีรายการในบิล — กดเลือกเมนูด้านซ้ายได้เลย</div>';
-    renderPhoneMenuGrid();
+  if (billItems.length === 0) {
+    listEl.innerHTML = '<div class="empty-bill-box">แตะเลือกเมนูเพื่อเพิ่มลงบิล</div>';
     return;
   }
 
   listEl.innerHTML = "";
-  phoneBillItems.forEach(function(it, idx) {
-    var div = document.createElement("div");
-    div.className = "bill-item";
-    var noteHtml = (it.note && it.note !== "-") ? '<div class="bill-item-note">หมายเหตุ: ' + it.note + '</div>' : "";
-    div.innerHTML =
-      '<div class="bill-item-main">' + (idx + 1) + '. ' + it.menuLabel + '</div>' +
+  billItems.forEach(function(it, idx) {
+    var row = document.createElement("div");
+    row.className = "bill-row-card " + (it.cat === "noodle" ? "is-noodle" : "is-rice");
+    var noteHtml = (it.note && it.note !== "-") ? '<div class="bill-row-note">หมายเหตุ: ' + it.note + '</div>' : "";
+    row.innerHTML =
+      '<div class="bill-row-title">' + (idx + 1) + '. ' + it.menuLabel + '</div>' +
       noteHtml +
-      '<div class="bill-item-foot">' +
-        '<span class="bill-item-qty">' + (it.qty || 1) + ' ' + (it.unitWord || "รายการ") + '</span>' +
-        '<div class="bill-item-btns">' +
-          '<button type="button" class="mini-act-btn" onclick="stepPhoneBillQty(' + idx + ', -1)">−</button>' +
-          '<button type="button" class="mini-act-btn" onclick="stepPhoneBillQty(' + idx + ', 1)">+</button>' +
-          '<button type="button" class="mini-act-btn del" onclick="removePhoneBillItem(' + idx + ')">ลบ</button>' +
+      '<div class="bill-row-bottom">' +
+        '<span class="bill-row-qty-tag">' + (it.qty || 1) + ' ' + (it.unitWord || "รายการ") + '</span>' +
+        '<div class="bill-row-controls">' +
+          '<button type="button" class="btn-bill-mini" onclick="stepBillItem(' + idx + ', -1)">−</button>' +
+          '<button type="button" class="btn-bill-mini" onclick="stepBillItem(' + idx + ', 1)">+</button>' +
+          '<button type="button" class="btn-bill-mini is-del" onclick="removeBillItem(' + idx + ')">ลบ</button>' +
         '</div>' +
       '</div>';
-    listEl.appendChild(div);
+    listEl.appendChild(row);
   });
-
-  renderPhoneMenuGrid();
 }
 
-function stepPhoneBillQty(idx, delta) {
-  if (!phoneBillItems[idx]) return;
-  var next = (phoneBillItems[idx].qty || 1) + delta;
-  if (next < 1) return;
-  phoneBillItems[idx].qty = next;
-  savePhoneBill();
-  renderPhoneBill();
+function stepBillItem(idx, delta) {
+  if (!billItems[idx] || (billItems[idx].qty || 1) + delta < 1) return;
+  billItems[idx].qty += delta;
+  saveBill();
+  renderBill();
+  renderMenuPanels();
 }
 
-function removePhoneBillItem(idx) {
-  phoneBillItems.splice(idx, 1);
-  savePhoneBill();
-  renderPhoneBill();
+function removeBillItem(idx) {
+  billItems.splice(idx, 1);
+  saveBill();
+  renderBill();
+  renderMenuPanels();
 }
 
-function clearPhoneBill() {
-  phoneBillItems = [];
-  savePhoneBill();
-  renderPhoneBill();
+function clearCurrentBill() {
+  billItems = [];
+  saveBill();
+  renderBill();
+  renderMenuPanels();
 }
 
-function getPhoneQueue() {
+function getQueue() {
   try {
     var raw = localStorage.getItem(PHONE_QUEUE_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch (e) { return []; }
 }
 
-function setPhoneQueue(q) {
+function setQueue(q) {
   try { localStorage.setItem(PHONE_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
 }
 
-function flushPhoneQueue() {
-  if (isFlushingPhoneQueue) return;
-  var q = getPhoneQueue();
+function flushQueue() {
+  if (isFlushing) return;
+  var q = getQueue();
   if (!q.length || typeof SCRIPT_URL !== "string" || SCRIPT_URL.indexOf("http") !== 0) return;
 
-  isFlushingPhoneQueue = true;
+  isFlushing = true;
   var job = q[0];
   fetch(SCRIPT_URL, {
     method: "POST",
@@ -717,36 +714,37 @@ function flushPhoneQueue() {
     keepalive: true
   })
   .then(function() {
-    var rest = getPhoneQueue().filter(function(x) { return x.batchId !== job.batchId; });
-    setPhoneQueue(rest);
-    isFlushingPhoneQueue = false;
-    if (rest.length > 0) flushPhoneQueue();
+    var rest = getQueue().filter(function(x) { return x.batchId !== job.batchId; });
+    setQueue(rest);
+    isFlushing = false;
+    if (rest.length > 0) flushQueue();
   })
   .catch(function() {
-    isFlushingPhoneQueue = false;
+    isFlushing = false;
   });
 }
 
-function submitPhoneOrderDirect() {
-  var custInput = document.getElementById("phoneCustomerInput");
-  var errEl = document.getElementById("phoneSubmitError");
-  var custErrEl = document.getElementById("phoneCustomerError");
-  var statusEl = document.getElementById("phoneSendStatus");
+function submitPhoneOrder() {
+  var custInput = document.getElementById("customerInput");
+  var custErr = document.getElementById("customerErrorBox");
+  var subErr = document.getElementById("submitErrorBox");
+  var okBanner = document.getElementById("submitSuccessBanner");
 
-  errEl.style.display = "none";
-  custErrEl.style.display = "none";
+  custErr.style.display = "none";
+  subErr.style.display = "none";
 
   var customer = (custInput ? custInput.value : "").trim();
   if (!customer) {
-    custErrEl.style.display = "block";
-    custErrEl.innerText = "กรุณาระบุชื่อลูกค้า หรือเบอร์โทรก่อนส่งเข้าครัว";
+    switchMobileTab("menu");
+    custErr.style.display = "block";
+    custErr.innerText = "กรุณาระบุชื่อลูกค้า หรือเบอร์โทรก่อนส่งเข้าครัว";
     if (custInput) custInput.focus();
     return;
   }
 
-  if (phoneBillItems.length === 0) {
-    errEl.style.display = "block";
-    errEl.innerText = "ยังไม่มีรายการอาหารในบิล";
+  if (billItems.length === 0) {
+    subErr.style.display = "block";
+    subErr.innerText = "ยังไม่มีรายการอาหารในบิล";
     return;
   }
 
@@ -754,18 +752,18 @@ function submitPhoneOrderDirect() {
   var timeStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + " น.";
   var todayKey = getTodayStr();
   var batchId = "ph_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-  var itemsCopy = phoneBillItems.map(function(x) { return Object.assign({}, x); });
+  var itemsCopy = billItems.map(function(x) { return Object.assign({}, x); });
   var totalQty = itemsCopy.reduce(function(s, x) { return s + (x.qty || 1); }, 0);
 
   var payload = {
     batchId: batchId,
-    deviceId: getPhoneDeviceId(),
+    deviceId: getDeviceId(),
     orderDate: todayKey,
     createdAt: Date.now(),
     time: timeStr,
     customer: customer,
     sourceChannel: "phone",
-    telegramEnabled: Boolean(phoneTelegramOn),
+    telegramEnabled: Boolean(isTelegramOn),
     items: itemsCopy
   };
 
@@ -775,15 +773,15 @@ function submitPhoneOrderDirect() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       keepalive: true
-    }).catch(function(err) { console.error(err); });
+    }).catch(function(e) { console.error(e); });
   }
 
-  var q = getPhoneQueue();
+  var q = getQueue();
   q.push(payload);
-  setPhoneQueue(q);
-  flushPhoneQueue();
+  setQueue(q);
+  flushQueue();
 
-  phoneSentBatches.unshift({
+  sentCalls.unshift({
     batchId: batchId,
     orderDate: todayKey,
     time: timeStr,
@@ -791,102 +789,95 @@ function submitPhoneOrderDirect() {
     totalQty: totalQty,
     items: itemsCopy
   });
-  savePhoneSentBatches();
-  renderPhoneSentBatches();
+  saveSentCalls();
+  renderSentCalls();
 
-  phoneBillItems = [];
-  savePhoneBill();
-  renderPhoneBill();
-  closePhoneOptionPanel();
-  if (custInput) {
-    custInput.value = "";
-    custInput.focus();
-  }
+  billItems = [];
+  saveBill();
+  renderBill();
+  renderMenuPanels();
+  if (custInput) custInput.value = "";
 
-  playPhoneBeep([587.33, 880, 1046.5]);
-  if (statusEl) {
-    statusEl.style.display = "block";
-    statusEl.innerText = "✓ ส่งของ " + customer + " (" + totalQty + " รายการ) เข้าครัวแล้ว พร้อมรับสายถัดไป";
-    setTimeout(function() {
-      statusEl.style.display = "none";
-    }, 3500);
+  playBeep([587.33, 880, 1046.5]);
+  if (okBanner) {
+    okBanner.style.display = "block";
+    okBanner.innerText = "✓ ส่งของ " + customer + " (" + totalQty + " รายการ) เข้าครัวแล้ว";
+    setTimeout(function() { okBanner.style.display = "none"; }, 3200);
   }
 }
 
-function savePhoneSentBatches() {
-  try { localStorage.setItem(PHONE_CALLS_KEY, JSON.stringify(phoneSentBatches.slice(0, 30))); } catch (e) {}
+function saveSentCalls() {
+  try { localStorage.setItem(PHONE_CALLS_KEY, JSON.stringify(sentCalls.slice(0, 30))); } catch (e) {}
 }
 
-function loadPhoneSentBatches() {
+function loadSentCalls() {
   try {
     var raw = localStorage.getItem(PHONE_CALLS_KEY);
-    if (raw) phoneSentBatches = JSON.parse(raw) || [];
+    if (raw) sentCalls = JSON.parse(raw) || [];
   } catch (e) {}
 }
 
-function renderPhoneSentBatches() {
-  var listEl = document.getElementById("phoneRecentCallsList");
-  if (!listEl) return;
+function renderSentCalls() {
+  var box = document.getElementById("sentCallsContainer");
+  if (!box) return;
   var today = getTodayStr();
-  var todayList = phoneSentBatches.filter(function(b) { return b.orderDate === today; });
+  var list = sentCalls.filter(function(x) { return x.orderDate === today; });
 
-  if (todayList.length === 0) {
-    listEl.innerHTML = '<div class="empty-bill">ยังไม่มีประวัติสายวันนี้</div>';
+  if (list.length === 0) {
+    box.innerHTML = '<div class="empty-bill-box">ยังไม่มีประวัติสายวันนี้</div>';
     return;
   }
 
-  listEl.innerHTML = "";
-  todayList.forEach(function(b, i) {
-    var card = document.createElement("div");
-    card.className = "recent-call-card";
-    card.innerHTML =
-      '<div class="recent-call-top">' +
-        '<span>' + b.customer + '</span>' +
-        '<span>' + b.time + '</span>' +
+  box.innerHTML = "";
+  list.forEach(function(b, i) {
+    var row = document.createElement("div");
+    row.className = "sent-call-row";
+    row.onclick = function() { openRepeatModal(i); };
+    row.innerHTML =
+      '<div>' +
+        '<div class="sent-call-cust">' + b.customer + '</div>' +
+        '<div class="sent-call-sub">' + b.time + ' · ' + b.totalQty + ' รายการ</div>' +
       '</div>' +
-      '<div class="recent-call-meta">รวม ' + b.totalQty + ' รายการ</div>' +
-      '<button type="button" class="repeat-btn" onclick="openRepeatOrderModal(' + i + ')">ทวนออเดอร์</button>';
-    listEl.appendChild(card);
+      '<span class="btn-repeat-tag">ทวนออเดอร์</span>';
+    box.appendChild(row);
   });
 }
 
-function openRepeatOrderModal(todayIdx) {
+function openRepeatModal(idx) {
   var today = getTodayStr();
-  var todayList = phoneSentBatches.filter(function(b) { return b.orderDate === today; });
-  var b = todayList[todayIdx];
+  var list = sentCalls.filter(function(x) { return x.orderDate === today; });
+  var b = list[idx];
   if (!b) return;
 
-  document.getElementById("repeatModalTitle").innerText = "ทวนออเดอร์: " + b.customer + " (" + b.time + ")";
-  var lines = (b.items || []).map(function(it, idx) {
-    var txt = (idx + 1) + ". " + (it.menuLabel || it.menu || "") + " (" + (it.qty || 1) + " " + (it.unitWord || "รายการ") + ")";
-    if (it.note && it.note !== "-") {
-      txt += "\n    หมายเหตุ: " + it.note;
-    }
-    return txt;
+  document.getElementById("repeatModalTitle").innerText = b.customer + " (" + b.time + ")";
+  var lines = (b.items || []).map(function(it, i) {
+    var line = (i + 1) + ". " + (it.menuLabel || it.menu) + " (" + (it.qty || 1) + " " + (it.unitWord || "รายการ") + ")";
+    if (it.note && it.note !== "-") line += "\n    หมายเหตุ: " + it.note;
+    return line;
   });
 
-  document.getElementById("repeatModalBody").innerText = lines.join("\n");
-  document.getElementById("repeatOrderModal").style.display = "flex";
+  document.getElementById("repeatModalContent").innerText = lines.join("\n");
+  document.getElementById("repeatModalBackdrop").classList.add("is-visible");
 }
 
-function closeRepeatOrderModal() {
-  document.getElementById("repeatOrderModal").style.display = "none";
+function closeRepeatModal() {
+  document.getElementById("repeatModalBackdrop").classList.remove("is-visible");
 }
 
-function initStandalonePhoneApp() {
-  loadPhonePrefs();
-  loadPhoneBill();
-  loadPhoneSentBatches();
-  renderPhoneMenuGrid();
-  renderPhoneBill();
-  renderPhoneSentBatches();
-  flushPhoneQueue();
-
-  window.addEventListener("online", flushPhoneQueue);
+function initPhonePosApp() {
+  loadPrefs();
+  loadBill();
+  loadSentCalls();
+  renderMenuPanels();
+  renderBill();
+  renderSentCalls();
+  flushQueue();
+  switchMobileTab("menu");
+  window.addEventListener("online", flushQueue);
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initStandalonePhoneApp);
+  document.addEventListener("DOMContentLoaded", initPhonePosApp);
 } else {
-  initStandalonePhoneApp();
+  initPhonePosApp();
 }
