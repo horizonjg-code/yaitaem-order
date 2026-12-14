@@ -89,7 +89,7 @@ function ensureStoreAudioContextAwake(callback) {
 }
 
 function scheduleStoreWelcomeChime(ctx) {
-  if (!ctx || !storeSoundEnabled) return;
+  if (!ctx || !storeSoundEnabled || userMutedStoreSound) return;
   var now = ctx.currentTime + 0.025;
   var notes = [
     { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.12 },
@@ -219,17 +219,17 @@ function handleStoreScreenGesture(ev) {
   if (ev && (ev.type === 'touchstart' || ev.type === 'pointerdown' || ev.type === 'click')) {
     showBottomDockNow();
   }
-  if (storeSoundEnabled || userMutedStoreSound || isUnlockInProgress) {
+  if (userMutedStoreSound || hasPlayedWelcomeSound || isUnlockInProgress) {
     return;
   }
   if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) {
     return;
   }
   isUnlockInProgress = true;
-  unlockStoreAudioCore(!hasPlayedWelcomeSound, true);
+  unlockStoreAudioCore(true, true);
   setTimeout(function() {
     isUnlockInProgress = false;
-  }, 300);
+  }, 250);
 }
 
 document.addEventListener('touchstart', handleStoreScreenGesture, { passive: true });
