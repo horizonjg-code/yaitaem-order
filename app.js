@@ -37,6 +37,7 @@ var isSendingTestOrders = false;
 var storeSoundEnabled = true;
 var userMutedStoreSound = false;
 var hasPlayedWelcomeSound = false;
+var hasDismissedWelcomeOverlay = false;
 var isUnlockInProgress = false;
 var sharedAudioCtx = null;
 
@@ -215,9 +216,43 @@ function toggleStoreSound() {
   }
 }
 
+function hideWelcomeTapOverlay() {
+  hasDismissedWelcomeOverlay = true;
+  var overlay = document.getElementById('welcomeTapOverlay');
+  if (overlay) {
+    overlay.classList.add('is-hidden');
+  }
+}
+
+function setupWelcomeTapOverlay() {
+  var overlay = document.getElementById('welcomeTapOverlay');
+  if (!overlay) return;
+  if (hasDismissedWelcomeOverlay) {
+    overlay.classList.add('is-hidden');
+    return;
+  }
+  overlay.classList.remove('is-hidden');
+
+  function handleOverlayStart(ev) {
+    if (ev && typeof ev.preventDefault === 'function') {
+      ev.preventDefault();
+    }
+    if (ev && typeof ev.stopPropagation === 'function') {
+      ev.stopPropagation();
+    }
+    hideWelcomeTapOverlay();
+    if (!userMutedStoreSound) {
+      unlockStoreAudioCore(!hasPlayedWelcomeSound, false);
+    }
+  }
+
+  overlay.addEventListener('pointerdown', handleOverlayStart, { passive: false });
+  overlay.addEventListener('click', handleOverlayStart);
+}
+
 function handleStoreScreenGesture(ev) {
-  if (ev && (ev.type === 'touchstart' || ev.type === 'pointerdown' || ev.type === 'click')) {
-    showBottomDockNow();
+  if (!hasDismissedWelcomeOverlay) {
+    return;
   }
   if (userMutedStoreSound || hasPlayedWelcomeSound || isUnlockInProgress) {
     return;
@@ -263,9 +298,10 @@ var ptrSafetyTimer = null;
 var lastStretchStep = 0;
 var PTR_TRIGGER_PULL_PX = 66;
 
+var hasScrolledDownOnce = false;
 var lastDockScrollY = 0;
 var dockScrollAccum = 0;
-var isDockHiddenState = false;
+var isDockHiddenState = true;
 var dockIdleHideTimer = null;
 var cachedDockEl = null;
 var DOCK_IDLE_HIDE_DELAY_MS = 2750;
@@ -410,7 +446,9 @@ function setupPullToRefresh() {
 
     if (scrollTop <= 2 && dy > 6) {
       isPullingRefresh = true;
-      showBottomDockNow();
+      if (!hasScrolledDownOnce) {
+        applyDockVisibility(true);
+      }
 
       var rawPull = dy - 6;
       var progress = Math.min(1, rawPull / PTR_TRIGGER_PULL_PX);
@@ -485,12 +523,16 @@ function setupPullToRefresh() {
   document.addEventListener("touchcancel", handlePullTouchEnd, { passive: true });
 }
 
-// ==================== แถบลอยด้านล่าง (ซ่อน/แสดงอัตโนมัติเหมือนหน้าจอครัว) ====================
+// ==================== แถบลอยด้านล่าง (ซ่อนตอนเข้าหน้าแรกและดึงรีเฟรช ค่อยโผล่เมื่อสไลด์ลงครั้งแรก) ====================
 function applyDockVisibility(shouldHide) {
   if (!cachedDockEl) {
     cachedDockEl = document.getElementById("floatingCartDock");
   }
   if (!cachedDockEl) return;
+
+  if (!hasScrolledDownOnce) {
+    shouldHide = true;
+  }
 
   if (isDockHiddenState !== shouldHide) {
     isDockHiddenState = shouldHide;
@@ -502,6 +544,7 @@ function scheduleDockIdleAutoHide() {
   if (dockIdleHideTimer) {
     clearTimeout(dockIdleHideTimer);
   }
+  if (!hasScrolledDownOnce) return;
   dockIdleHideTimer = setTimeout(function() {
     dockIdleHideTimer = null;
     if (document.body.classList.contains("modal-open")) return;
@@ -510,6 +553,10 @@ function scheduleDockIdleAutoHide() {
 }
 
 function showBottomDockNow() {
+  if (!hasScrolledDownOnce) {
+    applyDockVisibility(true);
+    return;
+  }
   dockScrollAccum = 0;
   applyDockVisibility(false);
   scheduleDockIdleAutoHide();
@@ -517,13 +564,26 @@ function showBottomDockNow() {
 
 function setupDockAutoHideOnScroll() {
   cachedDockEl = document.getElementById("floatingCartDock");
+  hasScrolledDownOnce = false;
   lastDockScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-  scheduleDockIdleAutoHide();
+  applyDockVisibility(true);
 
   window.addEventListener("scroll", function() {
     var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
     var deltaY = curY - lastDockScrollY;
     lastDockScrollY = curY;
+
+    if (!hasScrolledDownOnce) {
+      if (curY > 8 || deltaY > 6) {
+        hasScrolledDownOnce = true;
+        dockScrollAccum = 0;
+        applyDockVisibility(false);
+        scheduleDockIdleAutoHide();
+      } else {
+        applyDockVisibility(true);
+      }
+      return;
+    }
 
     if (curY <= 16) {
       dockScrollAccum = 0;
@@ -831,6 +891,7 @@ function buildAllConcreteAdminDishes() {
   }
   return groups;
 }
+
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
 function applyAdminConfigObject(parsed, shouldRefreshUI) {
   if (!parsed || typeof parsed !== "object") return;
@@ -3854,6 +3915,7 @@ function updateCartItemQty(index, delta, ev) {
 
 function initApp() {
   isCartFocusMode = false;
+  hasScrolledDownOnce = false;
   document.body.classList.remove("cart-focus-mode", "customizing-menu");
   var cartBox = document.getElementById('cartBox');
   if (cartBox) cartBox.style.display = 'none';
@@ -3862,6 +3924,7 @@ function initApp() {
 
   loadAdminConfig();
   updateStoreSoundUI();
+  setupWelcomeTapOverlay();
   setupPullToRefresh();
   setupDockAutoHideOnScroll();
   initPromoCarousel();
@@ -3875,7 +3938,6 @@ function initApp() {
   applyShopClosedUI();
   flushPendingOrders();
 
-  playYayTaemWelcomeChime(false);
   syncAdminConfigFromServer();
   startAdminConfigPolling();
 }
@@ -4220,6 +4282,9 @@ function renderCart() {
     floatingCountEl.innerText = String(totalItems);
     floatingCountEl.classList.toggle('is-hidden', totalItems <= 0);
     floatingDock.style.display = (selectedMenuObj || isCartFocusMode) ? 'none' : 'flex';
+    if (!hasScrolledDownOnce) {
+      floatingDock.classList.add('is-dock-hidden');
+    }
   }
 
   if (selectedMenuObj || !isCartFocusMode) {
