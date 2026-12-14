@@ -243,35 +243,6 @@ function hideWelcomeTapOverlay() {
   }, 350);
 }
 
-function setupWelcomeTapOverlay() {
-  var overlay = document.getElementById('welcomeTapOverlay');
-  if (!overlay) return;
-  if (hasDismissedWelcomeOverlay) {
-    overlay.classList.add('is-hidden');
-    return;
-  }
-  overlay.classList.remove('is-hidden', 'is-closing');
-
-  var overlayTriggered = false;
-  function handleOverlayStart(ev) {
-    if (ev && typeof ev.preventDefault === 'function') {
-      ev.preventDefault();
-    }
-    if (ev && typeof ev.stopPropagation === 'function') {
-      ev.stopPropagation();
-    }
-    if (overlayTriggered) return;
-    overlayTriggered = true;
-
-    if (!userMutedStoreSound) {
-      unlockStoreAudioCore(!hasPlayedWelcomeSound, false);
-    }
-    hideWelcomeTapOverlay();
-  }
-
-  overlay.addEventListener('touchend', handleOverlayStart, { passive: false });
-  overlay.addEventListener('click', handleOverlayStart);
-}
 
 function handleStoreScreenGesture(ev) {
   if (!hasDismissedWelcomeOverlay) {
