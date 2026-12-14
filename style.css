@@ -51,6 +51,10 @@ body {
   pointer-events: none;
   display: none !important;
 }
+.welcome-tap-overlay.is-closing {
+  opacity: 0;
+  pointer-events: auto;
+}
 .welcome-tap-pill {
   display: inline-flex;
   align-items: center;
