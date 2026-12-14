@@ -1,1 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#f1f5f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="รับสายยายแต้ม">
+  <link rel="apple-touch-icon" sizes="180x180" href="../images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="../images/apple-touch-icon.png">
+  <title>รับออเดอร์ทางโทรศัพท์ · แอปแยก</title>
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <div class="phone-app-wrap">
+    <!-- แถบหัวด้านบน -->
+    <header class="phone-topbar">
+      <div class="phone-brand">
+        <span class="phone-badge">รับสาย</span>
+        <h1>รับออเดอร์ทางโทรศัพท์</h1>
+      </div>
+      <div class="phone-top-actions">
+        <button type="button" id="phoneSoundBtn" class="icon-btn is-on" onclick="togglePhoneSound()" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง">🔊</button>
+        <button type="button" id="phoneTgBtn" class="mini-link-btn" onclick="togglePhoneTelegram()">TG: เปิด</button>
+        <a class="mini-link-btn" href="../kitchen.html" target="_blank" rel="noopener">จอครัว</a>
+      </div>
+    </header>
 
+    <!-- ชื่อลูกค้า / เบอร์โทร / จุดนัดรับ + คำนำหน้าด่วน -->
+    <section class="customer-card">
+      <div class="customer-row-top">
+        <div class="quick-prefix-group">
+          <button type="button" class="prefix-chip" onclick="appendCustomerPrefix('โทร-')">โทร-</button>
+          <button type="button" class="prefix-chip" onclick="appendCustomerPrefix('คุณ')">คุณ</button>
+          <button type="button" class="prefix-chip" onclick="appendCustomerPrefix('พี่')">พี่</button>
+          <button type="button" class="prefix-chip" onclick="appendCustomerPrefix('น้อง')">น้อง</button>
+          <button type="button" class="prefix-chip" onclick="appendCustomerPrefix('ไรเดอร์-')">ไรเดอร์-</button>
+        </div>
+        <button type="button" class="clear-text-btn" onclick="clearPhoneCustomerInput()">ล้าง</button>
+      </div>
+      <input
+        type="text"
+        id="phoneCustomerInput"
+        class="customer-input"
+        placeholder="พิมพ์ชื่อลูกค้า / เบอร์โทร / จุดนัดรับ..."
+        autocomplete="off"
+      >
+      <div id="phoneCustomerError" class="field-error" style="display: none;"></div>
+    </section>
+
+    <!-- พื้นที่หลัก -->
+    <main class="phone-main-grid">
+      <section class="order-builder-col">
+        <div class="menu-filter-bar">
+          <input
+            type="search"
+            id="phoneMenuSearch"
+            class="search-input"
+            placeholder="พิมพ์ค้นหาเมนูไวๆ เช่น กะเพรา หมูกรอบ บะหมี่..."
+            oninput="renderPhoneMenuGrid()"
+          >
+          <button type="button" class="clear-search-btn" onclick="clearPhoneSearch()" aria-label="ล้างคำค้นหา">✕</button>
+        </div>
+
+        <div class="cat-bar" id="phoneCatTabs">
+          <button type="button" class="cat-pill active" data-cat="all" onclick="setPhoneCategory('all', this)">ทั้งหมด</button>
+          <button type="button" class="cat-pill" data-cat="rice" onclick="setPhoneCategory('rice', this)">ข้าว / ตามสั่ง</button>
+          <button type="button" class="cat-pill" data-cat="noodle" onclick="setPhoneCategory('noodle', this)">ก๋วยเตี๋ยว</button>
+        </div>
+
+        <div id="phoneMenuGrid" class="phone-menu-grid"></div>
+
+        <!-- แผงตัวเลือกของเมนู -->
+        <div id="phoneOptionPanel" class="option-panel" style="display: none;">
+          <div class="option-panel-head">
+            <div>
+              <div class="option-panel-tag">กำลังเลือก</div>
+              <div id="phoneSelectedTitle" class="option-panel-title">-</div>
+            </div>
+            <button type="button" class="close-panel-btn" onclick="closePhoneOptionPanel()">ยกเลิก</button>
+          </div>
+
+          <div id="phoneIngBlock" class="opt-block" style="display: none;">
+            <div class="opt-label">วัตถุดิบ</div>
+            <div id="phoneIngChips" class="chip-wrap"></div>
+          </div>
+
+          <div id="phoneNoodleBlock" class="opt-block" style="display: none;">
+            <div id="phoneNoodleLabel" class="opt-label">เส้น</div>
+            <div id="phoneNoodleChips" class="chip-wrap"></div>
+          </div>
+
+          <div id="phoneSpicyBlock" class="opt-block" style="display: none;">
+            <div class="opt-label">ความเผ็ด</div>
+            <div id="phoneSpicyChips" class="chip-wrap"></div>
+          </div>
+
+          <div id="phoneKapraoBlock" class="opt-block" style="display: none;">
+            <div class="opt-label">ผักกะเพรา</div>
+            <div id="phoneKapraoChips" class="chip-wrap"></div>
+          </div>
+
+          <div id="phoneToppingBlock" class="opt-block" style="display: none;">
+            <div class="opt-label">ไข่ / ท็อปปิ้ง</div>
+            <div id="phoneToppingChips" class="chip-wrap"></div>
+          </div>
+
+          <div id="phoneSizeBlock" class="opt-block">
+            <div class="opt-label">ขนาด</div>
+            <div class="chip-wrap">
+              <button type="button" class="opt-chip is-selected" data-size="ธรรมดา" onclick="selectPhoneSize('ธรรมดา', this)">ธรรมดา</button>
+              <button type="button" class="opt-chip" data-size="พิเศษ" onclick="selectPhoneSize('พิเศษ', this)">พิเศษ</button>
+            </div>
+          </div>
+
+          <div class="opt-block">
+            <div class="opt-label">รูปแบบการสั่ง</div>
+            <div class="chip-wrap">
+              <button type="button" class="opt-chip is-selected" data-otype="กลับบ้าน" onclick="selectPhoneOrderType('กลับบ้าน', this)">กลับบ้าน</button>
+              <button type="button" class="opt-chip" data-otype="ทานที่ร้าน" onclick="selectPhoneOrderType('ทานที่ร้าน', this)">ทานที่ร้าน</button>
+            </div>
+          </div>
+
+          <div id="phonePackBlock" class="opt-block" style="display: none;">
+            <div class="opt-label">การแพ็กกลับบ้าน</div>
+            <div class="chip-wrap">
+              <button type="button" class="opt-chip" data-pack="ใส่กล่องราดข้าว" onclick="selectPhonePack('ใส่กล่องราดข้าว', this)">ใส่กล่องราดข้าว</button>
+              <button type="button" class="opt-chip" data-pack="สั่งเป็นกับข้าว" onclick="selectPhonePack('สั่งเป็นกับข้าว', this)">สั่งเป็นกับข้าว</button>
+            </div>
+          </div>
+
+          <div class="opt-block">
+            <div class="opt-label">คำสั่งด่วน</div>
+            <div class="quick-note-chips">
+              <button type="button" class="quick-note-btn" onclick="addQuickNoteTag('ไม่ใส่ผัก')">ไม่ใส่ผัก</button>
+              <button type="button" class="quick-note-btn" onclick="addQuickNoteTag('แยกน้ำ')">แยกน้ำ</button>
+              <button type="button" class="quick-note-btn" onclick="addQuickNoteTag('ไม่เอาน้ำปลาพริก')">ไม่เอาน้ำปลาพริก</button>
+              <button type="button" class="quick-note-btn" onclick="addQuickNoteTag('ไม่รับช้อน')">ไม่รับช้อน</button>
+              <button type="button" class="quick-note-btn" onclick="addQuickNoteTag('แยกเครื่องปรุง')">แยกเครื่องปรุง</button>
+            </div>
+          </div>
+
+          <div class="note-qty-row">
+            <input type="text" id="phoneNoteInput" class="note-input" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)">
+            <div class="qty-box">
+              <button type="button" class="qty-btn" onclick="changePhoneFormQty(-1)">−</button>
+              <span id="phoneFormQtyVal" class="qty-val">1</span>
+              <button type="button" class="qty-btn plus" onclick="changePhoneFormQty(1)">+</button>
+            </div>
+          </div>
+
+          <div id="phoneOptionError" class="field-error" style="display: none;"></div>
+
+          <button type="button" id="phoneAddItemBtn" class="add-to-bill-btn" onclick="addPhoneItemToBill()">
+            + เพิ่มลงบิลนี้
+          </button>
+        </div>
+      </section>
+
+      <aside class="bill-col">
+        <div class="bill-card">
+          <div class="bill-head">
+            <span>บิลสายนี้ (<span id="phoneBillCount">0</span>)</span>
+            <button type="button" id="phoneClearBillBtn" class="text-danger-btn" onclick="clearPhoneBill()" style="display: none;">ล้างบิล</button>
+          </div>
+
+          <div id="phoneBillList" class="bill-list">
+            <div class="empty-bill">ยังไม่มีรายการในบิล — กดเลือกเมนูด้านซ้ายได้เลย</div>
+          </div>
+
+          <div id="phoneSubmitError" class="field-error" style="display: none;"></div>
+
+          <button type="button" id="phoneSendOrderBtn" class="send-kitchen-btn" onclick="submitPhoneOrderDirect()" disabled>
+            ส่งออเดอร์เข้าครัวทันที
+          </button>
+          <div id="phoneSendStatus" class="send-status-msg" style="display: none;"></div>
+        </div>
+
+        <div class="recent-calls-card">
+          <div class="bill-head">
+            <span>สายที่ส่งแล้ววันนี้</span>
+          </div>
+          <div id="phoneRecentCallsList" class="recent-calls-list">
+            <div class="empty-bill">ยังไม่มีประวัติสายวันนี้</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- โมดอลทวนออเดอร์ -->
+  <div id="repeatOrderModal" class="modal-backdrop" style="display: none;" onclick="closeRepeatOrderModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-title" id="repeatModalTitle">ทวนออเดอร์</div>
+      <div id="repeatModalBody" class="repeat-modal-body"></div>
+      <button type="button" class="modal-close-btn" onclick="closeRepeatOrderModal()">ปิด</button>
+    </div>
+  </div>
+
+  <script src="../menu-data.js"></script>
+  <script src="phone.js"></script>
+</body>
+</html>
