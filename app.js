@@ -92,11 +92,28 @@ function ensureStoreAudioContextAwake(callback) {
 function scheduleStoreWelcomeChime(ctx) {
   if (!ctx || !storeSoundEnabled || userMutedStoreSound) return;
   var now = ctx.currentTime + 0.025;
+
+  var masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(2.6, now);
+
+  if (typeof ctx.createDynamicsCompressor === 'function') {
+    var compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-12, now);
+    compressor.knee.setValueAtTime(10, now);
+    compressor.ratio.setValueAtTime(6, now);
+    compressor.attack.setValueAtTime(0.002, now);
+    compressor.release.setValueAtTime(0.14, now);
+    masterGain.connect(compressor);
+    compressor.connect(ctx.destination);
+  } else {
+    masterGain.connect(ctx.destination);
+  }
+
   var notes = [
-    { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.12 },
-    { freq: 440.00, time: 0.13, dur: 0.46, vol: 0.12 },
-    { freq: 523.25, time: 0.26, dur: 0.52, vol: 0.13 },
-    { freq: 659.25, time: 0.39, dur: 0.72, vol: 0.14 }
+    { freq: 349.23, time: 0.00, dur: 0.42, vol: 0.46 },
+    { freq: 440.00, time: 0.13, dur: 0.46, vol: 0.48 },
+    { freq: 523.25, time: 0.26, dur: 0.52, vol: 0.50 },
+    { freq: 659.25, time: 0.39, dur: 0.72, vol: 0.54 }
   ];
 
   for (var i = 0; i < notes.length; i++) {
@@ -109,7 +126,7 @@ function scheduleStoreWelcomeChime(ctx) {
     gain.gain.exponentialRampToValueAtTime(n.vol, now + n.time + 0.045);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(masterGain);
     osc.start(now + n.time);
     osc.stop(now + n.time + n.dur + 0.04);
   }
