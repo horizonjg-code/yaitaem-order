@@ -4279,7 +4279,7 @@ function renderCartSentHistory() {
       suffixPart = fullTitle.substring(splitIdx + 3).trim();
     }
 
-    var bottomLineText = suffixPart
+    var rightTopText = suffixPart
       ? ("· " + suffixPart + " " + qtyNum + " " + unitWord)
       : ("· " + qtyNum + " " + unitWord);
 
@@ -4298,12 +4298,12 @@ function renderCartSentHistory() {
     row.innerHTML =
       "<div class='cart-sent-top-row'>" +
         "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + dishPart + "</div>" +
-        "<div class='cart-sent-right-col'>" +
-          statusBadge +
-          (custAndTime ? "<div class='cart-sent-meta-under-badge'>" + custAndTime + "</div>" : "") +
-        "</div>" +
+        "<div class='cart-sent-type-right'>" + rightTopText + "</div>" +
       "</div>" +
-      "<div class='cart-sent-bottom-line'>" + bottomLineText + "</div>" +
+      "<div class='cart-sent-meta-row'>" +
+        "<span class='cart-sent-cust-time'>" + custAndTime + "</span>" +
+        statusBadge +
+      "</div>" +
       noteHTML;
     listEl.appendChild(row);
   }
