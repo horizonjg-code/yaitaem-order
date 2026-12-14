@@ -1,8 +1,9 @@
-var PHONE_BILL_KEY = "yaytaem_phone_standalone_bill_v2";
-var PHONE_CALLS_KEY = "yaytaem_phone_standalone_calls_v2";
-var PHONE_QUEUE_KEY = "yaytaem_phone_standalone_queue_v2";
-var PHONE_PREF_KEY = "yaytaem_phone_standalone_pref_v2";
+var PHONE_BILL_KEY = "yaytaem_phone_standalone_bill_v3";
+var PHONE_CALLS_KEY = "yaytaem_phone_standalone_calls_v3";
+var PHONE_QUEUE_KEY = "yaytaem_phone_standalone_queue_v3";
+var PHONE_PREF_KEY = "yaytaem_phone_standalone_pref_v3";
 
+var activeMenuCat = "all";
 var selectedMenu = null;
 var selectedIngIds = [];
 var selectedNoodle = "";
@@ -29,7 +30,7 @@ function getTodayStr() {
 }
 
 function getDeviceId() {
-  var key = "yaytaem_phone_dev_v2";
+  var key = "yaytaem_phone_dev_v3";
   try {
     var existing = localStorage.getItem(key) || "";
     if (existing) return existing;
@@ -89,10 +90,9 @@ function updateTopBarUI() {
     sBtn.classList.toggle("is-sound-on", isSoundOn);
     sBtn.classList.toggle("is-sound-off", !isSoundOn);
   }
-  var tgBtn = document.getElementById("tgStatusBtn");
-  if (tgBtn) {
-    tgBtn.classList.toggle("is-on", isTelegramOn);
-    tgBtn.innerText = isTelegramOn ? "TG: เปิด" : "TG: ปิด";
+  var tgChk = document.getElementById("settingsTelegramToggle");
+  if (tgChk) {
+    tgChk.checked = isTelegramOn;
   }
 }
 
@@ -103,11 +103,26 @@ function togglePhoneSound() {
   if (isSoundOn) playBeep([784]);
 }
 
-function togglePhoneTelegram() {
-  isTelegramOn = !isTelegramOn;
+function onSettingsTelegramChange(checked) {
+  isTelegramOn = Boolean(checked);
   savePrefs();
+}
+
+function openPhoneSettingsModal() {
   updateTopBarUI();
-  playBeep([660]);
+  document.body.classList.add("modal-open");
+  document.getElementById("phoneSettingsBackdrop").classList.add("is-visible");
+}
+
+function closePhoneSettingsModal() {
+  document.body.classList.remove("modal-open");
+  document.getElementById("phoneSettingsBackdrop").classList.remove("is-visible");
+}
+
+function onPhoneSettingsBackdropClick(ev) {
+  if (ev && ev.target && ev.target.id === "phoneSettingsBackdrop") {
+    closePhoneSettingsModal();
+  }
 }
 
 function applyPrefix(prefix) {
@@ -129,10 +144,17 @@ function clearCustomerField() {
   document.getElementById("customerErrorBox").style.display = "none";
 }
 
-function clearSearchField() {
-  var s = document.getElementById("menuSearchInput");
-  if (s) s.value = "";
-  renderMenuPanels();
+function setMenuCategory(catKey, btnEl) {
+  activeMenuCat = catKey;
+  document.querySelectorAll("#mobileCatTabs .m-cat-btn").forEach(function(b) {
+    b.classList.remove("active");
+  });
+  if (btnEl) btnEl.classList.add("active");
+
+  var ricePanel = document.getElementById("riceZonePanel");
+  var noodlePanel = document.getElementById("noodleZonePanel");
+  if (ricePanel) ricePanel.style.display = (catKey === "all" || catKey === "rice") ? "block" : "none";
+  if (noodlePanel) noodlePanel.style.display = (catKey === "all" || catKey === "noodle") ? "block" : "none";
 }
 
 function switchMobileTab(tabKey) {
@@ -177,7 +199,6 @@ function renderMenuPanels() {
   var riceGrid = document.getElementById("riceTileGrid");
   if (!noodleGrid || !riceGrid || typeof MENU_LIST === "undefined") return;
 
-  var kw = (document.getElementById("menuSearchInput").value || "").trim().toLowerCase();
   noodleGrid.innerHTML = "";
   riceGrid.innerHTML = "";
 
@@ -186,9 +207,6 @@ function renderMenuPanels() {
 
   MENU_LIST.forEach(function(m) {
     var cleanName = m.name.replace(/\n/g, "");
-    var ingText = Array.isArray(m.ingredients) ? m.ingredients.map(function(x) { return x.label; }).join(" ") : "";
-    if (kw && (cleanName + " " + ingText).toLowerCase().indexOf(kw) === -1) return;
-
     var avail = isMenuAvailableToday(m);
     var inBill = getMenuQtyInBill(m.id);
 
@@ -252,7 +270,6 @@ function openDishModal(menuObj) {
     zBadge.innerText = menuObj.cat === "noodle" ? "ก๋วยเตี๋ยว · เกาเหลา" : "ข้าว · ตามสั่ง";
   }
 
-  // วัตถุดิบ
   var ingSec = document.getElementById("modalIngSection");
   var ingChips = document.getElementById("modalIngChips");
   var ings = Array.isArray(menuObj.ingredients) ? menuObj.ingredients : [];
@@ -272,7 +289,6 @@ function openDishModal(menuObj) {
     ingSec.style.display = "none";
   }
 
-  // เส้น
   var noodleSec = document.getElementById("modalNoodleSection");
   var noodleChips = document.getElementById("modalNoodleChips");
   if (menuObj.hasNoodle) {
@@ -297,7 +313,6 @@ function openDishModal(menuObj) {
     noodleSec.style.display = "none";
   }
 
-  // เผ็ด + ผักกะเพรา
   var flavorSec = document.getElementById("modalFlavorSection");
   var spicySub = document.getElementById("modalSpicySub");
   var kapraoSub = document.getElementById("modalKapraoSub");
@@ -348,7 +363,6 @@ function openDishModal(menuObj) {
     kapraoSub.style.display = "none";
   }
 
-  // ท็อปปิ้งไข่
   var topSec = document.getElementById("modalToppingSection");
   var topChips = document.getElementById("modalToppingChips");
   if (menuObj.toppingType === "rice_egg") {
