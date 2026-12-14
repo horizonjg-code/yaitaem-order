@@ -299,6 +299,7 @@ var lastStretchStep = 0;
 var PTR_TRIGGER_PULL_PX = 66;
 
 var hasScrolledDownOnce = false;
+var allowUnlockDockOnScroll = false;
 var lastDockScrollY = 0;
 var dockScrollAccum = 0;
 var isDockHiddenState = true;
@@ -565,8 +566,33 @@ function showBottomDockNow() {
 function setupDockAutoHideOnScroll() {
   cachedDockEl = document.getElementById("floatingCartDock");
   hasScrolledDownOnce = false;
+  allowUnlockDockOnScroll = false;
+  dockScrollAccum = 0;
   lastDockScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
   applyDockVisibility(true);
+
+  var touchStartYForDock = null;
+
+  document.addEventListener("touchstart", function(ev) {
+    if (ev && ev.touches && ev.touches.length === 1) {
+      touchStartYForDock = ev.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", function(ev) {
+    if (!hasScrolledDownOnce && !isPullingRefresh && touchStartYForDock !== null && ev && ev.touches && ev.touches.length === 1) {
+      var movedUpToScrollDown = touchStartYForDock - ev.touches[0].clientY;
+      if (movedUpToScrollDown > 12) {
+        allowUnlockDockOnScroll = true;
+      }
+    }
+  }, { passive: true });
+
+  window.addEventListener("wheel", function(ev) {
+    if (!hasScrolledDownOnce && ev && ev.deltaY > 6) {
+      allowUnlockDockOnScroll = true;
+    }
+  }, { passive: true });
 
   window.addEventListener("scroll", function() {
     var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
@@ -574,8 +600,9 @@ function setupDockAutoHideOnScroll() {
     lastDockScrollY = curY;
 
     if (!hasScrolledDownOnce) {
-      if (curY > 8 || deltaY > 6) {
+      if (allowUnlockDockOnScroll && !isPullingRefresh && (curY > 8 || deltaY > 4)) {
         hasScrolledDownOnce = true;
+        allowUnlockDockOnScroll = false;
         dockScrollAccum = 0;
         applyDockVisibility(false);
         scheduleDockIdleAutoHide();
@@ -891,7 +918,6 @@ function buildAllConcreteAdminDishes() {
   }
   return groups;
 }
-
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
 function applyAdminConfigObject(parsed, shouldRefreshUI) {
   if (!parsed || typeof parsed !== "object") return;
@@ -3916,6 +3942,7 @@ function updateCartItemQty(index, delta, ev) {
 function initApp() {
   isCartFocusMode = false;
   hasScrolledDownOnce = false;
+  allowUnlockDockOnScroll = false;
   document.body.classList.remove("cart-focus-mode", "customizing-menu");
   var cartBox = document.getElementById('cartBox');
   if (cartBox) cartBox.style.display = 'none';
