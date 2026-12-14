@@ -4269,7 +4269,20 @@ function renderCartSentHistory() {
     var it = todaySent[i];
     var qtyNum = it.qty || 1;
     var unitWord = getItemUnitWord(it);
-    var titleText = it.menuLabel || it.menu;
+    var fullTitle = String(it.menuLabel || it.menu || "");
+
+    var dishPart = fullTitle;
+    var suffixPart = "";
+    var splitIdx = fullTitle.lastIndexOf(" · ");
+    if (splitIdx !== -1) {
+      dishPart = fullTitle.substring(0, splitIdx).trim();
+      suffixPart = fullTitle.substring(splitIdx).trim();
+    }
+
+    var bottomLineText = suffixPart
+      ? (suffixPart + " " + qtyNum + " " + unitWord)
+      : ("· " + qtyNum + " " + unitWord);
+
     var statusBadge = it.syncStatus === "error"
       ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + it.batchId + "\")'>ส่งไม่สำเร็จ</span>"
       : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>";
@@ -4277,17 +4290,21 @@ function renderCartSentHistory() {
     var custText = it.customer || "";
     var timeText = it.time || "";
     var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
+    var hasNote = it.note && String(it.note).trim() !== "" && String(it.note).trim() !== "-";
+    var noteHTML = hasNote ? "<div class='cart-sent-note-line'>หมายเหตุ: " + it.note + "</div>" : "";
 
     var row = document.createElement('div');
     row.className = 'cart-sent-item';
     row.innerHTML =
       "<div class='cart-sent-top-row'>" +
-        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + titleText + " <span class='cart-qty-inline'>" + qtyNum + " " + unitWord + "</span></div>" +
-        statusBadge +
+        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + dishPart + "</div>" +
+        "<div class='cart-sent-right-col'>" +
+          statusBadge +
+          (custAndTime ? "<div class='cart-sent-meta-under-badge'>" + custAndTime + "</div>" : "") +
+        "</div>" +
       "</div>" +
-      "<div class='cart-sent-meta-row'>" +
-        "<span>" + custAndTime + "</span>" +
-      "</div>";
+      "<div class='cart-sent-bottom-line'>" + bottomLineText + "</div>" +
+      noteHTML;
     listEl.appendChild(row);
   }
 }
