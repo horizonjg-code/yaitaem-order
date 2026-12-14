@@ -2984,9 +2984,6 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
       } else {
         var bundleEl = document.createElement("div");
         bundleEl.className = "kds-grouped-bundle";
-        if (run.palette && run.palette.bg) {
-          bundleEl.style.setProperty("--group-bg", run.palette.bg);
-        }
 
         var leftCol = document.createElement("div");
         leftCol.className = "kds-grouped-bundle-left";
