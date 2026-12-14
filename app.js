@@ -310,14 +310,14 @@ function handleStoreScreenGesture(ev) {
   if (!hasDismissedWelcomeOverlay) {
     return;
   }
-  if (userMutedStoreSound || hasPlayedWelcomeSound || isUnlockInProgress) {
+  if (userMutedStoreSound || isUnlockInProgress) {
     return;
   }
   if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) {
     return;
   }
   isUnlockInProgress = true;
-  unlockStoreAudioCore(true, true);
+  unlockStoreAudioCore(false, true);
   setTimeout(function() {
     isUnlockInProgress = false;
   }, 250);
@@ -4103,6 +4103,19 @@ if (document.readyState === "loading") {
 document.addEventListener("visibilitychange", function() {
   if (!document.hidden) {
     resetPullRefreshVisualAndState();
+    if (!userMutedStoreSound) {
+      ensureStoreAudioContextAwake(function(ctx) {
+        if (ctx && ctx.state !== 'running') {
+          try {
+            if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
+              sharedAudioCtx.close().catch(function() {});
+            }
+          } catch (e) {}
+          sharedAudioCtx = null;
+          ensureStoreAudioContextAwake(null);
+        }
+      });
+    }
     syncAdminConfigFromServer();
     renderMenuGrid();
     renderCart();
