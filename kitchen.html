@@ -14,9 +14,17 @@
   <link rel="icon" type="image/svg+xml" href="./kitchen-icon.svg">
   <link rel="apple-touch-icon" href="./kitchen-icon.svg">
 
-  <link rel="stylesheet" href="./kitchen.css?v=YT-1213-2040-V">
+  <link rel="stylesheet" href="./kitchen.css?v=YT-1214-1350-C">
 </head>
 <body>
+  <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าจอครัว -->
+  <div id="welcomeTapOverlay" class="welcome-tap-overlay" role="button" tabindex="0" aria-label="แตะหน้าจอเพื่อเริ่มใช้งาน">
+    <div class="welcome-tap-pill">
+      <span class="welcome-tap-icon">🔊</span>
+      <span>แตะหน้าจอเพื่อเริ่มใช้งาน</span>
+    </div>
+  </div>
+
   <div class="container">
     <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
       <div id="pullRefreshCircle" class="pull-refresh-circle">
@@ -199,7 +207,7 @@
 
         <div class="settings-version-row">
           <span>เวอร์ชันแอป</span>
-          <span id="appVersionBadge" class="version-code-badge">YT-1213-2040-V</span>
+          <span id="appVersionBadge" class="version-code-badge">YT-1214-1350-C</span>
         </div>
       </div>
     </div>
@@ -207,6 +215,6 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script src="./kitchen.js?v=YT-1213-2040-V"></script>
+  <script src="./kitchen.js?v=YT-1214-1350-C"></script>
 </body>
 </html>
