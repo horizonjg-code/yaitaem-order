@@ -44,6 +44,16 @@ var isUnlockInProgress = false;
 var sharedAudioCtx = null;
 
 // ==================== ระบบเสียงต้อนรับและปลุก/คืนสภาพระบบเสียง (สไตล์เดียวกับหน้าจอครัว) ====================
+function getOrCreateStoreAudioCtx() {
+  if (!sharedAudioCtx) {
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+  }
+  return sharedAudioCtx;
+}
+
 function recreateStoreAudioCtx() {
   try {
     if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
