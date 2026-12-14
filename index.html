@@ -14,6 +14,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
+  <div id="welcomeTapOverlay" class="welcome-tap-overlay" role="button" tabindex="0" aria-label="แตะหน้าจอเพื่อเริ่มใช้งาน">
+    <div class="welcome-tap-pill">
+      <span class="welcome-tap-icon">🔊</span>
+      <span>แตะหน้าจอเพื่อเริ่มใช้งาน</span>
+    </div>
+  </div>
+
   <!-- ช่องดึงลงเพื่อรีเฟรชด้านบนหน้าจอ (รูปแบบเดียวกับหน้าจอครัว) -->
   <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
     <div id="pullRefreshCircle" class="pull-refresh-circle">
@@ -261,8 +269,8 @@
     </div>
   </div>
 
-  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (ขนาดและเอฟเฟกต์เหมือนแถบลอยในหน้าจอครัว) -->
-  <div id="floatingCartDock" class="fb-floating-dock-wrap">
+  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (ซ่อนตอนเข้าหน้าแรกและดึงรีเฟรช ค่อยโผล่เมื่อสไลด์ลงครั้งแรก) -->
+  <div id="floatingCartDock" class="fb-floating-dock-wrap is-dock-hidden">
     <div class="fb-floating-pill-bar">
       <button type="button" id="floatingCartBtn" class="floating-cart-dock-btn" onclick="openCartFocusView()" aria-label="เปิดหน้าตะกร้า">
         <span class="fb-nav-icon-wrap">
