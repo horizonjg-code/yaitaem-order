@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 14, 36, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 15, 2, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -137,6 +137,7 @@ var ptrTopAnchorY = null;
 var isPullingRefresh = false;
 var pullReadyToTrigger = false;
 var isPtrRefreshingNow = false;
+var ptrSafetyTimer = null;
 var lastStretchStep = 0;
 var PTR_TRIGGER_PULL_PX = 66;
 
@@ -839,34 +840,51 @@ function playUiFeedbackTone(toneType) {
   } catch (e) {}
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรช (ระยะคงที่สม่ำเสมอทุกครั้ง) ====================
+// ==================== ระบบดึงลงเพื่อรีเฟรช (ตอบสนองไวและมีตัวตัดค้างเหมือนหน้าเมนู) ====================
+function resetPullRefreshVisualAndState() {
+  if (ptrSafetyTimer) {
+    clearTimeout(ptrSafetyTimer);
+    ptrSafetyTimer = null;
+  }
+  isPtrRefreshingNow = false;
+  isPullingRefresh = false;
+  pullReadyToTrigger = false;
+  gestureTracking = false;
+  ptrTopAnchorY = null;
+  lastStretchStep = 0;
+
+  var slotEl = document.getElementById("pullRefreshSlot");
+  var circleEl = document.getElementById("pullRefreshCircle");
+  var svgEl = document.getElementById("pullRefreshSpinner");
+  if (slotEl) {
+    slotEl.classList.add("is-snapping");
+    slotEl.classList.remove("is-active", "is-ready", "is-refreshing");
+    slotEl.style.height = "0px";
+  }
+  if (circleEl) {
+    circleEl.style.transform = "scale(0.55)";
+  }
+  if (svgEl) {
+    svgEl.style.transform = "rotate(0deg)";
+  }
+}
+
 function setupPullToRefresh() {
   var slotEl = document.getElementById("pullRefreshSlot");
   var circleEl = document.getElementById("pullRefreshCircle");
   var svgEl = document.getElementById("pullRefreshSpinner");
 
-  function resetPullSlot() {
-    if (!slotEl) return;
-    slotEl.classList.add("is-snapping");
-    slotEl.classList.remove("is-active", "is-ready", "is-refreshing");
-    slotEl.style.height = "0px";
-    if (circleEl) {
-      circleEl.style.transform = "scale(0.55)";
-    }
-    if (svgEl) {
-      svgEl.style.transform = "rotate(0deg)";
-    }
-    lastStretchStep = 0;
-  }
-
   document.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
-    if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer || isPtrRefreshingNow) return;
+    if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
+    if (isPtrRefreshingNow) {
+      resetPullRefreshVisualAndState();
+    }
     if (!ev.touches || ev.touches.length !== 1) return;
 
     gestureStartY = ev.touches[0].clientY;
     var scrollTop = window.scrollY || window.pageYOffset || 0;
-    ptrTopAnchorY = scrollTop <= 1 ? gestureStartY : null;
+    ptrTopAnchorY = scrollTop <= 2 ? gestureStartY : null;
     gestureTracking = true;
     isPullingRefresh = false;
     pullReadyToTrigger = false;
@@ -881,9 +899,9 @@ function setupPullToRefresh() {
     var curY = ev.touches[0].clientY;
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
-    if (scrollTop <= 1 && ptrTopAnchorY === null) {
+    if (scrollTop <= 2 && ptrTopAnchorY === null) {
       ptrTopAnchorY = curY;
-    } else if (scrollTop > 2 && !isPullingRefresh) {
+    } else if (scrollTop > 3 && !isPullingRefresh) {
       ptrTopAnchorY = null;
       return;
     }
@@ -891,13 +909,9 @@ function setupPullToRefresh() {
     if (ptrTopAnchorY === null) return;
     var dy = curY - ptrTopAnchorY;
 
-    if (scrollTop <= 1 && dy > 6) {
+    if (scrollTop <= 2 && dy > 6) {
       isPullingRefresh = true;
       showBottomDockNow();
-
-      if (!soundEnabled) {
-        unlockAudioCore(false, false, "welcome");
-      }
 
       var rawPull = dy - 6;
       var progress = Math.min(1, rawPull / PTR_TRIGGER_PULL_PX);
@@ -935,8 +949,8 @@ function setupPullToRefresh() {
     }
   }, { passive: true });
 
-  document.addEventListener("touchend", function() {
-    if (!gestureTracking) return;
+  function handlePullTouchEnd() {
+    if (!gestureTracking && !isPullingRefresh) return;
     gestureTracking = false;
     ptrTopAnchorY = null;
 
@@ -957,7 +971,7 @@ function setupPullToRefresh() {
       if (slotEl) {
         slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
         slotEl.classList.remove("is-ready");
-        slotEl.style.height = "58px";
+        slotEl.style.height = "54px";
         if (circleEl) {
           circleEl.style.transform = "scale(1)";
         }
@@ -965,15 +979,18 @@ function setupPullToRefresh() {
           svgEl.style.transform = "";
         }
       }
+
       fetchOrdersFromFirebase();
-      setTimeout(function() {
-        isPtrRefreshingNow = false;
-        resetPullSlot();
-      }, 620);
+      ptrSafetyTimer = setTimeout(function() {
+        resetPullRefreshVisualAndState();
+      }, 520);
     } else {
-      resetPullSlot();
+      resetPullRefreshVisualAndState();
     }
-  }, { passive: true });
+  }
+
+  document.addEventListener("touchend", handlePullTouchEnd, { passive: true });
+  document.addEventListener("touchcancel", handlePullTouchEnd, { passive: true });
 }
 
 // เปิด-ปิดการแสดงหมวดข้าว / หมวดก๋วยเตี๋ยว
@@ -1639,6 +1656,7 @@ document.addEventListener("visibilitychange", function() {
   if (document.hidden) {
     hiddenSinceAt = Date.now();
   } else {
+    resetPullRefreshVisualAndState();
     var sleptMs = hiddenSinceAt > 0 ? (Date.now() - hiddenSinceAt) : 0;
     hiddenSinceAt = 0;
     if (sleptMs >= HARD_RELOAD_SLEEP_MS) {
