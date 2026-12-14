@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 15, 2, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 15, 11, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -367,6 +367,13 @@ function setupDockAutoHideOnScroll() {
   scheduleDockIdleAutoHide();
 
   window.addEventListener("scroll", function() {
+    if (activeDishDelayTimer || activeDishCompleteTimer) {
+      cancelCompleteDishHold(false);
+    }
+    if (activeItemRevertDelayTimer || activeItemRevertTimer) {
+      cancelRevertDishHold(false);
+    }
+
     var curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
     var deltaY = curY - lastDockScrollY;
     lastDockScrollY = curY;
@@ -840,7 +847,7 @@ function playUiFeedbackTone(toneType) {
   } catch (e) {}
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรช (ตอบสนองไวและมีตัวตัดค้างเหมือนหน้าเมนู) ====================
+// ==================== ระบบดึงลงเพื่อรีเฟรช (ดึงได้แม้เริ่มลากจากแถบออเดอร์) ====================
 function resetPullRefreshVisualAndState() {
   if (ptrSafetyTimer) {
     clearTimeout(ptrSafetyTimer);
@@ -876,7 +883,7 @@ function setupPullToRefresh() {
 
   document.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
-    if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
+    if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer) return;
     if (isPtrRefreshingNow) {
       resetPullRefreshVisualAndState();
     }
@@ -899,6 +906,13 @@ function setupPullToRefresh() {
     var curY = ev.touches[0].clientY;
     var scrollTop = window.scrollY || window.pageYOffset || 0;
 
+    if (Math.abs(curY - gestureStartY) > 6) {
+      if (activeDishDelayTimer) cancelCompleteDishHold(false);
+      if (activeItemRevertDelayTimer) cancelRevertDishHold(false);
+    }
+
+    if (activeDishCompleteTimer || activeItemRevertTimer) return;
+
     if (scrollTop <= 2 && ptrTopAnchorY === null) {
       ptrTopAnchorY = curY;
     } else if (scrollTop > 3 && !isPullingRefresh) {
@@ -911,6 +925,8 @@ function setupPullToRefresh() {
 
     if (scrollTop <= 2 && dy > 6) {
       isPullingRefresh = true;
+      cancelCompleteDishHold(false);
+      cancelRevertDishHold(false);
       showBottomDockNow();
 
       var rawPull = dy - 6;
@@ -2614,7 +2630,7 @@ function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
 function checkRevertDishMove(rowEl, ev) {
   if ((!activeItemRevertDelayTimer && !activeItemRevertTimer) || !rowEl || !ev) return;
   var rect = rowEl.getBoundingClientRect();
-  var margin = 22;
+  var margin = 12;
   var isOutside =
     ev.clientX < rect.left - margin ||
     ev.clientX > rect.right + margin ||
@@ -2711,7 +2727,7 @@ function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
 function checkCompleteDishMove(rowEl, ev) {
   if ((!activeDishDelayTimer && !activeDishCompleteTimer) || !rowEl || !ev) return;
   var rect = rowEl.getBoundingClientRect();
-  var margin = 22;
+  var margin = 12;
   var isOutside =
     ev.clientX < rect.left - margin ||
     ev.clientX > rect.right + margin ||
