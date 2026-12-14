@@ -1418,9 +1418,9 @@ h1 {
   align-items: center;
   padding: 3px 9px;
   border-radius: 8px;
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
-  color: #92400e;
+  background: color-mix(in srgb, var(--card-header-bg, #334155) 16%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--card-header-bg, #334155) 45%, #ffffff);
+  color: color-mix(in srgb, var(--card-header-bg, #334155) 88%, #000000);
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
@@ -1432,11 +1432,11 @@ h1 {
   align-items: center;
   padding: 3px 10px;
   border-radius: 8px;
-  background: #dcfce7;
-  border: 1px solid #22c55e;
-  color: #15803d;
+  background: color-mix(in srgb, var(--card-header-bg, #334155) 7%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--card-header-bg, #334155) 22%, #ffffff);
+  color: color-mix(in srgb, var(--card-header-bg, #334155) 58%, #94a3b8);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
