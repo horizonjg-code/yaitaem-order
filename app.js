@@ -3236,13 +3236,7 @@ function updateDynamicMenuPreview() {
 
 function updateIngredientLockStates() {
   if (!selectedMenuObj) return;
-  var maxMix = selectedMenuObj.maxMix || 1;
   var selectedIngs = getSelectedIngredientsList(selectedMenuObj);
-
-  var mainSelected = selectedIngs.filter(function(x) { return !x.isExtraSide; });
-  var hasMainSelection = mainSelected.length > 0;
-  var activeGroup = (hasMainSelection && mainSelected[0].group) ? mainSelected[0].group : null;
-  var isSingleOnlySelected = hasMainSelection && (Boolean(mainSelected[0].singleSelect) || !activeGroup);
 
   var includedMap = {};
   for (var s = 0; s < selectedIngs.length; s++) {
@@ -3266,42 +3260,8 @@ function updateIngredientLockStates() {
     labels[i].classList.remove('is-dimmed', 'is-included-preview');
     inp.disabled = false;
 
-    if (inp.checked) {
-      continue;
-    }
-
-    if (includedMap[inp.value]) {
+    if (!inp.checked && includedMap[inp.value]) {
       labels[i].classList.add('is-included-preview');
-      continue;
-    }
-
-    var isExtraSide = inp.getAttribute('data-extra-side') === "1";
-    if (isExtraSide) {
-      continue;
-    }
-
-    var itemGroup = inp.getAttribute('data-group') || "";
-    var itemRequires = inp.getAttribute('data-requires') || "";
-    var isSingleBtn = inp.getAttribute('data-single') === "1";
-    var shouldDim = false;
-
-    if (maxMix === 1 && hasMainSelection) {
-      shouldDim = true;
-    } else if (maxMix > 1 && mainSelected.length >= maxMix) {
-      shouldDim = true;
-    } else if (isSingleOnlySelected || (hasMainSelection && isSingleBtn)) {
-      shouldDim = true;
-    } else if (activeGroup && itemGroup !== activeGroup) {
-      shouldDim = true;
-    } else if (itemRequires && maxMix > 1) {
-      var hasReq = mainSelected.some(function(x) { return x.id === itemRequires; });
-      if (!hasReq && mainSelected.length >= (maxMix - 1)) {
-        shouldDim = true;
-      }
-    }
-
-    if (shouldDim) {
-      labels[i].classList.add('is-dimmed');
     }
   }
 }
