@@ -319,7 +319,10 @@ function setupInstagramHorizontalSwipe() {
   if (!els || !els.viewport || els.viewport.dataset.swipeBound === "1") return;
   els.viewport.dataset.swipeBound = "1";
 
-  var swipeDragDir = 0; // -1 = นิ้วลากไปซ้าย, +1 = นิ้วลากไปขวา
+  var swipeDragDir = 0; // -1 = ลากซ้าย (หน้าใหม่มาจากขวา), +1 = ลากขวา (หน้าใหม่มาจากซ้าย)
+  var lastMoveX = 0;
+  var lastMoveTime = 0;
+  var instantVelocityX = 0;
 
   els.viewport.addEventListener("touchstart", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
@@ -327,11 +330,15 @@ function setupInstagramHorizontalSwipe() {
     pagerTouchStartX = ev.touches[0].clientX;
     pagerTouchStartY = ev.touches[0].clientY;
     pagerTouchStartTime = Date.now();
+    lastMoveX = pagerTouchStartX;
+    lastMoveTime = pagerTouchStartTime;
+    instantVelocityX = 0;
     pagerAxisLock = "";
     swipeDragDir = 0;
     isPagerDragging = false;
   }, { passive: true });
 
+  // ใช้ passive: false เพื่อป้องกันเบราว์เซอร์ตัดจังหวะเวลาค่อยๆ ลากช้าๆ
   els.viewport.addEventListener("touchmove", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
     if (!ev.touches || ev.touches.length !== 1) return;
@@ -339,12 +346,13 @@ function setupInstagramHorizontalSwipe() {
 
     var curX = ev.touches[0].clientX;
     var curY = ev.touches[0].clientY;
+    var now = Date.now();
     var dx = curX - pagerTouchStartX;
     var dy = curY - pagerTouchStartY;
 
     if (!pagerAxisLock) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
         pagerAxisLock = "x";
         isPagerDragging = true;
         cancelCompleteDishHold(false);
@@ -358,6 +366,18 @@ function setupInstagramHorizontalSwipe() {
 
     if (pagerAxisLock !== "x") return;
 
+    // ล็อกไม่ให้เบราว์เซอร์แย่งการลากตอนค่อยๆ เลื่อนทีละนิด
+    if (ev.cancelable) {
+      ev.preventDefault();
+    }
+
+    var dt = now - lastMoveTime;
+    if (dt > 0) {
+      instantVelocityX = (curX - lastMoveX) / dt; // px ต่อ ms (มีเครื่องหมายบอกทิศทาง)
+      lastMoveX = curX;
+      lastMoveTime = now;
+    }
+
     var refs = getPagerPageRefs(currentFilter);
     if (!refs || !refs.curEl || !refs.otherEl) return;
 
@@ -365,15 +385,16 @@ function setupInstagramHorizontalSwipe() {
     var clampedDx = Math.max(-vpWidth, Math.min(vpWidth, dx));
     var dragRatio = clampedDx / vpWidth; // -1.0 ถึง +1.0
 
-    // กำหนดทิศทาง: ลากซ้าย (dx < 0) -> อีกหน้ามาต่อฝั่งขวา (+100%) / ลากขวา (dx > 0) -> อีกหน้ามาต่อฝั่งซ้าย (-100%)
     var newDir = clampedDx < 0 ? -1 : 1;
     if (swipeDragDir !== newDir) {
       swipeDragDir = newDir;
-      refs.curEl.classList.remove("is-animating");
-      refs.otherEl.classList.remove("is-animating");
       refs.otherEl.classList.add("is-peeking");
       refs.otherEl.classList.toggle("is-peeking-from-left", newDir > 0);
     }
+
+    // ถอด transition ออกทุกครั้งที่ขยับ เพื่อให้เกาะติดนิ้ว 1:1 ไม่มีหน่วง
+    refs.curEl.classList.remove("is-animating");
+    refs.otherEl.classList.remove("is-animating");
 
     var curPct = dragRatio * 100;
     var otherPct = (newDir < 0 ? 100 : -100) + (dragRatio * 100);
@@ -383,11 +404,10 @@ function setupInstagramHorizontalSwipe() {
     refs.otherEl.style.transform = "translate3d(" + otherPct.toFixed(2) + "%, 0, 0)";
     refs.otherEl.style.webkitTransform = "translate3d(" + otherPct.toFixed(2) + "%, 0, 0)";
 
-    // เลื่อนแถบไฮไลต์สีฟ้าด้านล่างตามระยะที่ปัด
     var absProgress = Math.min(1, Math.abs(dragRatio));
     var pillRatio = currentFilter === "active" ? absProgress : (1 - absProgress);
     syncNavPillVisual(currentFilter, pillRatio, false);
-  }, { passive: true });
+  }, { passive: false });
 
   function finishPagerSwipe(ev) {
     if (!isPagerDragging) {
@@ -397,15 +417,19 @@ function setupInstagramHorizontalSwipe() {
 
     var endX = (ev && ev.changedTouches && ev.changedTouches[0])
       ? ev.changedTouches[0].clientX
-      : pagerTouchStartX;
+      : lastMoveX;
     var dx = endX - pagerTouchStartX;
-    var elapsedMs = Math.max(1, Date.now() - pagerTouchStartTime);
-    var velocity = Math.abs(dx) / elapsedMs;
     var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
-    var passedThreshold = Math.abs(dx) > (vpWidth * 0.22) || (velocity > 0.42 && Math.abs(dx) > 28);
     var releaseDir = dx < 0 ? -1 : 1;
 
-    if (passedThreshold) {
+    // 1. ค่อยๆ ลากช้าๆ -> ต้องลากเกิน 50% ของหน้าจอถึงจะเปลี่ยนหน้า (ถ้าไม่ถึง 50% จะเด้งกลับหน้าเดิม)
+    var passedHalfScreen = Math.abs(dx) >= (vpWidth * 0.5);
+    // 2. สะบัดนิ้วเร็วๆ (Flick) -> ใช้ความเร็วช่วง 80ms สุดท้ายก่อนปล่อยนิ้ว
+    var isRecentFlick = (Date.now() - lastMoveTime) < 90 && Math.abs(instantVelocityX) > 0.55 && Math.abs(dx) > 36;
+    // ป้องกันกรณีสะบัดย้อนกลับทิศทางตรงข้าม
+    var flickMatchesDir = (instantVelocityX < 0 && releaseDir < 0) || (instantVelocityX > 0 && releaseDir > 0);
+
+    if (passedHalfScreen || (isRecentFlick && flickMatchesDir)) {
       var nextFilter = currentFilter === "active" ? "billing" : "active";
       switchToFilterPage(nextFilter, true, releaseDir);
       isPagerDragging = false;
