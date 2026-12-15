@@ -907,6 +907,9 @@ function setupPullToRefresh() {
     var dy = curY - ptrTopAnchorY;
 
     if (scrollTop <= 2 && dy > 6) {
+      if (ev.cancelable) {
+        ev.preventDefault();
+      }
       isPullingRefresh = true;
       cancelCompleteDishHold(false);
       cancelRevertDishHold(false);
@@ -946,7 +949,7 @@ function setupPullToRefresh() {
         }
       }
     }
-  }, { passive: true });
+  }, { passive: false });
 
   function handlePullTouchEnd() {
     if (!gestureTracking && !isPullingRefresh) return;
@@ -3356,3 +3359,10 @@ setInterval(function() {
     fetchOrdersFromFirebase();
   }
 }, 3000);
+// ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ
+document.addEventListener("contextmenu", function(ev) {
+  if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
+    return;
+  }
+  ev.preventDefault();
+}, { passive: false });
