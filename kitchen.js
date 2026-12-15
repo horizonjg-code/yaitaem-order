@@ -181,11 +181,11 @@ function ensureIgPagerStructure() {
 
     var leftPage = document.createElement("div");
     leftPage.id = "igPageActive";
-    leftPage.className = "ig-pager-page ig-pager-page-left";
+    leftPage.className = "ig-pager-page ig-pager-page-left is-current-page";
 
     var rightPage = document.createElement("div");
     rightPage.id = "igPageBilling";
-    rightPage.className = "ig-pager-page ig-pager-page-right is-inactive-collapsed";
+    rightPage.className = "ig-pager-page ig-pager-page-right is-standby-page";
 
     track.appendChild(leftPage);
     track.appendChild(rightPage);
@@ -203,33 +203,35 @@ function ensureIgPagerStructure() {
   };
 }
 
-function updatePagerCollapsedState(activeKey) {
+function getPagerPageRefs(activeKey) {
   var els = ensureIgPagerStructure();
-  if (!els || !els.activePage || !els.billingPage) return;
-  els.activePage.classList.toggle("is-inactive-collapsed", activeKey !== "active");
-  els.billingPage.classList.toggle("is-inactive-collapsed", activeKey !== "billing");
+  if (!els) return null;
+  var curEl = activeKey === "billing" ? els.billingPage : els.activePage;
+  var otherEl = activeKey === "billing" ? els.activePage : els.billingPage;
+  return {
+    viewport: els.viewport,
+    track: els.track,
+    curEl: curEl,
+    otherEl: otherEl
+  };
 }
 
-function setIgPagerTrackPercent(percentX, animated) {
-  var clampedPercent = Math.max(-50, Math.min(0, percentX));
-  var els = ensureIgPagerStructure();
-  if (els && els.track) {
-    els.track.classList.toggle("is-animating", Boolean(animated));
-    els.track.style.transform = "translate3d(" + clampedPercent.toFixed(3) + "%, 0, 0)";
-    els.track.style.webkitTransform = "translate3d(" + clampedPercent.toFixed(3) + "%, 0, 0)";
-  }
-
-  var progressRatio = Math.abs(clampedPercent) / 50;
+function syncNavPillVisual(activeKey, progressRatio, animated) {
   var pillBgEl = document.getElementById("fbNavActivePillBg");
   if (pillBgEl) {
     pillBgEl.classList.toggle("is-animating", Boolean(animated));
-    var moveCalc = "calc(" + (progressRatio * 100).toFixed(2) + "% + " + (progressRatio * 5).toFixed(2) + "px)";
+    var baseRatio = activeKey === "billing" ? 1 : 0;
+    var effectiveRatio = typeof progressRatio === "number" ? progressRatio : baseRatio;
+    var clamped = Math.max(0, Math.min(1, effectiveRatio));
+    var moveCalc = "calc(" + (clamped * 100).toFixed(2) + "% + " + (clamped * 5).toFixed(2) + "px)";
     pillBgEl.style.transform = "translate3d(" + moveCalc + ", 0, 0)";
     pillBgEl.style.webkitTransform = "translate3d(" + moveCalc + ", 0, 0)";
   }
 
-  var previewFilter = progressRatio >= 0.5 ? "billing" : "active";
-  syncNavPillActiveUI(previewFilter);
+  var previewKey = (typeof progressRatio === "number")
+    ? (progressRatio >= 0.5 ? "billing" : "active")
+    : activeKey;
+  syncNavPillActiveUI(previewKey);
 }
 
 function syncNavPillActiveUI(filterKey) {
@@ -240,22 +242,198 @@ function syncNavPillActiveUI(filterKey) {
   }
 }
 
-function switchToFilterPage(targetFilter, shouldPlayTone) {
-  var isChanged = (currentFilter !== targetFilter);
+function resetPagerPagesInstant(activeKey) {
+  var refs = getPagerPageRefs(activeKey);
+  if (!refs || !refs.curEl || !refs.otherEl) return;
+
+  refs.curEl.className = "ig-pager-page " + (activeKey === "billing" ? "ig-pager-page-right" : "ig-pager-page-left") + " is-current-page";
+  refs.curEl.style.transform = "translate3d(0%, 0, 0)";
+  refs.curEl.style.webkitTransform = "translate3d(0%, 0, 0)";
+
+  refs.otherEl.className = "ig-pager-page " + (activeKey === "billing" ? "ig-pager-page-left" : "ig-pager-page-right") + " is-standby-page";
+  refs.otherEl.style.transform = "translate3d(100%, 0, 0)";
+  refs.otherEl.style.webkitTransform = "translate3d(100%, 0, 0)";
+
+  syncNavPillVisual(activeKey, activeKey === "billing" ? 1 : 0, false);
+}
+
+function animatePagerTransition(fromFilter, toFilter, swipeDirection) {
+  var refs = getPagerPageRefs(fromFilter);
+  if (!refs || !refs.curEl || !refs.otherEl) return;
+
+  // swipeDirection: -1 = ปัดไปทางซ้าย (หน้าใหม่มาจากขวา +100% -> 0%), +1 = ปัดไปทางขวา (หน้าใหม่มาจากซ้าย -100% -> 0%)
+  var dir = swipeDirection || (toFilter === "billing" ? -1 : 1);
+  var incomingStartPct = dir < 0 ? 100 : -100;
+  var outgoingEndPct = dir < 0 ? -100 : 100;
+
+  refs.curEl.classList.remove("is-animating");
+  refs.otherEl.classList.remove("is-animating");
+  refs.otherEl.classList.add("is-peeking");
+  refs.otherEl.classList.toggle("is-peeking-from-left", dir > 0);
+
+  if (!isPagerDragging) {
+    refs.curEl.style.transform = "translate3d(0%, 0, 0)";
+    refs.curEl.style.webkitTransform = "translate3d(0%, 0, 0)";
+    refs.otherEl.style.transform = "translate3d(" + incomingStartPct + "%, 0, 0)";
+    refs.otherEl.style.webkitTransform = "translate3d(" + incomingStartPct + "%, 0, 0)";
+    void refs.otherEl.offsetWidth;
+  }
+
+  refs.curEl.classList.add("is-animating");
+  refs.otherEl.classList.add("is-animating");
+
+  refs.curEl.style.transform = "translate3d(" + outgoingEndPct + "%, 0, 0)";
+  refs.curEl.style.webkitTransform = "translate3d(" + outgoingEndPct + "%, 0, 0)";
+  refs.otherEl.style.transform = "translate3d(0%, 0, 0)";
+  refs.otherEl.style.webkitTransform = "translate3d(0%, 0, 0)";
+
+  syncNavPillVisual(toFilter, toFilter === "billing" ? 1 : 0, true);
+
+  setTimeout(function() {
+    if (!isPagerDragging) {
+      resetPagerPagesInstant(currentFilter);
+    }
+  }, 340);
+}
+
+function switchToFilterPage(targetFilter, shouldPlayTone, swipeDirection) {
+  var prevFilter = currentFilter;
+  var isChanged = (prevFilter !== targetFilter);
   if (isChanged) {
-    pagerScrollByPage[currentFilter] = window.scrollY || window.pageYOffset || 0;
+    pagerScrollByPage[prevFilter] = window.scrollY || window.pageYOffset || 0;
     currentFilter = targetFilter;
-    updatePagerCollapsedState(targetFilter);
     if (shouldPlayTone) {
       playUiFeedbackTone("tab");
     }
     var targetScrollY = pagerScrollByPage[targetFilter] || 0;
     window.scrollTo(0, targetScrollY);
+    animatePagerTransition(prevFilter, targetFilter, swipeDirection);
   } else {
-    updatePagerCollapsedState(targetFilter);
+    resetPagerPagesInstant(targetFilter);
   }
-  setIgPagerTrackPercent(targetFilter === "billing" ? -50 : 0, true);
   showBottomDockNow();
+}
+
+function setupInstagramHorizontalSwipe() {
+  var els = ensureIgPagerStructure();
+  if (!els || !els.viewport || els.viewport.dataset.swipeBound === "1") return;
+  els.viewport.dataset.swipeBound = "1";
+
+  var swipeDragDir = 0; // -1 = นิ้วลากไปซ้าย, +1 = นิ้วลากไปขวา
+
+  els.viewport.addEventListener("touchstart", function(ev) {
+    if (document.body.classList.contains("modal-open")) return;
+    if (!ev.touches || ev.touches.length !== 1) return;
+    pagerTouchStartX = ev.touches[0].clientX;
+    pagerTouchStartY = ev.touches[0].clientY;
+    pagerTouchStartTime = Date.now();
+    pagerAxisLock = "";
+    swipeDragDir = 0;
+    isPagerDragging = false;
+  }, { passive: true });
+
+  els.viewport.addEventListener("touchmove", function(ev) {
+    if (document.body.classList.contains("modal-open")) return;
+    if (!ev.touches || ev.touches.length !== 1) return;
+    if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isPullingRefresh) return;
+
+    var curX = ev.touches[0].clientX;
+    var curY = ev.touches[0].clientY;
+    var dx = curX - pagerTouchStartX;
+    var dy = curY - pagerTouchStartY;
+
+    if (!pagerAxisLock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+        pagerAxisLock = "x";
+        isPagerDragging = true;
+        cancelCompleteDishHold(false);
+        cancelRevertDishHold(false);
+        showBottomDockNow();
+      } else {
+        pagerAxisLock = "y";
+        return;
+      }
+    }
+
+    if (pagerAxisLock !== "x") return;
+
+    var refs = getPagerPageRefs(currentFilter);
+    if (!refs || !refs.curEl || !refs.otherEl) return;
+
+    var vpWidth = refs.viewport.offsetWidth || window.innerWidth || 360;
+    var clampedDx = Math.max(-vpWidth, Math.min(vpWidth, dx));
+    var dragRatio = clampedDx / vpWidth; // -1.0 ถึง +1.0
+
+    // กำหนดทิศทาง: ลากซ้าย (dx < 0) -> อีกหน้ามาต่อฝั่งขวา (+100%) / ลากขวา (dx > 0) -> อีกหน้ามาต่อฝั่งซ้าย (-100%)
+    var newDir = clampedDx < 0 ? -1 : 1;
+    if (swipeDragDir !== newDir) {
+      swipeDragDir = newDir;
+      refs.curEl.classList.remove("is-animating");
+      refs.otherEl.classList.remove("is-animating");
+      refs.otherEl.classList.add("is-peeking");
+      refs.otherEl.classList.toggle("is-peeking-from-left", newDir > 0);
+    }
+
+    var curPct = dragRatio * 100;
+    var otherPct = (newDir < 0 ? 100 : -100) + (dragRatio * 100);
+
+    refs.curEl.style.transform = "translate3d(" + curPct.toFixed(2) + "%, 0, 0)";
+    refs.curEl.style.webkitTransform = "translate3d(" + curPct.toFixed(2) + "%, 0, 0)";
+    refs.otherEl.style.transform = "translate3d(" + otherPct.toFixed(2) + "%, 0, 0)";
+    refs.otherEl.style.webkitTransform = "translate3d(" + otherPct.toFixed(2) + "%, 0, 0)";
+
+    // เลื่อนแถบไฮไลต์สีฟ้าด้านล่างตามระยะที่ปัด
+    var absProgress = Math.min(1, Math.abs(dragRatio));
+    var pillRatio = currentFilter === "active" ? absProgress : (1 - absProgress);
+    syncNavPillVisual(currentFilter, pillRatio, false);
+  }, { passive: true });
+
+  function finishPagerSwipe(ev) {
+    if (!isPagerDragging) {
+      pagerAxisLock = "";
+      return;
+    }
+
+    var endX = (ev && ev.changedTouches && ev.changedTouches[0])
+      ? ev.changedTouches[0].clientX
+      : pagerTouchStartX;
+    var dx = endX - pagerTouchStartX;
+    var elapsedMs = Math.max(1, Date.now() - pagerTouchStartTime);
+    var velocity = Math.abs(dx) / elapsedMs;
+    var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
+    var passedThreshold = Math.abs(dx) > (vpWidth * 0.22) || (velocity > 0.42 && Math.abs(dx) > 28);
+    var releaseDir = dx < 0 ? -1 : 1;
+
+    if (passedThreshold) {
+      var nextFilter = currentFilter === "active" ? "billing" : "active";
+      switchToFilterPage(nextFilter, true, releaseDir);
+      isPagerDragging = false;
+      pagerAxisLock = "";
+    } else {
+      isPagerDragging = false;
+      pagerAxisLock = "";
+      var refs = getPagerPageRefs(currentFilter);
+      if (refs && refs.curEl && refs.otherEl) {
+        var backOtherPct = releaseDir < 0 ? 100 : -100;
+        refs.curEl.classList.add("is-animating");
+        refs.otherEl.classList.add("is-animating");
+        refs.curEl.style.transform = "translate3d(0%, 0, 0)";
+        refs.curEl.style.webkitTransform = "translate3d(0%, 0, 0)";
+        refs.otherEl.style.transform = "translate3d(" + backOtherPct + "%, 0, 0)";
+        refs.otherEl.style.webkitTransform = "translate3d(" + backOtherPct + "%, 0, 0)";
+        syncNavPillVisual(currentFilter, currentFilter === "billing" ? 1 : 0, true);
+        setTimeout(function() {
+          if (!isPagerDragging) {
+            resetPagerPagesInstant(currentFilter);
+          }
+        }, 340);
+      }
+    }
+  }
+
+  els.viewport.addEventListener("touchend", finishPagerSwipe, { passive: true });
+  els.viewport.addEventListener("touchcancel", finishPagerSwipe, { passive: true });
 }
 
 function setupInstagramHorizontalSwipe() {
@@ -3412,8 +3590,7 @@ function renderOrders() {
   }
 
   if (!isPagerDragging) {
-    updatePagerCollapsedState(currentFilter);
-    setIgPagerTrackPercent(currentFilter === "billing" ? -50 : 0, false);
+    resetPagerPagesInstant(currentFilter);
   }
 
   if (savedScrollY > 0) {
