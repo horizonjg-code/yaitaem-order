@@ -48,6 +48,8 @@ var CUSTOMER_GROUP_PALETTES = [
 ];
 
 var allOrders = [];
+var lastOrdersJsonStr = "";
+var pendingMutationCount = 0;
 var currentFilter = "active";
 var knownBatchIds = {};
 var unreadOrderKeys = {};
@@ -154,6 +156,14 @@ var pagerTouchStartTime = 0;
 var pagerAxisLock = "";
 var isPagerDragging = false;
 var pagerScrollByPage = { active: 0, billing: 0 };
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 function ensureIgPagerStructure() {
   var gridEl = document.getElementById("ordersGrid");
@@ -855,6 +865,7 @@ function resetPullRefreshVisualAndState() {
 function triggerKitchenPullRefreshAction() {
   try {
     playUiFeedbackTone("refresh");
+    lastOrdersJsonStr = "";
     fetchOrdersFromFirebase();
   } catch (e) {}
 }
@@ -1246,9 +1257,15 @@ function clearCompletedKitchenOrders() {
     clearKeyMap[ord._key] = true;
     delete knownBatchIds[ord._key];
     delete unreadOrderKeys[ord._key];
+    pendingMutationCount++;
+    lastOrdersJsonStr = "";
     return fetch(FIREBASE_DB_URL + "/orders/" + ord._key + ".json", {
       method: "DELETE"
-    }).catch(function() {});
+    })
+      .catch(function() {})
+      .finally(function() {
+        pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+      });
   });
 
   Promise.all(deletePromises).then(function() {
@@ -1671,6 +1688,7 @@ document.addEventListener("visibilitychange", function() {
       return;
     }
     needsWakeRefresh = true;
+    lastOrdersJsonStr = "";
     fetchOrdersFromFirebase();
     if (hasDismissedWelcomeOverlay && !userManuallyMuted) {
       ensureAudioContextAwake(function(ctx) {
@@ -1694,6 +1712,7 @@ window.addEventListener("pageshow", function(ev) {
   }
   if (ev && ev.persisted) {
     needsWakeRefresh = true;
+    lastOrdersJsonStr = "";
     fetchOrdersFromFirebase();
   }
 });
@@ -1723,6 +1742,7 @@ function handleScreenGesture(ev) {
 
   if (needsWakeRefresh || wasIdleLongTime) {
     needsWakeRefresh = false;
+    lastOrdersJsonStr = "";
     fetchOrdersFromFirebase();
     if (!userManuallyMuted && !isUnlockInProgress) {
       isUnlockInProgress = true;
@@ -2505,12 +2525,31 @@ function formatOrderTimeFallback(ord) {
 }
 
 function fetchOrdersFromFirebase() {
-  if (activeHoldTimer || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer || isClearingDoneOrders) return;
+  if (
+    pendingMutationCount > 0 ||
+    isPagerDragging ||
+    activeHoldTimer ||
+    activeItemRevertTimer ||
+    activeItemRevertDelayTimer ||
+    activeDishCompleteTimer ||
+    activeDishDelayTimer ||
+    isClearingDoneOrders
+  ) return;
 
   fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
-    .then(function(res) { return res.json(); })
-    .then(function(data) {
-      if (isClearingDoneOrders || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
+    .then(function(res) { return res.text(); })
+    .then(function(rawText) {
+      if (rawText === lastOrdersJsonStr) return;
+      lastOrdersJsonStr = rawText;
+
+      var data = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        return;
+      }
+
+      if (pendingMutationCount > 0 || isClearingDoneOrders || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
       var today = getTodayDateKey();
       var list = [];
       var newlyArrivedOrders = [];
@@ -2677,17 +2716,29 @@ function revertSingleDishToActive(orderKey, itemIndex) {
   playActionChimeEffect("reopen");
   renderOrders();
 
+  pendingMutationCount++;
+  lastOrdersJsonStr = "";
   fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify("pending")
-  }).catch(function() {});
+  })
+    .catch(function() {})
+    .finally(function() {
+      pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+    });
 
+  pendingMutationCount++;
+  lastOrdersJsonStr = "";
   fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ done: false, crossed: false })
-  }).catch(function() {});
+  })
+    .catch(function() {})
+    .finally(function() {
+      pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+    });
 }
 
 // ==================== กดค้างครั้งเดียวเพื่อทำเมนูเสร็จ ====================
@@ -2779,11 +2830,17 @@ function finishSingleDishToBilling(orderKey, itemIndex) {
   playActionChimeEffect("complete");
   renderOrders();
 
+  pendingMutationCount++;
+  lastOrdersJsonStr = "";
   fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ done: true, crossed: false })
-  }).catch(function() {});
+  })
+    .catch(function() {})
+    .finally(function() {
+      pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+    });
 }
 
 function onKdsDishRowTap(orderKey, ev) {
@@ -2828,18 +2885,30 @@ function markOrderStatus(orderKey, nextStatus) {
 
   renderOrders();
 
+  pendingMutationCount++;
+  lastOrdersJsonStr = "";
   fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(nextStatus)
-  }).catch(function() {});
+  })
+    .catch(function() {})
+    .finally(function() {
+      pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+    });
 
   if (Array.isArray(targetOrder.items)) {
+    pendingMutationCount++;
+    lastOrdersJsonStr = "";
     fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items.json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(targetOrder.items)
-    }).catch(function() {});
+    })
+      .catch(function() {})
+      .finally(function() {
+        pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+      });
   }
 }
 
@@ -2889,11 +2958,11 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
 
   var originMetaHTML = "";
   if (!isInsideGroupBundle) {
-    var timeHTML = ord._timeLabel ? '<span class="kds-time-sub">' + ord._timeLabel + '</span>' : '';
+    var timeHTML = ord._timeLabel ? '<span class="kds-time-sub">' + escapeHtml(ord._timeLabel) + '</span>' : '';
     originMetaHTML =
       '<div class="kds-origin-meta">' +
         '<div class="kds-origin-top">' +
-          '<span class="kds-table-name">' + (ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
+          '<span class="kds-table-name">' + escapeHtml(ord.customer || "ไม่ระบุโต๊ะ") + '</span>' +
           timeHTML +
         '</div>' +
         focusTagHTML +
@@ -2912,13 +2981,13 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
       '<div class="kds-dish-title-block">' +
         '<div class="kds-dish-title-line">' +
           batchDotHTML +
-          '<span class="kds-dish-title">' + dishParts.title + '</span>' +
+          '<span class="kds-dish-title">' + escapeHtml(dishParts.title) + '</span>' +
         '</div>' +
-        (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + it.note + '</div>' : '') +
+        (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + escapeHtml(it.note) + '</div>' : '') +
       '</div>' +
       '<div class="kds-dish-qty-line">' +
         unreadTagHTML +
-        '<span class="kds-dish-qty-unit">' + qtyLineText + '</span>' +
+        '<span class="kds-dish-qty-unit">' + escapeHtml(qtyLineText) + '</span>' +
       '</div>' +
     '</div>';
 
@@ -2950,7 +3019,7 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
     '</svg>';
 
   var countSpeakBtnHTML = remainingQtyTotal > 0
-    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
+    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems('' + zoneType + '', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
         speakerWaveSVG +
         '<span>' + remainingQtyTotal + ' รายการ</span>' +
       '</button>'
@@ -2958,7 +3027,7 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
 
   panel.innerHTML =
     '<div class="kds-zone-header">' +
-      '<span class="kds-zone-title">' + zoneTitle + '</span>' +
+      '<span class="kds-zone-title">' + escapeHtml(zoneTitle) + '</span>' +
       countSpeakBtnHTML +
     '</div>' +
     '<div class="kds-zone-body"></div>';
@@ -2985,8 +3054,8 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
         var leftCol = document.createElement("div");
         leftCol.className = "kds-grouped-bundle-left";
         leftCol.innerHTML =
-          '<span class="kds-table-name">' + run.customerName + '</span>' +
-          (run.timeLabel ? '<span class="kds-time-sub">' + run.timeLabel + '</span>' : '');
+          '<span class="kds-table-name">' + escapeHtml(run.customerName) + '</span>' +
+          (run.timeLabel ? '<span class="kds-time-sub">' + escapeHtml(run.timeLabel) + '</span>' : '');
 
         var itemsCol = document.createElement("div");
         itemsCol.className = "kds-grouped-bundle-items";
@@ -3017,7 +3086,7 @@ function createPaperBillCardElement(ord) {
   var paperBtnText = isDoneCard ? "↩ ย้อนกลับ" : "✓ เสร็จ";
   var paperBtnHTML = isDoneCard
     ? '<button type="button" class="btn-hold-action btn-hold-reopen" ' +
-        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'pending\', \'' + paperBtnText + '\')" ' +
+        'onpointerdown="startHoldAction(this, '' + ord._key + '', 'pending', '' + paperBtnText + '')" ' +
         'onpointerup="cancelHoldAction(false)" ' +
         'onpointerleave="cancelHoldAction(false)" ' +
         'onpointercancel="cancelHoldAction(false)" ' +
@@ -3026,7 +3095,7 @@ function createPaperBillCardElement(ord) {
         '<span class="hold-btn-label">' + paperBtnText + '</span>' +
       '</button>'
     : '<button type="button" class="btn-hold-action btn-hold-complete" ' +
-        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'done\', \'' + paperBtnText + '\')" ' +
+        'onpointerdown="startHoldAction(this, '' + ord._key + '', 'done', '' + paperBtnText + '')" ' +
         'onpointerup="cancelHoldAction(false)" ' +
         'onpointerleave="cancelHoldAction(false)" ' +
         'onpointercancel="cancelHoldAction(false)" ' +
@@ -3037,8 +3106,8 @@ function createPaperBillCardElement(ord) {
 
   card.innerHTML =
     '<div class="header-left-group">' +
-      '<span class="customer-tag">' + (ord.customer || "บิลกระดาษ") + '</span>' +
-      '<span class="time-tag">' + (ord._timeLabel || "") + '</span>' +
+      '<span class="customer-tag">' + escapeHtml(ord.customer || "บิลกระดาษ") + '</span>' +
+      '<span class="time-tag">' + escapeHtml(ord._timeLabel || "") + '</span>' +
     '</div>' +
     paperBtnHTML;
 
@@ -3074,7 +3143,7 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
     var subQtyText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
 
     var holdAttrs = isItemFinished
-      ? ' onpointerdown="startRevertDishHold(this, \'' + entry.orderKey + '\', ' + entry.itemIndex + ', event)"' +
+      ? ' onpointerdown="startRevertDishHold(this, '' + entry.orderKey + '', ' + entry.itemIndex + ', event)"' +
         ' onpointermove="checkRevertDishMove(this, event)"' +
         ' onpointerup="cancelRevertDishHold(false, event)"' +
         ' onpointercancel="cancelRevertDishHold(false, event)"' +
@@ -3085,8 +3154,8 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
       '<div class="done-dish-row ' + (isItemFinished ? 'is-finished' : 'is-still-cooking') + '"' + holdAttrs + '>' +
         (isItemFinished ? '<span class="dish-revert-fill"></span>' : '') +
         '<div class="done-dish-info-col">' +
-          '<span class="done-dish-text">' + dishParts.title + '</span>' +
-          '<span class="done-dish-sub">' + subQtyText + '</span>' +
+          '<span class="done-dish-text">' + escapeHtml(dishParts.title) + '</span>' +
+          '<span class="done-dish-sub">' + escapeHtml(subQtyText) + '</span>' +
         '</div>' +
         (isItemFinished
           ? '<span class="done-status-badge">เสร็จ</span>'
@@ -3097,11 +3166,11 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
   card.innerHTML =
     '<div class="order-card-header">' +
       '<div class="header-left-group">' +
-        '<div class="customer-tag">' + customerGroup.customerName + '</div>' +
+        '<div class="customer-tag">' + escapeHtml(customerGroup.customerName) + '</div>' +
         statusPillHTML +
       '</div>' +
       '<div class="header-right-group">' +
-        '<div class="time-tag">' + customerGroup.latestTimeLabel + '</div>' +
+        '<div class="time-tag">' + escapeHtml(customerGroup.latestTimeLabel) + '</div>' +
       '</div>' +
     '</div>' +
     '<div class="done-dish-list">' + dishesHTML + '</div>';
@@ -3224,6 +3293,7 @@ function renderOrders() {
   var billingPageEl = pagerEls.billingPage;
 
   // ==================== อัปเดตหน้าซ้าย: "กำลังทำ" ====================
+  if (unreadCardObserver) unreadCardObserver.disconnect();
   activePageEl.innerHTML = "";
   activePageEl.classList.remove("is-active-split-grid", "is-single-zone-grid");
 
@@ -3317,7 +3387,7 @@ function renderOrders() {
     var arrowText = isTodayGroup ? "" : (isExpanded ? "▲ ซ่อน" : "▼ แตะดูรายการ");
     headerEl.innerHTML =
       '<div class="date-group-center-wrap">' +
-        '<span>' + formatThaiDateHeading(groupDateKey) + '</span>' +
+        '<span>' + escapeHtml(formatThaiDateHeading(groupDateKey)) + '</span>' +
         '<span class="date-group-count">' + customerGroupsForDay.length + ' คน · รวม ' + totalDishesForDay + ' จาน</span>' +
       '</div>' +
       (arrowText ? '<div class="date-group-toggle-hint">' + arrowText + '</div>' : '');
