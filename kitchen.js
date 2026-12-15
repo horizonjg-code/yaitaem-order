@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 14, 15, 11, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 15, 10, 40, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -130,7 +130,7 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
-// ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวาแบบวนรอบ (ล็อกขอบ + ตัวไฮไลต์วิ่งตามนิ้ว) ====================
+// ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวา ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -744,7 +744,7 @@ function initSettingsUI() {
 function playElasticStretchTick(stepLevel) {
   if (!soundEnabled || speechVolume <= 0) return;
 
-  function runTick(ctx) {
+  ensureAudioContextAwake(function(ctx) {
     if (!ctx) return;
     var now = ctx.currentTime + 0.002;
     var gainScale = Math.min(0.75, calculateActualChimeGain(speechVolume) * 0.28);
@@ -769,25 +769,13 @@ function playElasticStretchTick(stepLevel) {
 
     osc.start(now);
     osc.stop(now + 0.065);
-  }
-
-  try {
-    var ctx = getOrCreateAudioContext();
-    if (!ctx) return;
-    if (ctx.state === "running") {
-      runTick(ctx);
-    } else if (typeof ctx.resume === "function") {
-      ctx.resume().then(function() {
-        runTick(ctx);
-      }).catch(function() {});
-    }
-  } catch (e) {}
+  });
 }
 
 function playUiFeedbackTone(toneType) {
   if (!soundEnabled || speechVolume <= 0) return;
 
-  function runTone(ctx) {
+  ensureAudioContextAwake(function(ctx) {
     if (!ctx) return;
     var now = ctx.currentTime + 0.005;
     var gainScale = Math.min(1.15, calculateActualChimeGain(speechVolume) * 0.42);
@@ -832,22 +820,10 @@ function playUiFeedbackTone(toneType) {
       clickOsc.start(now);
       clickOsc.stop(now + 0.085);
     }
-  }
-
-  try {
-    var ctx = getOrCreateAudioContext();
-    if (!ctx) return;
-    if (ctx.state === "running") {
-      runTone(ctx);
-    } else if (typeof ctx.resume === "function") {
-      ctx.resume().then(function() {
-        runTone(ctx);
-      }).catch(function() {});
-    }
-  } catch (e) {}
+  });
 }
 
-// ==================== ระบบดึงลงเพื่อรีเฟรช (ดึงได้แม้เริ่มลากจากแถบออเดอร์) ====================
+// ==================== ระบบดึงลงเพื่อรีเฟรช (สไตล์เดียวกับหน้าร้าน) ====================
 function resetPullRefreshVisualAndState() {
   if (ptrSafetyTimer) {
     clearTimeout(ptrSafetyTimer);
@@ -874,6 +850,13 @@ function resetPullRefreshVisualAndState() {
   if (svgEl) {
     svgEl.style.transform = "rotate(0deg)";
   }
+}
+
+function triggerKitchenPullRefreshAction() {
+  try {
+    playUiFeedbackTone("refresh");
+    fetchOrdersFromFirebase();
+  } catch (e) {}
 }
 
 function setupPullToRefresh() {
@@ -977,13 +960,6 @@ function setupPullToRefresh() {
       pullReadyToTrigger = false;
       isPtrRefreshingNow = true;
 
-      userManuallyMuted = false;
-      hasPlayedWelcomeChime = true;
-      unlockAudioCore(false, false, "welcome");
-      setTimeout(function() {
-        playUiFeedbackTone("refresh");
-      }, 30);
-
       if (slotEl) {
         slotEl.classList.add("is-snapping", "is-active", "is-refreshing");
         slotEl.classList.remove("is-ready");
@@ -996,7 +972,7 @@ function setupPullToRefresh() {
         }
       }
 
-      fetchOrdersFromFirebase();
+      triggerKitchenPullRefreshAction();
       ptrSafetyTimer = setTimeout(function() {
         resetPullRefreshVisualAndState();
       }, 520);
@@ -1359,7 +1335,7 @@ function previewVoiceSetting(sampleText) {
   } catch (e) {}
 }
 
-// ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ ====================
+// ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ (สไตล์เดียวกับหน้าร้าน) ====================
 function getOrCreateAudioContext() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
@@ -1367,6 +1343,16 @@ function getOrCreateAudioContext() {
     audioCtx = new AudioContextClass();
   }
   return audioCtx;
+}
+
+function recreateAudioContext() {
+  try {
+    if (audioCtx && typeof audioCtx.close === "function") {
+      audioCtx.close().catch(function() {});
+    }
+  } catch (e) {}
+  audioCtx = null;
+  return getOrCreateAudioContext();
 }
 
 function ensureAudioContextAwake(callback) {
@@ -1470,7 +1456,7 @@ function playActionChimeEffect(effectType) {
   ensureAudioContextAwake(runEffectWithContext);
 }
 
-// เสียงต้อนรับตอนเปิดใช้งานจอครัว: G5 -> E5 -> C5 (ไล่ลงนุ่มนวล พร้อมรับออเดอร์ คนละทิศกับเสียงออเดอร์เข้าและหน้าร้าน)
+// เสียงต้อนรับตอนเปิดใช้งานจอครัว: G5 -> E5 -> C5
 function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
   if (speechVolume <= 0 || !ctx) {
     if (typeof onFinishedCallback === "function") onFinishedCallback();
@@ -1655,6 +1641,8 @@ function unlockAudioCore(playChime, requireRunningState, chimeKind) {
 
 function toggleKitchenSound() {
   if (!soundEnabled) {
+    isUnlockInProgress = false;
+    recreateAudioContext();
     unlockAudioCore(true, false, "welcome");
   } else {
     soundEnabled = false;
@@ -1682,6 +1670,12 @@ document.addEventListener("visibilitychange", function() {
     needsWakeRefresh = true;
     fetchOrdersFromFirebase();
     if (hasDismissedWelcomeOverlay && !userManuallyMuted) {
+      ensureAudioContextAwake(function(ctx) {
+        if (ctx && ctx.state !== "running") {
+          recreateAudioContext();
+          ensureAudioContextAwake(null);
+        }
+      });
       unlockAudioCore(!hasPlayedWelcomeChime, true, "welcome");
     }
     if (keepAwakeMinutes > 0) {
