@@ -526,6 +526,9 @@ function setupPullToRefresh() {
     var dy = curY - ptrTopAnchorY;
 
     if (scrollTop <= 2 && dy > 6) {
+      if (ev.cancelable) {
+        ev.preventDefault();
+      }
       isPullingRefresh = true;
       if (!hasScrolledDownOnce) {
         applyDockVisibility(true);
@@ -565,7 +568,7 @@ function setupPullToRefresh() {
         }
       }
     }
-  }, { passive: true });
+  }, { passive: false });
 
   function handlePullTouchEnd() {
     if (!gestureTracking && !isPullingRefresh) return;
@@ -2326,7 +2329,12 @@ function onCustomerNameInput() {
     return;
   }
   var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-  customCustomerName = inputEl ? inputEl.value : "";
+  var rawVal = inputEl ? inputEl.value : "";
+  if (rawVal.length > 15) {
+    rawVal = rawVal.slice(0, 15);
+    if (inputEl) inputEl.value = rawVal;
+  }
+  customCustomerName = rawVal;
   if (customCustomerName.trim().length > 0 && selectedTable) {
     selectedTable = "";
   }
@@ -4266,7 +4274,12 @@ function addToCart() {
   var orderTypeSuffix = buildOrderTypeSuffix(itemParams);
   var menuLabel = buildMenuBaseLabel(itemParams);
   var detailLabel = buildDetailBaseLabel(itemParams);
-  var noteText = noteInputEl.value.trim() || "-";
+  var rawNote = noteInputEl.value.trim();
+  if (rawNote.length > 60) {
+    rawNote = rawNote.slice(0, 60);
+    noteInputEl.value = rawNote;
+  }
+  var noteText = rawNote || "-";
   var itemSignature = menuLabel + "||" + noteText;
 
   var newItemObj = {
@@ -4829,3 +4842,11 @@ function syncBodyScrollLock() {
   var observer = new MutationObserver(syncBodyScrollLock);
   observer.observe(target, { attributes: true, attributeFilter: ['style'] });
 });
+
+// ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ (ยกเว้นช่องกรอกข้อความ)
+document.addEventListener("contextmenu", function(ev) {
+  if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
+    return;
+  }
+  ev.preventDefault();
+}, { passive: false });
