@@ -2540,7 +2540,6 @@ function fetchOrdersFromFirebase() {
     .then(function(res) { return res.text(); })
     .then(function(rawText) {
       if (rawText === lastOrdersJsonStr) return;
-      lastOrdersJsonStr = rawText;
 
       var data = null;
       try {
@@ -2550,6 +2549,7 @@ function fetchOrdersFromFirebase() {
       }
 
       if (pendingMutationCount > 0 || isClearingDoneOrders || activeItemRevertTimer || activeItemRevertDelayTimer || activeDishCompleteTimer || activeDishDelayTimer) return;
+      lastOrdersJsonStr = rawText;
       var today = getTodayDateKey();
       var list = [];
       var newlyArrivedOrders = [];
@@ -3019,7 +3019,7 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
     '</svg>';
 
   var countSpeakBtnHTML = remainingQtyTotal > 0
-    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems('' + zoneType + '', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
+    ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
         speakerWaveSVG +
         '<span>' + remainingQtyTotal + ' รายการ</span>' +
       '</button>'
@@ -3086,7 +3086,7 @@ function createPaperBillCardElement(ord) {
   var paperBtnText = isDoneCard ? "↩ ย้อนกลับ" : "✓ เสร็จ";
   var paperBtnHTML = isDoneCard
     ? '<button type="button" class="btn-hold-action btn-hold-reopen" ' +
-        'onpointerdown="startHoldAction(this, '' + ord._key + '', 'pending', '' + paperBtnText + '')" ' +
+        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'pending\', \'' + paperBtnText + '\')" ' +
         'onpointerup="cancelHoldAction(false)" ' +
         'onpointerleave="cancelHoldAction(false)" ' +
         'onpointercancel="cancelHoldAction(false)" ' +
@@ -3095,7 +3095,7 @@ function createPaperBillCardElement(ord) {
         '<span class="hold-btn-label">' + paperBtnText + '</span>' +
       '</button>'
     : '<button type="button" class="btn-hold-action btn-hold-complete" ' +
-        'onpointerdown="startHoldAction(this, '' + ord._key + '', 'done', '' + paperBtnText + '')" ' +
+        'onpointerdown="startHoldAction(this, \'' + ord._key + '\', \'done\', \'' + paperBtnText + '\')" ' +
         'onpointerup="cancelHoldAction(false)" ' +
         'onpointerleave="cancelHoldAction(false)" ' +
         'onpointercancel="cancelHoldAction(false)" ' +
@@ -3143,7 +3143,7 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
     var subQtyText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
 
     var holdAttrs = isItemFinished
-      ? ' onpointerdown="startRevertDishHold(this, '' + entry.orderKey + '', ' + entry.itemIndex + ', event)"' +
+      ? ' onpointerdown="startRevertDishHold(this, \'' + entry.orderKey + '\', ' + entry.itemIndex + ', event)"' +
         ' onpointermove="checkRevertDishMove(this, event)"' +
         ' onpointerup="cancelRevertDishHold(false, event)"' +
         ' onpointercancel="cancelRevertDishHold(false, event)"' +
