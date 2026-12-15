@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 15, 15, 30, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 15, 17, 30, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -373,7 +373,7 @@ function setupInstagramHorizontalSwipe() {
 
     var dt = now - lastMoveTime;
     if (dt > 0) {
-      instantVelocityX = (curX - lastMoveX) / dt; // px ต่อ ms (มีเครื่องหมายบอกทิศทาง)
+      instantVelocityX = (curX - lastMoveX) / dt;
       lastMoveX = curX;
       lastMoveTime = now;
     }
@@ -383,7 +383,7 @@ function setupInstagramHorizontalSwipe() {
 
     var vpWidth = refs.viewport.offsetWidth || window.innerWidth || 360;
     var clampedDx = Math.max(-vpWidth, Math.min(vpWidth, dx));
-    var dragRatio = clampedDx / vpWidth; // -1.0 ถึง +1.0
+    var dragRatio = clampedDx / vpWidth;
 
     var newDir = clampedDx < 0 ? -1 : 1;
     if (swipeDragDir !== newDir) {
@@ -424,9 +424,8 @@ function setupInstagramHorizontalSwipe() {
 
     // 1. ค่อยๆ ลากช้าๆ -> ต้องลากเกิน 50% ของหน้าจอถึงจะเปลี่ยนหน้า (ถ้าไม่ถึง 50% จะเด้งกลับหน้าเดิม)
     var passedHalfScreen = Math.abs(dx) >= (vpWidth * 0.5);
-    // 2. สะบัดนิ้วเร็วๆ (Flick) -> ใช้ความเร็วช่วง 80ms สุดท้ายก่อนปล่อยนิ้ว
+    // 2. สะบัดนิ้วเร็วๆ (Flick) -> ใช้ความเร็วช่วง 90ms สุดท้ายก่อนปล่อยนิ้ว
     var isRecentFlick = (Date.now() - lastMoveTime) < 90 && Math.abs(instantVelocityX) > 0.55 && Math.abs(dx) > 36;
-    // ป้องกันกรณีสะบัดย้อนกลับทิศทางตรงข้าม
     var flickMatchesDir = (instantVelocityX < 0 && releaseDir < 0) || (instantVelocityX > 0 && releaseDir > 0);
 
     if (passedHalfScreen || (isRecentFlick && flickMatchesDir)) {
@@ -453,90 +452,6 @@ function setupInstagramHorizontalSwipe() {
           }
         }, 340);
       }
-    }
-  }
-
-  els.viewport.addEventListener("touchend", finishPagerSwipe, { passive: true });
-  els.viewport.addEventListener("touchcancel", finishPagerSwipe, { passive: true });
-}
-
-function setupInstagramHorizontalSwipe() {
-  var els = ensureIgPagerStructure();
-  if (!els || !els.viewport || els.viewport.dataset.swipeBound === "1") return;
-  els.viewport.dataset.swipeBound = "1";
-
-  els.viewport.addEventListener("touchstart", function(ev) {
-    if (document.body.classList.contains("modal-open")) return;
-    if (!ev.touches || ev.touches.length !== 1) return;
-    pagerTouchStartX = ev.touches[0].clientX;
-    pagerTouchStartY = ev.touches[0].clientY;
-    pagerTouchStartTime = Date.now();
-    pagerAxisLock = "";
-    isPagerDragging = false;
-  }, { passive: true });
-
-  els.viewport.addEventListener("touchmove", function(ev) {
-    if (document.body.classList.contains("modal-open")) return;
-    if (!ev.touches || ev.touches.length !== 1) return;
-    if (activeHoldTimer || activeItemRevertTimer || activeDishCompleteTimer || isPullingRefresh) return;
-
-    var curX = ev.touches[0].clientX;
-    var curY = ev.touches[0].clientY;
-    var dx = curX - pagerTouchStartX;
-    var dy = curY - pagerTouchStartY;
-
-    if (!pagerAxisLock) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
-        pagerAxisLock = "x";
-        isPagerDragging = true;
-        cancelCompleteDishHold(false);
-        cancelRevertDishHold(false);
-        els.activePage.classList.remove("is-inactive-collapsed");
-        els.billingPage.classList.remove("is-inactive-collapsed");
-        showBottomDockNow();
-      } else {
-        pagerAxisLock = "y";
-        return;
-      }
-    }
-
-    if (pagerAxisLock !== "x") return;
-
-    var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
-    var basePercent = currentFilter === "billing" ? -50 : 0;
-    var dragPercent = (dx / vpWidth) * 50;
-    var nextPercent = Math.max(-50, Math.min(0, basePercent + dragPercent));
-
-    setIgPagerTrackPercent(nextPercent, false);
-  }, { passive: true });
-
-  function finishPagerSwipe(ev) {
-    if (!isPagerDragging) {
-      pagerAxisLock = "";
-      return;
-    }
-    isPagerDragging = false;
-    pagerAxisLock = "";
-
-    var endX = (ev && ev.changedTouches && ev.changedTouches[0])
-      ? ev.changedTouches[0].clientX
-      : pagerTouchStartX;
-    var dx = endX - pagerTouchStartX;
-    var elapsedMs = Math.max(1, Date.now() - pagerTouchStartTime);
-    var velocity = Math.abs(dx) / elapsedMs;
-    var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
-    var passedThreshold = Math.abs(dx) > (vpWidth * 0.22) || (velocity > 0.42 && Math.abs(dx) > 28);
-
-    if (passedThreshold) {
-      if (currentFilter === "active") {
-        switchToFilterPage("billing", true);
-      } else {
-        switchToFilterPage("active", true);
-      }
-    } else {
-      updatePagerCollapsedState(currentFilter);
-      setIgPagerTrackPercent(currentFilter === "billing" ? -50 : 0, true);
     }
   }
 
@@ -3630,6 +3545,7 @@ setInterval(function() {
     fetchOrdersFromFirebase();
   }
 }, 3000);
+
 // ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ
 document.addEventListener("contextmenu", function(ev) {
   if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
