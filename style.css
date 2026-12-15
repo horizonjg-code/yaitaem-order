@@ -41,7 +41,13 @@
   --border: #f3d5e4;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 
 html, body {
   overflow-x: hidden;
@@ -424,6 +430,9 @@ input[type="text"], input[type="password"], textarea {
   border: 1.5px solid var(--border); border-radius: var(--radius-md); 
   font-size: 16px; background: var(--surface-alt); color: var(--text-primary);
   transition: all 0.2s ease; font-family: inherit;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
 }
 input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   outline: none; background: var(--surface); border-color: var(--accent-dark);
@@ -2149,6 +2158,7 @@ input[type="text"].note-compact::placeholder {
   padding: 2px 9px;
   border-radius: 999px;
 }
+
 /* ==================== ปรับปุ่มลำโพงและปุ่มตั้งค่าหน้าเมนูให้เหมือนจอครัว ==================== */
 .header-corner-actions,
 .shop-header-actions {
