@@ -778,52 +778,84 @@ h1 {
   display: none !important;
 }
 
-/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram ==================== */
+/* ==================== ระบบปัดซ้าย-ขวาต่อเนื่องแบบ Instagram (เลื่อนวนได้ทั้ง 2 ทาง) ==================== */
 .orders-grid {
   width: 100%;
   overflow-anchor: none;
 }
 
 .ig-pager-viewport {
+  position: relative;
   width: 100%;
   overflow: hidden;
   touch-action: pan-y;
 }
 
 .ig-pager-track {
+  position: relative;
+  width: 100%;
+  min-height: 60vh;
+}
+
+.ig-pager-page {
+  width: 100%;
   display: flex;
-  align-items: flex-start;
-  width: 200%;
+  flex-direction: column;
+  gap: 18px;
+  background: var(--bg);
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* หน้าหลักที่แสดงอยู่ปัจจุบัน */
+.ig-pager-page.is-current-page {
+  position: relative;
+  z-index: 2;
   transform: translate3d(0%, 0, 0);
   -webkit-transform: translate3d(0%, 0, 0);
 }
 
-.ig-pager-track.is-animating {
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-  -webkit-transition: -webkit-transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ig-pager-page {
-  width: 50%;
-  flex: 0 0 50%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.ig-pager-page.is-inactive-collapsed {
-  max-height: 75vh;
+/* อีกหน้าที่ซ่อนรอหรือกำลังถูกลากเข้ามาประกบข้างๆ */
+.ig-pager-page.is-standby-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  max-height: 82vh;
   overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(100%, 0, 0);
+  -webkit-transform: translate3d(100%, 0, 0);
 }
 
-.ig-pager-page-left {
-  padding-right: 6px;
+.ig-pager-page.is-standby-page.is-peeking {
+  opacity: 1;
+  z-index: 3;
 }
 
-.ig-pager-page-right {
-  padding-left: 6px;
+/* เส้นขอบคั่นตรงกลางระหว่าง 2 หน้าเวลาลากนิ้วเหมือน Instagram */
+.ig-pager-page.is-peeking::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 6px;
+  background: #d5d9e0;
+  pointer-events: none;
+}
+
+.ig-pager-page.is-peeking-from-left::before {
+  left: auto;
+  right: -6px;
+}
+
+.ig-pager-page.is-animating {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transition: -webkit-transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (orientation: landscape) and (min-width: 640px), (min-width: 820px) {
