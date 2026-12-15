@@ -1129,10 +1129,24 @@ function syncAdminConfigToFirebase() {
   }).catch(function() {});
 }
 
+function updateStoreLiveDotUI(isConnected) {
+  var dot = document.getElementById("storeLiveDot");
+  if (!dot) return;
+  dot.classList.toggle("is-offline", !isConnected);
+  dot.setAttribute("title", isConnected ? "เชื่อมต่อจอครัวเรียลไทม์แล้ว" : "ขาดการเชื่อมต่อจอครัว");
+}
+
 function syncAdminConfigFromFirebase() {
-  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
+  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) {
+    updateStoreLiveDotUI(false);
+    return;
+  }
   fetch(FIREBASE_DB_URL + "/settings.json?t=" + Date.now())
-    .then(function(res) { return res.json(); })
+    .then(function(res) {
+      if (!res.ok) throw new Error("offline");
+      updateStoreLiveDotUI(true);
+      return res.json();
+    })
     .then(function(remoteCfg) {
       if (remoteCfg && typeof remoteCfg === "object") {
         var remoteUpdated = Number(remoteCfg.updatedAt) || 0;
@@ -1141,29 +1155,8 @@ function syncAdminConfigFromFirebase() {
         }
       }
     })
-    .catch(function() {});
-}
-
-function checkKitchenFirebaseStatus() {
-  var dot = document.getElementById('kitchenStatusDot');
-  var hint = document.getElementById('adminKitchenConnHint');
-  if (!hint) return;
-  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) {
-    if (dot) dot.classList.add('is-offline');
-    hint.innerHTML = '<span class="kitchen-status-dot is-offline"></span>ไม่ได้ตั้งค่าลิงก์ Firebase';
-    return;
-  }
-  hint.innerHTML = '<span class="kitchen-status-dot"></span>กำลังตรวจสอบการเชื่อมต่อจอครัว...';
-  fetch(FIREBASE_DB_URL + "/.json?shallow=true")
-    .then(function(res) {
-      if (res.ok) {
-        hint.innerHTML = '<span class="kitchen-status-dot"></span>เชื่อมต่อจอครัวเรียลไทม์แล้ว';
-      } else {
-        hint.innerHTML = '<span class="kitchen-status-dot is-offline"></span>เชื่อมต่อจอครัวขัดข้อง (' + res.status + ')';
-      }
-    })
     .catch(function() {
-      hint.innerHTML = '<span class="kitchen-status-dot is-offline"></span>ไม่สามารถเชื่อมต่อจอครัวได้';
+      updateStoreLiveDotUI(false);
     });
 }
 
