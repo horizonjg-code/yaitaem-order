@@ -48,17 +48,19 @@ messaging.onBackgroundMessage(function(payload) {
     var hasActiveForegroundPage = false;
 
     for (var i = 0; i < clientList.length; i++) {
-      var client = clientList[i];
-      var isFocusedOrVisible = (client.visibilityState === "visible") || Boolean(client.focused);
-      if (isFocusedOrVisible) {
-        hasActiveForegroundPage = true;
-      }
-      client.postMessage({
-        type: "PLAY_KITCHEN_CHIME",
-        customer: data.customer || "",
-        totalQty: data.totalQty || ""
-      });
-    }
+  var client = clientList[i];
+  if (client.url.indexOf("kitchen.html") === -1) continue; // เพิ่มบรรทัดนี้
+
+  var isFocusedOrVisible = (client.visibilityState === "visible") || Boolean(client.focused);
+  if (isFocusedOrVisible) {
+    hasActiveForegroundPage = true;
+  }
+  client.postMessage({
+    type: "PLAY_KITCHEN_CHIME",
+    customer: data.customer || "",
+    totalQty: data.totalQty || ""
+  });
+}
 
     var isRecentlyActiveState = (Date.now() - lastKnownAppState.updatedAt) < 12000 &&
       (lastKnownAppState.isVisible || lastKnownAppState.isSpeakingOrChiming);
