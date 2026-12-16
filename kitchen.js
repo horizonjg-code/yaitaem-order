@@ -775,7 +775,6 @@ if (firebaseMessagingInstance) {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", function(event) {
     if (event.data && event.data.type === "PLAY_KITCHEN_CHIME") {
-      unlockAudioCore(true, false, "order");
       fetchOrdersFromFirebase();
     }
   });
