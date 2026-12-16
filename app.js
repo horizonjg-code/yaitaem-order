@@ -35,6 +35,7 @@ var currentCategory = "all";
 var selectedMenuObj = null;
 var lastClosedMenuName = "";
 var editingCartIndex = -1;
+var returnToCartAfterEdit = false;
 var currentQty = 1;
 var cartItems = [];
 var orderedItems = [];
@@ -884,7 +885,6 @@ function isKaicheekActiveToday() {
 
   if (adminConfig.kaicheekOverride === true) return true;
   if (adminConfig.kaicheekOverride === false) return false;
-  if (adminConfig.disabledMenus["noodle-kaicheek"]) return false;
 
   if (Array.isArray(kaicheekMenu.allowedDays) && kaicheekMenu.allowedDays.length > 0) {
     var todayDow = new Date().getDay();
@@ -1259,9 +1259,16 @@ function syncAdminConfigToFirebase() {
 
 function updateStoreLiveDotUI(isConnected) {
   var dot = document.getElementById("storeLiveDot");
-  if (!dot) return;
-  dot.classList.toggle("is-offline", !isConnected);
-  dot.setAttribute("title", isConnected ? "เชื่อมต่อจอครัวเรียลไทม์แล้ว" : "ขาดการเชื่อมต่อจอครัว");
+  if (dot) {
+    dot.classList.toggle("is-offline", !isConnected);
+    dot.setAttribute("title", isConnected ? "เชื่อมต่อจอครัวเรียลไทม์แล้ว" : "ขาดการเชื่อมต่อจอครัว");
+  }
+  var adminConnHint = document.getElementById("adminKitchenConnHint");
+  if (adminConnHint) {
+    adminConnHint.innerHTML =
+      '<span class="kitchen-status-dot' + (!isConnected ? ' is-offline' : '') + '" id="kitchenStatusDot"></span>' +
+      (isConnected ? 'เชื่อมต่อจอครัวเรียลไทม์แล้ว' : 'ขาดการเชื่อมต่อจอครัว');
+  }
 }
 
 function syncAdminConfigFromFirebase() {
@@ -1769,8 +1776,6 @@ function onAdminShopSwitchChange(isOpenChecked) {
     action: "save_admin_config",
     adminConfig: adminConfig
   }, 15000).catch(function() {});
-
-  setAdminSaveButtonDirty(false);
 }
 
 function updateAdminScheduleSwitchUI() {
@@ -1878,8 +1883,6 @@ function onAdminTelegramSwitchChange(isChecked) {
     action: "save_admin_config",
     adminConfig: adminConfig
   }, 15000).catch(function() {});
-
-  setAdminSaveButtonDirty(false);
 }
 
 function updateAdminIngredientGroupCountLabel() {
@@ -1901,7 +1904,7 @@ function updateAdminKaicheekVisibilityInModal(kaicheekActive) {
   for (var i = 0; i < ingChips.length; i++) {
     var inp = ingChips[i].querySelector('input');
     var ids = inp ? (inp.getAttribute('data-ing-ids') || '') : '';
-    if (ids === 'neuapuey') {
+    if (ids === 'neuapuey' || ids === 'neuasod') {
       ingChips[i].style.display = 'inline-flex';
       ingChips[i].classList.toggle('is-kaicheek-dimmed', Boolean(kaicheekActive));
       if (inp) inp.disabled = Boolean(kaicheekActive);
@@ -1912,7 +1915,7 @@ function updateAdminKaicheekVisibilityInModal(kaicheekActive) {
   for (var j = 0; j < menuChips.length; j++) {
     var mInp = menuChips[j].querySelector('input');
     var ingId = mInp ? (mInp.getAttribute('data-ing-id') || '') : '';
-    if (ingId === 'neuapuey') {
+    if (ingId === 'neuapuey' || ingId === 'neuasod') {
       menuChips[j].style.display = 'inline-flex';
       menuChips[j].classList.toggle('is-kaicheek-dimmed', Boolean(kaicheekActive));
       if (mInp) mInp.disabled = Boolean(kaicheekActive);
@@ -2316,6 +2319,7 @@ function saveAdminSettings() {
   applyShopClosedUI();
   setAdminSaveButtonDirty(false);
 }
+
 function getDefaultKaicheekTodayFlag() {
   var kaicheekMenu = null;
   for (var i = 0; i < MENU_LIST.length; i++) {
@@ -3634,7 +3638,7 @@ function renderIngredientOptions(menuObj) {
     return;
   }
 
-  titleEl.innerText = "เลือกวัตถุดิบ";
+  titleEl.innerText = menuObj.ingredientTitle || "เลือกวัตถุดิบ";
 
   container.innerHTML = "";
   container.classList.remove('ingredient-grid-2', 'ingredient-grid-3');
@@ -4063,6 +4067,11 @@ function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }
+
+  if (returnToCartAfterEdit) {
+    returnToCartAfterEdit = false;
+    openCartFocusView();
+  }
 }
 
 function jumpToCartBox() {
@@ -4176,6 +4185,7 @@ function editCartItem(index, ev) {
   }
 
   editingCartIndex = index;
+  returnToCartAfterEdit = true;
   openMenuCustomization(targetObj, true);
 
   var opts = item.options || {};
@@ -5040,7 +5050,7 @@ function confirmAndSubmitOrder() {
     for (var h = 0; h < orderedItems.length; h++) {
       var hDate = orderedItems[h].orderDate || todayKey;
       var hSig = orderedItems[h].signature || ((orderedItems[h].menuLabel || orderedItems[h].menu) + "||" + orderedItems[h].note);
-      if (hDate === todayKey && orderedItems[h].customer === customer && hSig === sig) {
+      if (hDate === todayKey && orderedItems[h].customer === customer && hSig === sig && orderedItems[h].syncStatus === "done") {
         existingHistIdx = h;
         break;
       }
