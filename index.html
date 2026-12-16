@@ -12,7 +12,7 @@
   <title>ร้านยายแต้ม</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="style.css?v=107">
 </head>
 <body>
   <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
@@ -80,7 +80,7 @@
       <div id="promoDots" class="promo-dots"></div>
     </div>
 
-    <!-- ป้ายแสดงเลขโต๊ะอัตโนมัติ (แสดงเฉพาะตอนสแกน QR โต๊ะ และเปิดล็อกตาม QR) -->
+    <!-- ป้ายแสดงเลขโต๊ะอัตโนมัติ (แสดงเฉพาะตอนสแกน QR โต๊ะ ?table=1..6) -->
     <div id="qrTableBadgeWrap" style="display: none;">
       <div class="qr-table-pill-bar">
         <span>📍 สั่งอาหารสำหรับ: <strong id="qrTableBadgeText">โต๊ะ 1</strong></span>
@@ -405,20 +405,20 @@
           </div>
         </div>
 
-        <!-- 1.5 โหมดสแกน QR Code (ล็อกโต๊ะ / ซื้อกลับบ้าน) -->
+        <!-- 1.5 เปิด/ปิด ปุ่มเลือกโต๊ะ 1-6 บนลิงก์หลัก + คัดลอกลิงก์ QR -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">โหมดสแกน QR Code</div>
-              <div class="sub-hint" id="adminCustomerInputHint">ปิดอยู่ (ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเองได้)</div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">ปุ่มเลือกโต๊ะ 1-6 (บนลิงก์หลัก)</div>
+              <div class="sub-hint" id="adminCustomerInputHint">เปิดอยู่ (ลิงก์หลักเลือกโต๊ะ 1-6 หรือพิมพ์ชื่อได้)</div>
             </div>
-            <label class="admin-switch" aria-label="โหมดสแกน QR Code">
-              <input type="checkbox" id="adminQrLockSwitch" onchange="onAdminQrLockSwitchChange(this.checked)">
+            <label class="admin-switch" aria-label="ปุ่มเลือกโต๊ะบนลิงก์หลัก">
+              <input type="checkbox" id="adminQrLockSwitch" checked onchange="onAdminQrLockSwitchChange(this.checked)">
               <span class="admin-switch-slider"></span>
             </label>
           </div>
 
-          <div id="adminQrLinksBox" class="admin-qr-links-box" style="display: none;">
+          <div id="adminQrLinksBox" class="admin-qr-links-box" style="display: flex;">
             <div class="admin-qr-links-title">แตะเพื่อคัดลอกลิงก์ไปทำ QR Code:</div>
             <div class="admin-qr-btn-grid">
               <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('1')">โต๊ะ 1</button>
@@ -427,7 +427,7 @@
               <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('4')">โต๊ะ 4</button>
               <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('5')">โต๊ะ 5</button>
               <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('6')">โต๊ะ 6</button>
-              <button type="button" class="btn-copy-qr is-takeaway" onclick="copyQrLinkForTarget('takeaway')">🛍️ ลิงก์ QR ซื้อกลับบ้าน (พิมพ์ชื่ออย่างเดียว)</button>
+              <button type="button" class="btn-copy-qr is-takeaway" onclick="copyQrLinkForTarget('main')">🏠 ลิงก์หลัก (หน้าร้าน / ซื้อกลับบ้าน)</button>
             </div>
             <div id="adminQrCopyToast" class="admin-qr-copy-toast" style="display: none;"></div>
           </div>
@@ -542,7 +542,7 @@
     </div>
   </div>
 
-  <script src="menu-data.js?v=106"></script>
-  <script src="app.js?v=106"></script>
+  <script src="menu-data.js?v=107"></script>
+  <script src="app.js?v=107"></script>
 </body>
 </html>
