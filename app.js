@@ -1286,7 +1286,7 @@ function syncAdminConfigFromFirebase() {
     updateStoreLiveDotUI(false);
     return;
   }
-  fetch(FIREBASE_DB_URL + "/settings.json?t=" + Date.now())
+  fetch(FIREBASE_DB_URL + "/settings.json?t=" + Date.now(), { cache: "no-store" })
     .then(function(res) {
       if (!res.ok) throw new Error("offline");
       updateStoreLiveDotUI(true);
@@ -1294,10 +1294,7 @@ function syncAdminConfigFromFirebase() {
     })
     .then(function(remoteCfg) {
       if (remoteCfg && typeof remoteCfg === "object") {
-        var remoteUpdated = Number(remoteCfg.updatedAt) || 0;
-        if (remoteUpdated >= (Number(adminConfig.updatedAt) || 0)) {
-          applyAdminConfigObject(remoteCfg, true);
-        }
+        applyAdminConfigObject(remoteCfg, true);
       }
       applyShopClosedUI();
     })
@@ -1507,19 +1504,6 @@ function sendRandomTestOrdersToKitchen() {
 
 function syncAdminConfigFromServer() {
   syncAdminConfigFromFirebase();
-  fetch(SCRIPT_URL + "?action=get_admin_config&t=" + Date.now())
-    .then(function(res) { return res.json(); })
-    .then(function(result) {
-      if (!result) return;
-      var remoteCfg = result.adminConfig || result.config || (typeof result.shopClosed !== "undefined" ? result : null);
-      if (remoteCfg && typeof remoteCfg === "object") {
-        var remoteUpdated = Number(remoteCfg.updatedAt) || 0;
-        if (remoteUpdated >= (Number(adminConfig.updatedAt) || 0)) {
-          applyAdminConfigObject(remoteCfg, true);
-        }
-      }
-    })
-    .catch(function() {});
 }
 
 function startAdminConfigPolling() {
