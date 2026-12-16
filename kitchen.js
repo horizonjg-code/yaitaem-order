@@ -246,11 +246,13 @@ function resetPagerPagesInstant(activeKey) {
   var refs = getPagerPageRefs(activeKey);
   if (!refs || !refs.curEl || !refs.otherEl) return;
 
-  refs.curEl.className = "ig-pager-page " + (activeKey === "billing" ? "ig-pager-page-right" : "ig-pager-page-left") + " is-current-page";
+  refs.curEl.classList.remove("is-standby-page", "is-peeking", "is-peeking-from-left", "is-animating");
+  refs.curEl.classList.add("is-current-page");
   refs.curEl.style.transform = "translate3d(0%, 0, 0)";
   refs.curEl.style.webkitTransform = "translate3d(0%, 0, 0)";
 
-  refs.otherEl.className = "ig-pager-page " + (activeKey === "billing" ? "ig-pager-page-left" : "ig-pager-page-right") + " is-standby-page";
+  refs.otherEl.classList.remove("is-current-page", "is-peeking", "is-peeking-from-left", "is-animating");
+  refs.otherEl.classList.add("is-standby-page");
   refs.otherEl.style.transform = "translate3d(100%, 0, 0)";
   refs.otherEl.style.webkitTransform = "translate3d(100%, 0, 0)";
 
