@@ -1130,10 +1130,9 @@ function updateCustomerSectionVisibility() {
     return;
   }
 
-  // กรณีแอดมินเปิด "ล็อกโต๊ะ / กลับบ้านตาม QR Code"
+  // กรณีแอดมินเปิดสวิตช์ "โหมดสแกน QR Code"
   if (adminConfig.hideCustomerInput) {
     if (qrScanMode === "table" && qrLockedTable) {
-      // โหมดโต๊ะ: ซ่อนทั้งปุ่มเลือกโต๊ะและช่องพิมพ์ชื่อ แสดงป้ายเลขโต๊ะอย่างเดียว
       if (customerSec) customerSec.style.display = 'none';
       if (qrBadgeWrap) {
         if (qrBadgeText) qrBadgeText.innerText = qrLockedTable;
@@ -1143,7 +1142,6 @@ function updateCustomerSectionVisibility() {
     }
 
     if (qrScanMode === "takeaway") {
-      // โหมดกลับบ้าน: ซ่อนปุ่มโต๊ะ 1-6 เหลือแต่ช่องพิมพ์ชื่ออย่างเดียว
       if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
       if (customerSec) customerSec.style.display = 'block';
       if (tableWrap) tableWrap.style.display = 'none';
@@ -1153,7 +1151,6 @@ function updateCustomerSectionVisibility() {
       return;
     }
 
-    // กรณีเปิดล็อกตาม QR แต่เข้าเว็บตรงโดยไม่ผ่าน QR -> แสดงช่องพิมพ์ชื่ออย่างเดียว
     if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
     if (customerSec) customerSec.style.display = 'block';
     if (tableWrap) tableWrap.style.display = 'none';
@@ -1163,7 +1160,7 @@ function updateCustomerSectionVisibility() {
     return;
   }
 
-  // โหมดปกติ (ปิดล็อกตาม QR): แสดงทั้งปุ่มโต๊ะ 1-6 และช่องพิมพ์ชื่อครบ
+  // โหมดปกติ (ปิดสวิตช์โหมดสแกน QR Code)
   if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
   if (customerSec) customerSec.style.display = 'block';
   if (tableWrap) tableWrap.style.display = 'block';
@@ -1312,6 +1309,7 @@ function syncAdminConfigFromFirebase() {
 function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
+
 // ==================== ระบบสุ่มออเดอร์ทดสอบ ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
@@ -1774,23 +1772,22 @@ function closeAdminLoginModal() {
   if (modal) modal.style.display = 'none';
 }
 
-function updateAdminShopToggleUI() {
-  var btn = document.getElementById('adminShopToggleBtn');
+// ==================== ควบคุมแถบสไลด์ Toggle Switch ในตั้งค่าร้าน ====================
+function updateAdminShopSwitchUI() {
+  var sw = document.getElementById('adminShopOpenSwitch');
   var hint = document.getElementById('adminShopStatusHint');
-  if (draftAdminState.shopClosed) {
-    btn.innerText = "ปิดร้านชั่วคราว";
-    btn.className = "admin-toggle-btn is-closed";
-    hint.innerText = "ลูกค้าจะไม่สามารถกดสั่งอาหารได้ชั่วคราว";
-  } else {
-    btn.innerText = "เปิดร้านอยู่";
-    btn.className = "admin-toggle-btn is-open";
-    hint.innerText = "ร้านเปิดรับออเดอร์ตามปกติ";
+  var isOpen = !draftAdminState.shopClosed;
+  if (sw) sw.checked = isOpen;
+  if (hint) {
+    hint.innerText = isOpen
+      ? "เปิดรับออเดอร์ตามปกติ"
+      : "ปิดร้านชั่วคราว (ลูกค้าจะสั่งอาหารไม่ได้)";
   }
 }
 
-function toggleAdminShopClosed() {
-  draftAdminState.shopClosed = !draftAdminState.shopClosed;
-  updateAdminShopToggleUI();
+function onAdminShopSwitchChange(isOpenChecked) {
+  draftAdminState.shopClosed = !Boolean(isOpenChecked);
+  updateAdminShopSwitchUI();
 
   var reasonVal = document.getElementById('adminClosedReasonInput').value.trim();
   adminConfig.closedReason = reasonVal || DEFAULT_CLOSED_REASON;
@@ -1809,71 +1806,108 @@ function toggleAdminShopClosed() {
   setAdminSaveButtonDirty(false);
 }
 
-function updateAdminScheduleUI() {
-  var btn = document.getElementById('adminScheduleToggleBtn');
+function updateAdminScheduleSwitchUI() {
+  var sw = document.getElementById('adminScheduleSwitch');
   var hint = document.getElementById('adminScheduleHint');
   var timeRow = document.getElementById('adminScheduleTimeRow');
-  if (!btn || !hint || !timeRow) return;
+  var isEnabled = Boolean(draftAdminState.autoScheduleEnabled);
 
-  if (draftAdminState.autoScheduleEnabled) {
-    btn.innerText = "เปิดใช้งาน";
-    btn.className = "admin-toggle-btn is-open";
-    hint.innerText = "เปิด-ปิดรับออเดอร์อัตโนมัติตามช่วงเวลาที่ตั้งไว้";
-    timeRow.style.display = "flex";
-  } else {
-    btn.innerText = "ปิดใช้งาน";
-    btn.className = "admin-toggle-btn is-closed";
-    hint.innerText = "ปิดใช้งาน (ควบคุมเปิด-ปิดด้วยตนเอง)";
-    timeRow.style.display = "none";
+  if (sw) sw.checked = isEnabled;
+  if (hint) {
+    hint.innerText = isEnabled
+      ? "เปิดอยู่ (เปิด-ปิดร้านอัตโนมัติตามช่วงเวลา)"
+      : "ปิดอยู่ (ควบคุมเปิด-ปิดด้วยตนเอง)";
+  }
+  if (timeRow) {
+    timeRow.style.display = isEnabled ? "flex" : "none";
   }
 }
 
-function toggleAdminAutoSchedule() {
-  draftAdminState.autoScheduleEnabled = !draftAdminState.autoScheduleEnabled;
-  updateAdminScheduleUI();
+function onAdminScheduleSwitchChange(isChecked) {
+  draftAdminState.autoScheduleEnabled = Boolean(isChecked);
+  updateAdminScheduleSwitchUI();
   markAdminSettingsDirty();
 }
 
-function updateAdminHideCustomerUI() {
-  var btn = document.getElementById('adminCustomerInputToggleBtn');
+function updateAdminQrLockSwitchUI() {
+  var sw = document.getElementById('adminQrLockSwitch');
   var hint = document.getElementById('adminCustomerInputHint');
-  if (!btn || !hint) return;
+  var linksBox = document.getElementById('adminQrLinksBox');
+  var toastEl = document.getElementById('adminQrCopyToast');
+  var isEnabled = Boolean(draftAdminState.hideCustomerInput);
 
-  if (draftAdminState.hideCustomerInput) {
-    btn.innerText = "เปิดใช้งาน";
-    btn.className = "admin-toggle-btn is-open";
-    hint.innerText = "QR โต๊ะซ่อนช่องพิมพ์ชื่อ · QR กลับบ้านซ่อนปุ่มเลือกโต๊ะ";
-  } else {
-    btn.innerText = "ปิดใช้งาน";
-    btn.className = "admin-toggle-btn is-closed";
-    hint.innerText = "ปิดใช้งาน (แสดงทั้งปุ่มโต๊ะและช่องพิมพ์ชื่อ)";
+  if (sw) sw.checked = isEnabled;
+  if (hint) {
+    hint.innerText = isEnabled
+      ? "เปิดอยู่ (QR โต๊ะซ่อนพิมพ์ชื่อ · QR กลับบ้านซ่อนปุ่มโต๊ะ)"
+      : "ปิดอยู่ (ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเองได้)";
+  }
+  if (linksBox) {
+    linksBox.style.display = isEnabled ? "flex" : "none";
+  }
+  if (!isEnabled && toastEl) {
+    toastEl.style.display = "none";
   }
 }
 
-function toggleAdminHideCustomerInput() {
-  draftAdminState.hideCustomerInput = !draftAdminState.hideCustomerInput;
-  updateAdminHideCustomerUI();
+function onAdminQrLockSwitchChange(isChecked) {
+  draftAdminState.hideCustomerInput = Boolean(isChecked);
+  updateAdminQrLockSwitchUI();
   markAdminSettingsDirty();
 }
 
-function updateAdminTelegramToggleUI() {
-  var btn = document.getElementById('adminTelegramToggleBtn');
-  var hint = document.getElementById('adminTelegramStatusHint');
-  if (!btn || !hint) return;
-  if (draftAdminState.telegramEnabled) {
-    btn.innerText = "เปิดเชื่อมต่อ";
-    btn.className = "admin-toggle-btn is-open";
-    hint.innerText = "ส่งแจ้งเตือนออเดอร์เข้า Telegram ตามปกติ";
+function copyQrLinkForTarget(targetVal) {
+  var baseUrl = window.location.origin + window.location.pathname;
+  var fullUrl = targetVal === "takeaway"
+    ? (baseUrl + "?mode=takeaway")
+    : (baseUrl + "?table=" + encodeURIComponent(targetVal));
+  var labelText = targetVal === "takeaway" ? "ลิงก์ซื้อกลับบ้าน" : ("ลิงก์โต๊ะ " + targetVal);
+
+  var toastEl = document.getElementById('adminQrCopyToast');
+  function showCopiedMsg() {
+    if (!toastEl) return;
+    toastEl.style.display = "block";
+    toastEl.innerText = "✓ คัดลอก" + labelText + "แล้ว: " + fullUrl;
+  }
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(fullUrl).then(showCopiedMsg).catch(function() {
+      fallbackCopyText(fullUrl, showCopiedMsg);
+    });
   } else {
-    btn.innerText = "ปิดเชื่อมต่อ";
-    btn.className = "admin-toggle-btn is-closed";
-    hint.innerText = "งดส่งข้อความแจ้งเตือนเข้า Telegram ชั่วคราว";
+    fallbackCopyText(fullUrl, showCopiedMsg);
   }
 }
 
-function toggleAdminTelegram() {
-  draftAdminState.telegramEnabled = !draftAdminState.telegramEnabled;
-  updateAdminTelegramToggleUI();
+function fallbackCopyText(text, onSuccess) {
+  try {
+    var temp = document.createElement("textarea");
+    temp.value = text;
+    temp.style.position = "fixed";
+    temp.style.opacity = "0";
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand("copy");
+    document.body.removeChild(temp);
+    if (typeof onSuccess === "function") onSuccess();
+  } catch (e) {}
+}
+
+function updateAdminTelegramSwitchUI() {
+  var sw = document.getElementById('adminTelegramSwitch');
+  var hint = document.getElementById('adminTelegramStatusHint');
+  var isEnabled = Boolean(draftAdminState.telegramEnabled);
+  if (sw) sw.checked = isEnabled;
+  if (hint) {
+    hint.innerText = isEnabled
+      ? "ส่งแจ้งเตือนออเดอร์เข้า Telegram ตามปกติ"
+      : "งดส่งข้อความแจ้งเตือนเข้า Telegram ชั่วคราว";
+  }
+}
+
+function onAdminTelegramSwitchChange(isChecked) {
+  draftAdminState.telegramEnabled = Boolean(isChecked);
+  updateAdminTelegramSwitchUI();
 
   adminConfig.telegramEnabled = Boolean(draftAdminState.telegramEnabled);
   adminConfig.updatedAt = Date.now();
@@ -2053,10 +2087,10 @@ function openAdminPanelModal() {
   draftAdminState.appTheme = STORE_THEME_META[adminConfig.appTheme] ? adminConfig.appTheme : "green";
   draftAdminState.kaicheekOverride = adminConfig.kaicheekOverride;
 
-  updateAdminShopToggleUI();
-  updateAdminScheduleUI();
-  updateAdminHideCustomerUI();
-  updateAdminTelegramToggleUI();
+  updateAdminShopSwitchUI();
+  updateAdminScheduleSwitchUI();
+  updateAdminQrLockSwitchUI();
+  updateAdminTelegramSwitchUI();
   updateAdminThemeSelectorUI(draftAdminState.appTheme);
   if (typeof checkKitchenFirebaseStatus === "function") {
     checkKitchenFirebaseStatus();
@@ -2068,6 +2102,11 @@ function openAdminPanelModal() {
   if (fbEl) {
     fbEl.style.display = "none";
     fbEl.innerText = "";
+  }
+
+  var toastEl = document.getElementById('adminQrCopyToast');
+  if (toastEl) {
+    toastEl.style.display = "none";
   }
 
   var verBadge = document.getElementById('customerAppVersionBadge');
@@ -4119,7 +4158,7 @@ function openMenuCustomization(targetObj, isEditMode) {
   renderToppingOptions();
   syncMenuSpecificCard();
 
-  // เลือก "รูปแบบการสั่ง" ให้อัตโนมัติตาม QR Code ที่สแกนเข้ามา (แต่ลูกค้ายังกดเปลี่ยนใจได้)
+  // เลือก "รูปแบบการสั่ง" ให้อัตโนมัติตาม QR Code ที่สแกนเข้ามา (ลูกค้ายังกดเปลี่ยนใจได้)
   if (!isEditMode) {
     var defaultOrderType = "";
     if (qrScanMode === "takeaway") {
