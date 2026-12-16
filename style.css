@@ -1627,6 +1627,10 @@ input[type="text"].note-compact::placeholder {
   color: #d93025;
   cursor: pointer;
 }
+.sync-status.sending {
+  background: #fef3c7;
+  color: #b45309;
+}
 
 /* กล่องแจ้งเตือน & ป๊อปอัปยืนยัน & ป๊อปอัปหลังบ้าน */
 .thai-modal-backdrop {
@@ -2407,4 +2411,5 @@ input[type="text"].note-compact::placeholder {
   font-weight: 700;
   color: #15803d;
   text-align: center;
+  word-break: break-all;
 }
