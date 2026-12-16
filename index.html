@@ -12,7 +12,7 @@
   <title>ร้านยายแต้ม</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=104">
 </head>
 <body>
   <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
@@ -78,6 +78,13 @@
     <div id="promoCarousel" class="promo-carousel">
       <div id="promoTrack" class="promo-track"></div>
       <div id="promoDots" class="promo-dots"></div>
+    </div>
+
+    <!-- ป้ายแสดงเลขโต๊ะอัตโนมัติ (แสดงเฉพาะตอนสแกน QR ?table=... และแอดมินตั้งซ่อนช่องกรอกชื่อไว้) -->
+    <div id="qrTableBadgeWrap" style="display: none;">
+      <div class="qr-table-pill-bar">
+        <span>📍 สั่งอาหารสำหรับ: <strong id="qrTableBadgeText">โต๊ะ 1</strong></span>
+      </div>
     </div>
 
     <!-- โซนเลือกโต๊ะ 1-6 + ช่องพิมพ์ชื่อ (เลือกได้อย่างใดอย่างหนึ่ง) -->
@@ -356,7 +363,7 @@
       </div>
 
       <div class="admin-scroll-body">
-        <!-- 1. เปิด/ปิดร้านชั่วคราว -->
+        <!-- 1. เปิด/ปิดร้านชั่วคราว + ตั้งเวลาเปิด-ปิดอัตโนมัติ -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
@@ -367,6 +374,37 @@
           </div>
           <div style="margin-top:8px;">
             <input type="text" id="adminClosedReasonInput" class="admin-menu-name-input" placeholder="ขออภัยในความไม่สะดวก ร้านปิดรับออเดอร์ชั่วคราว" oninput="markAdminSettingsDirty()">
+          </div>
+
+          <div class="admin-sub-divider"></div>
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">ตั้งเวลาเปิด-ปิดอัตโนมัติ</div>
+              <div class="sub-hint" id="adminScheduleHint">ปิดใช้งาน (ควบคุมเปิด-ปิดด้วยตนเอง)</div>
+            </div>
+            <button type="button" id="adminScheduleToggleBtn" class="admin-toggle-btn is-closed" onclick="toggleAdminAutoSchedule()">ปิดใช้งาน</button>
+          </div>
+          <div id="adminScheduleTimeRow" class="admin-time-range-row" style="display: none;">
+            <div class="admin-time-box">
+              <label for="adminOpenTimeInput">เวลาเปิดร้าน</label>
+              <input type="time" id="adminOpenTimeInput" value="08:00" onchange="markAdminSettingsDirty()">
+            </div>
+            <span class="admin-time-sep">ถึง</span>
+            <div class="admin-time-box">
+              <label for="adminCloseTimeInput">เวลาปิดร้าน</label>
+              <input type="time" id="adminCloseTimeInput" value="16:00" onchange="markAdminSettingsDirty()">
+            </div>
+          </div>
+        </div>
+
+        <!-- 1.5 ซ่อน/แสดงช่องเลือกโต๊ะและชื่อผู้สั่ง (สำหรับใช้กับ QR Code ระบุเลขโต๊ะ) -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">ช่องเลือกโต๊ะ / พิมพ์ชื่อผู้สั่ง</div>
+              <div class="sub-hint" id="adminCustomerInputHint">แสดงให้ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเอง</div>
+            </div>
+            <button type="button" id="adminCustomerInputToggleBtn" class="admin-toggle-btn is-open" onclick="toggleAdminHideCustomerInput()">แสดงอยู่</button>
           </div>
         </div>
 
@@ -476,7 +514,7 @@
     </div>
   </div>
 
-  <script src="menu-data.js?v=103"></script>
-  <script src="app.js?v=103"></script>
+  <script src="menu-data.js?v=104"></script>
+  <script src="app.js?v=104"></script>
 </body>
 </html>
