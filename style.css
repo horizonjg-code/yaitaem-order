@@ -2308,3 +2308,103 @@ input[type="text"].note-compact::placeholder {
   font-weight: 800;
   margin-bottom: 10px;
 }
+
+/* ==================== แถบสไลด์เปิด-ปิด (Toggle Switch) ในตั้งค่าร้าน ==================== */
+.admin-switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.admin-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.admin-switch-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #cbd5e1;
+  transition: 0.22s ease;
+  border-radius: 999px;
+}
+
+.admin-switch-slider:before {
+  position: absolute;
+  content: "";
+  height: 22px;
+  width: 22px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #ffffff;
+  transition: 0.22s ease;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+.admin-switch input:checked + .admin-switch-slider {
+  background-color: #16a34a;
+}
+
+.admin-switch input:checked + .admin-switch-slider:before {
+  transform: translateX(22px);
+}
+
+.admin-qr-links-box {
+  margin-top: 10px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-qr-links-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #475569;
+}
+
+.admin-qr-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.btn-copy-qr {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+}
+
+.btn-copy-qr:active {
+  background: #dcfce7;
+  border-color: #16a34a;
+}
+
+.btn-copy-qr.is-takeaway {
+  grid-column: span 3;
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.admin-qr-copy-toast {
+  font-size: 12px;
+  font-weight: 700;
+  color: #15803d;
+  text-align: center;
+}
