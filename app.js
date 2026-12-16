@@ -881,10 +881,10 @@ function isKaicheekActiveToday() {
     }
   }
   if (!kaicheekMenu) return false;
-  if (adminConfig.disabledMenus["noodle-kaicheek"]) return false;
 
   if (adminConfig.kaicheekOverride === true) return true;
   if (adminConfig.kaicheekOverride === false) return false;
+  if (adminConfig.disabledMenus["noodle-kaicheek"]) return false;
 
   if (Array.isArray(kaicheekMenu.allowedDays) && kaicheekMenu.allowedDays.length > 0) {
     var todayDow = new Date().getDay();
@@ -1289,6 +1289,7 @@ function syncAdminConfigFromFirebase() {
 function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
+
 // ==================== ระบบสุ่มออเดอร์ทดสอบ ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
@@ -2280,6 +2281,9 @@ function saveAdminSettings() {
       continue;
     }
     var mId = chk.getAttribute('data-menu-id');
+    if (mId === "noodle-kaicheek") {
+      continue;
+    }
     var ingId = chk.getAttribute('data-ing-id') || "";
     if (!chk.checked) {
       if (ingId) {
@@ -2312,7 +2316,6 @@ function saveAdminSettings() {
   applyShopClosedUI();
   setAdminSaveButtonDirty(false);
 }
-
 function getDefaultKaicheekTodayFlag() {
   var kaicheekMenu = null;
   for (var i = 0; i < MENU_LIST.length; i++) {
@@ -4108,9 +4111,6 @@ function openMenuCustomization(targetObj, isEditMode) {
   renderToppingOptions();
   syncMenuSpecificCard();
 
-  // เลือก "รูปแบบการสั่ง" ให้อัตโนมัติ:
-  // - ลิงก์เฉพาะโต๊ะ (?table=1..6) -> ติ๊ก "ทานที่ร้าน"
-  // - ลิงก์หลักตอนปิดปุ่มเลือกโต๊ะ -> ติ๊ก "กลับบ้าน"
   if (!isEditMode) {
     var defaultOrderType = "";
     if (qrScanMode === "table") {
