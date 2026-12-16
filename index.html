@@ -12,7 +12,7 @@
   <title>ร้านยายแต้ม</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
@@ -23,7 +23,7 @@
     </div>
   </div>
 
-  <!-- ช่องดึงลงเพื่อรีเฟรชด้านบนหน้าจอ (รูปแบบเดียวกับหน้าจอครัว) -->
+  <!-- ช่องดึงลงเพื่อรีเฟรชด้านบนหน้าจอ -->
   <div id="pullRefreshSlot" class="pull-refresh-slot" aria-hidden="true">
     <div id="pullRefreshCircle" class="pull-refresh-circle">
       <svg id="pullRefreshSpinner" class="pull-refresh-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -280,7 +280,7 @@
     </div>
   </div>
 
-  <!-- แถบลอยตะกร้าสีเหลืองด้านล่าง (ซ่อนตอนเข้าหน้าแรกและดึงรีเฟรช ค่อยโผล่เมื่อสไลด์ลงครั้งแรก) -->
+  <!-- แถบลอยตะกร้าด้านล่าง -->
   <div id="floatingCartDock" class="fb-floating-dock-wrap is-dock-hidden">
     <div class="fb-floating-pill-bar">
       <button type="button" id="floatingCartBtn" class="floating-cart-dock-btn" onclick="openCartFocusView()" aria-label="เปิดหน้าตะกร้า">
@@ -297,7 +297,7 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปแจ้งเตือนทั่วไป (เฉพาะกรณีจำเป็น) -->
+  <!-- ป๊อปอัปแจ้งเตือนทั่วไป -->
   <div id="thaiModal" class="thai-modal-backdrop" onclick="closeThaiAlert()">
     <div class="thai-modal-box" onclick="event.stopPropagation()">
       <div class="thai-modal-title">ร้านยายแต้ม</div>
@@ -306,7 +306,7 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปยืนยันก่อนส่ง + แสดง "ส่งเรียบร้อยแล้วจ้า" ในหน้าต่างเดียวกัน -->
+  <!-- ป๊อปอัปยืนยันก่อนส่ง -->
   <div id="confirmOrderModal" class="thai-modal-backdrop" onclick="closeConfirmOrderModal()">
     <div class="thai-modal-box" onclick="event.stopPropagation()">
       <div id="confirmReviewStep">
@@ -356,7 +356,7 @@
     </div>
   </div>
 
-  <!-- ป๊อปอัปจัดการหลังบ้าน Admin -->
+  <!-- ป๊อปอัปจัดการหลังบ้าน Admin (ใช้แถบสไลด์ Toggle Switch ทั้งหมด) -->
   <div id="adminPanelModal" class="thai-modal-backdrop">
     <div class="thai-modal-box admin-panel-box" onclick="event.stopPropagation()">
       <div class="admin-header-bar">
@@ -365,14 +365,17 @@
       </div>
 
       <div class="admin-scroll-body">
-        <!-- 1. เปิด/ปิดร้านชั่วคราว + ตั้งเวลาเปิด-ปิดอัตโนมัติ -->
+        <!-- 1. เปิด/ปิดร้าน + ตั้งเวลาเปิด-ปิดอัตโนมัติ -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">สถานะการเปิดรับออเดอร์</div>
-              <div class="sub-hint" id="adminShopStatusHint">ร้านเปิดรับออเดอร์ตามปกติ</div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">เปิดรับออเดอร์หน้าร้าน</div>
+              <div class="sub-hint" id="adminShopStatusHint">เปิดรับออเดอร์ตามปกติ</div>
             </div>
-            <button type="button" id="adminShopToggleBtn" class="admin-toggle-btn is-open" onclick="toggleAdminShopClosed()">เปิดร้านอยู่</button>
+            <label class="admin-switch" aria-label="เปิดรับออเดอร์หน้าร้าน">
+              <input type="checkbox" id="adminShopOpenSwitch" checked onchange="onAdminShopSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
           </div>
           <div style="margin-top:8px;">
             <input type="text" id="adminClosedReasonInput" class="admin-menu-name-input" placeholder="ขออภัยในความไม่สะดวก ร้านปิดรับออเดอร์ชั่วคราว" oninput="markAdminSettingsDirty()">
@@ -382,9 +385,12 @@
           <div class="admin-row-between">
             <div>
               <div class="admin-sec-label" style="margin-bottom:2px;">ตั้งเวลาเปิด-ปิดอัตโนมัติ</div>
-              <div class="sub-hint" id="adminScheduleHint">ปิดใช้งาน (ควบคุมเปิด-ปิดด้วยตนเอง)</div>
+              <div class="sub-hint" id="adminScheduleHint">ปิดอยู่ (ควบคุมเปิด-ปิดด้วยตนเอง)</div>
             </div>
-            <button type="button" id="adminScheduleToggleBtn" class="admin-toggle-btn is-closed" onclick="toggleAdminAutoSchedule()">ปิดใช้งาน</button>
+            <label class="admin-switch" aria-label="ตั้งเวลาเปิด-ปิดอัตโนมัติ">
+              <input type="checkbox" id="adminScheduleSwitch" onchange="onAdminScheduleSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
           </div>
           <div id="adminScheduleTimeRow" class="admin-time-range-row" style="display: none;">
             <div class="admin-time-box">
@@ -399,14 +405,31 @@
           </div>
         </div>
 
-        <!-- 1.5 บังคับล็อกโต๊ะ / ซื้อกลับบ้านตาม QR Code -->
+        <!-- 1.5 โหมดสแกน QR Code (ล็อกโต๊ะ / ซื้อกลับบ้าน) -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">ล็อกโต๊ะ / กลับบ้านตาม QR Code</div>
-              <div class="sub-hint" id="adminCustomerInputHint">ปิดใช้งาน (แสดงทั้งปุ่มโต๊ะและช่องพิมพ์ชื่อ)</div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">โหมดสแกน QR Code</div>
+              <div class="sub-hint" id="adminCustomerInputHint">ปิดอยู่ (ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเองได้)</div>
             </div>
-            <button type="button" id="adminCustomerInputToggleBtn" class="admin-toggle-btn is-closed" onclick="toggleAdminHideCustomerInput()">ปิดใช้งาน</button>
+            <label class="admin-switch" aria-label="โหมดสแกน QR Code">
+              <input type="checkbox" id="adminQrLockSwitch" onchange="onAdminQrLockSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
+          </div>
+
+          <div id="adminQrLinksBox" class="admin-qr-links-box" style="display: none;">
+            <div class="admin-qr-links-title">แตะเพื่อคัดลอกลิงก์ไปทำ QR Code:</div>
+            <div class="admin-qr-btn-grid">
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('1')">โต๊ะ 1</button>
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('2')">โต๊ะ 2</button>
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('3')">โต๊ะ 3</button>
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('4')">โต๊ะ 4</button>
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('5')">โต๊ะ 5</button>
+              <button type="button" class="btn-copy-qr" onclick="copyQrLinkForTarget('6')">โต๊ะ 6</button>
+              <button type="button" class="btn-copy-qr is-takeaway" onclick="copyQrLinkForTarget('takeaway')">🛍️ ลิงก์ QR ซื้อกลับบ้าน (พิมพ์ชื่ออย่างเดียว)</button>
+            </div>
+            <div id="adminQrCopyToast" class="admin-qr-copy-toast" style="display: none;"></div>
           </div>
         </div>
 
@@ -417,7 +440,10 @@
               <div class="admin-sec-label" style="margin-bottom:2px;">เชื่อมต่อแจ้งเตือน Telegram</div>
               <div class="sub-hint" id="adminTelegramStatusHint">ส่งแจ้งเตือนออเดอร์เข้า Telegram</div>
             </div>
-            <button type="button" id="adminTelegramToggleBtn" class="admin-toggle-btn is-open" onclick="toggleAdminTelegram()">เปิดเชื่อมต่อ</button>
+            <label class="admin-switch" aria-label="เชื่อมต่อแจ้งเตือน Telegram">
+              <input type="checkbox" id="adminTelegramSwitch" checked onchange="onAdminTelegramSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
           </div>
         </div>
 
@@ -516,7 +542,7 @@
     </div>
   </div>
 
-  <script src="menu-data.js?v=105"></script>
-  <script src="app.js?v=105"></script>
+  <script src="menu-data.js?v=106"></script>
+  <script src="app.js?v=106"></script>
 </body>
 </html>
