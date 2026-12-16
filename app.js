@@ -28,7 +28,8 @@ var draftAdminState = {
 
 var selectedTable = "";
 var customCustomerName = "";
-var qrLockedTable = "";
+var qrLockedTable = ""; // เก็บชื่อโต๊ะจาก QR เช่น "โต๊ะ 1"
+var qrScanMode = ""; // "table" | "takeaway" | ""
 var isCartFocusMode = false;
 var currentCategory = "all";
 var selectedMenuObj = null;
@@ -1058,19 +1059,31 @@ function selectAdminAppTheme(themeKey) {
   markAdminSettingsDirty();
 }
 
-// ==================== เช็กเวลาเปิด-ปิดอัตโนมัติ & ซ่อน/แสดงช่องกรอกชื่อ/โต๊ะ ====================
-function detectQrTableFromUrl() {
+// ==================== ตรวจสอบพารามิเตอร์ QR Code (?table=1 / ?mode=takeaway) ====================
+function parseQrParamsFromUrl() {
   try {
     var params = new URLSearchParams(window.location.search);
+    var modeParam = (params.get("mode") || "").trim().toLowerCase();
     var rawTable = (params.get("table") || params.get("t") || "").trim();
-    if (!rawTable) return "";
-    if (/^\d+$/.test(rawTable)) {
-      return "โต๊ะ " + rawTable;
+
+    if (modeParam === "takeaway" || rawTable.toLowerCase() === "takeaway") {
+      qrScanMode = "takeaway";
+      qrLockedTable = "";
+      return;
     }
-    return rawTable.slice(0, 15);
-  } catch (e) {
-    return "";
-  }
+
+    if (rawTable) {
+      qrScanMode = "table";
+      if (/^\d+$/.test(rawTable)) {
+        qrLockedTable = "โต๊ะ " + rawTable;
+      } else {
+        qrLockedTable = rawTable.slice(0, 15);
+      }
+      return;
+    }
+  } catch (e) {}
+  qrScanMode = "";
+  qrLockedTable = "";
 }
 
 function isOutsideBusinessHours() {
@@ -1104,6 +1117,10 @@ function getEffectiveShopClosed() {
 
 function updateCustomerSectionVisibility() {
   var customerSec = document.getElementById('customerSection');
+  var customerTitleEl = document.getElementById('customerSectionTitle');
+  var tableWrap = document.getElementById('tableSelectWrap');
+  var nameWrap = document.getElementById('customerNameInputWrap');
+  var nameInput = document.getElementById('customerNameInput');
   var qrBadgeWrap = document.getElementById('qrTableBadgeWrap');
   var qrBadgeText = document.getElementById('qrTableBadgeText');
 
@@ -1113,20 +1130,46 @@ function updateCustomerSectionVisibility() {
     return;
   }
 
+  // กรณีแอดมินเปิด "ล็อกโต๊ะ / กลับบ้านตาม QR Code"
   if (adminConfig.hideCustomerInput) {
-    if (customerSec) customerSec.style.display = 'none';
-    if (qrBadgeWrap) {
-      if (qrLockedTable) {
+    if (qrScanMode === "table" && qrLockedTable) {
+      // โหมดโต๊ะ: ซ่อนทั้งปุ่มเลือกโต๊ะและช่องพิมพ์ชื่อ แสดงป้ายเลขโต๊ะอย่างเดียว
+      if (customerSec) customerSec.style.display = 'none';
+      if (qrBadgeWrap) {
         if (qrBadgeText) qrBadgeText.innerText = qrLockedTable;
         qrBadgeWrap.style.display = 'block';
-      } else {
-        qrBadgeWrap.style.display = 'none';
       }
+      return;
     }
-  } else {
-    if (customerSec) customerSec.style.display = 'block';
+
+    if (qrScanMode === "takeaway") {
+      // โหมดกลับบ้าน: ซ่อนปุ่มโต๊ะ 1-6 เหลือแต่ช่องพิมพ์ชื่ออย่างเดียว
+      if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
+      if (customerSec) customerSec.style.display = 'block';
+      if (tableWrap) tableWrap.style.display = 'none';
+      if (nameWrap) nameWrap.style.display = 'flex';
+      if (customerTitleEl) customerTitleEl.innerText = "ชื่อผู้สั่ง (ซื้อกลับบ้าน)";
+      if (nameInput) nameInput.placeholder = "พิมพ์ชื่อผู้สั่ง / เบอร์โทร";
+      return;
+    }
+
+    // กรณีเปิดล็อกตาม QR แต่เข้าเว็บตรงโดยไม่ผ่าน QR -> แสดงช่องพิมพ์ชื่ออย่างเดียว
     if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
+    if (customerSec) customerSec.style.display = 'block';
+    if (tableWrap) tableWrap.style.display = 'none';
+    if (nameWrap) nameWrap.style.display = 'flex';
+    if (customerTitleEl) customerTitleEl.innerText = "ชื่อผู้สั่ง";
+    if (nameInput) nameInput.placeholder = "พิมพ์ชื่อผู้สั่ง";
+    return;
   }
+
+  // โหมดปกติ (ปิดล็อกตาม QR): แสดงทั้งปุ่มโต๊ะ 1-6 และช่องพิมพ์ชื่อครบ
+  if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
+  if (customerSec) customerSec.style.display = 'block';
+  if (tableWrap) tableWrap.style.display = 'block';
+  if (nameWrap) nameWrap.style.display = 'flex';
+  if (customerTitleEl) customerTitleEl.innerText = "โต๊ะ / ชื่อผู้สั่ง";
+  if (nameInput) nameInput.placeholder = "พิมพ์ชื่อผู้สั่ง (หรือเลือกโต๊ะด้านบน)";
 }
 
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
@@ -1797,13 +1840,13 @@ function updateAdminHideCustomerUI() {
   if (!btn || !hint) return;
 
   if (draftAdminState.hideCustomerInput) {
-    btn.innerText = "ซ่อนอยู่";
-    btn.className = "admin-toggle-btn is-closed";
-    hint.innerText = "ซ่อนช่องเลือกโต๊ะ/พิมพ์ชื่อ (ใช้เลขโต๊ะจาก QR Code)";
-  } else {
-    btn.innerText = "แสดงอยู่";
+    btn.innerText = "เปิดใช้งาน";
     btn.className = "admin-toggle-btn is-open";
-    hint.innerText = "แสดงให้ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเอง";
+    hint.innerText = "QR โต๊ะซ่อนช่องพิมพ์ชื่อ · QR กลับบ้านซ่อนปุ่มเลือกโต๊ะ";
+  } else {
+    btn.innerText = "ปิดใช้งาน";
+    btn.className = "admin-toggle-btn is-closed";
+    hint.innerText = "ปิดใช้งาน (แสดงทั้งปุ่มโต๊ะและช่องพิมพ์ชื่อ)";
   }
 }
 
@@ -2382,10 +2425,26 @@ function saveCustomerState() {
 }
 
 function loadCustomerState() {
-  qrLockedTable = detectQrTableFromUrl();
-  if (qrLockedTable) {
+  parseQrParamsFromUrl();
+
+  if (qrScanMode === "table" && qrLockedTable) {
     selectedTable = qrLockedTable;
     customCustomerName = "";
+    saveCustomerState();
+    updateCustomerUI();
+    updateCustomerSectionVisibility();
+    return;
+  }
+
+  if (qrScanMode === "takeaway") {
+    selectedTable = "";
+    try {
+      var rawTk = localStorage.getItem(CUSTOMER_STATE_KEY);
+      if (rawTk) {
+        var parsedTk = JSON.parse(rawTk);
+        customCustomerName = parsedTk.name || "";
+      }
+    } catch (e) {}
     saveCustomerState();
     updateCustomerUI();
     updateCustomerSectionVisibility();
@@ -2435,7 +2494,7 @@ function updateCustomerUI() {
 }
 
 function toggleTableSelect(tableName) {
-  if (qrLockedTable) return;
+  if (adminConfig.hideCustomerInput && (qrScanMode === "table" || qrScanMode === "takeaway")) return;
   selectedTable = tableName;
   customCustomerName = "";
   var inputEl = document.getElementById('customerNameInput');
@@ -2522,6 +2581,7 @@ function onCustomerNameInput() {
 }
 
 function clearCustomerName() {
+  if (adminConfig.hideCustomerInput && qrScanMode === "table") return;
   selectedTable = "";
   customCustomerName = "";
   var inputEl = document.getElementById('customerNameInput');
@@ -2535,12 +2595,15 @@ function clearCustomerName() {
 }
 
 function getFinalCustomerLabel() {
-  if (qrLockedTable) return qrLockedTable;
+  if (adminConfig.hideCustomerInput && qrScanMode === "table" && qrLockedTable) {
+    return qrLockedTable;
+  }
   var n = (customCustomerName || "").trim();
   if (n) return n;
-  var t = (selectedTable || "").trim();
-  if (t) return t;
-  if (adminConfig.hideCustomerInput) return "ลูกค้าหน้าร้าน";
+  if (qrScanMode !== "takeaway") {
+    var t = (selectedTable || "").trim();
+    if (t) return t;
+  }
   return "";
 }
 
@@ -4055,12 +4118,30 @@ function openMenuCustomization(targetObj, isEditMode) {
 
   renderToppingOptions();
   syncMenuSpecificCard();
+
+  // เลือก "รูปแบบการสั่ง" ให้อัตโนมัติตาม QR Code ที่สแกนเข้ามา (แต่ลูกค้ายังกดเปลี่ยนใจได้)
+  if (!isEditMode) {
+    var defaultOrderType = "";
+    if (qrScanMode === "takeaway") {
+      defaultOrderType = "กลับบ้าน";
+    } else if (qrScanMode === "table") {
+      defaultOrderType = "ทานที่ร้าน";
+    }
+    if (defaultOrderType) {
+      var autoRadio = document.querySelector('input[name="orderType"][value="' + defaultOrderType + '"]');
+      if (autoRadio) {
+        autoRadio.checked = true;
+      }
+    }
+  }
+
   updateTakeawayPackVisibility();
 
   var hasSize = selectedMenuObj.hasSize !== false;
   document.getElementById('sizeSection').style.display = hasSize ? 'block' : 'none';
 
   renderTakeawayOptions();
+  updateFormQtyUnitLabel();
 
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -4895,7 +4976,10 @@ function openConfirmOrderModal() {
     if (selectedMenuObj) {
       deselectMenuToInitial(false, false);
     }
-    showInlineNotice('customerInlineNotice', 'กรุณาเลือกโต๊ะ หรือพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า', 'customerSection');
+    var errMsg = (adminConfig.hideCustomerInput && qrScanMode === "takeaway")
+      ? 'กรุณาพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า'
+      : 'กรุณาเลือกโต๊ะ หรือพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า';
+    showInlineNotice('customerInlineNotice', errMsg, 'customerSection');
     return;
   }
 
