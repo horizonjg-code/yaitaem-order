@@ -1141,8 +1141,8 @@ function updateCustomerSectionVisibility() {
     // ปิดปุ่มเลือกโต๊ะ -> เหลือแต่ช่องพิมพ์ชื่อ (โหมดซื้อกลับบ้าน)
     if (tableWrap) tableWrap.style.display = 'none';
     if (nameWrap) nameWrap.style.display = 'flex';
-    if (customerTitleEl) customerTitleEl.innerText = "ชื่อผู้สั่ง (ซื้อกลับบ้าน)";
-    if (nameInput) nameInput.placeholder = "พิมพ์ชื่อผู้สั่ง / เบอร์โทร";
+    if (customerTitleEl) customerTitleEl.innerText = "ชื่อ";
+    if (nameInput) nameInput.placeholder = "พิมพ์ชื่อผู้สั่ง";
   } else {
     // เปิดปุ่มเลือกโต๊ะ -> แสดงครบทั้งโต๊ะ 1-6 และช่องพิมพ์ชื่อ
     if (tableWrap) tableWrap.style.display = 'block';
