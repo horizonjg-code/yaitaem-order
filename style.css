@@ -2243,3 +2243,68 @@ input[type="text"].note-compact::placeholder {
     height: 28px;
   }
 }
+
+/* ==================== ส่วนตั้งเวลาเปิด-ปิด และป้ายเลขโต๊ะจาก QR ==================== */
+.admin-sub-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 12px 0;
+}
+
+.admin-time-range-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.admin-time-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-time-box label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.admin-time-box input[type="time"] {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1e293b;
+  background: #ffffff;
+  font-family: inherit;
+}
+
+.admin-time-sep {
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748b;
+  padding-top: 16px;
+}
+
+.qr-table-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #86efac;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
