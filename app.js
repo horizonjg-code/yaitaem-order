@@ -5,7 +5,7 @@ var adminConfig = {
   autoScheduleEnabled: false,
   openTime: "08:00",
   closeTime: "16:00",
-  hideCustomerInput: false,
+  hideCustomerInput: true,
   telegramEnabled: true,
   appTheme: "green",
   password: "admin",
@@ -20,7 +20,7 @@ var adminConfig = {
 var draftAdminState = {
   shopClosed: false,
   autoScheduleEnabled: false,
-  hideCustomerInput: false,
+  hideCustomerInput: true,
   telegramEnabled: true,
   appTheme: "green",
   kaicheekOverride: null
@@ -1175,7 +1175,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   adminConfig.autoScheduleEnabled = Boolean(parsed.autoScheduleEnabled);
   adminConfig.openTime = parsed.openTime || "08:00";
   adminConfig.closeTime = parsed.closeTime || "16:00";
-  adminConfig.hideCustomerInput = Boolean(parsed.hideCustomerInput);
+  adminConfig.hideCustomerInput = (typeof parsed.hideCustomerInput === "boolean") ? parsed.hideCustomerInput : true;
   adminConfig.telegramEnabled = (typeof parsed.telegramEnabled === "boolean") ? parsed.telegramEnabled : true;
   adminConfig.appTheme = STORE_THEME_META[parsed.appTheme] ? parsed.appTheme : (adminConfig.appTheme || "green");
   if (parsed.password) adminConfig.password = String(parsed.password);
@@ -2069,14 +2069,18 @@ function openAdminPanelModal() {
 
   var verBadge = document.getElementById('customerAppVersionBadge');
   if (verBadge) {
-    verBadge.innerText = APP_VERSION;
+    verBadge.innerText = typeof APP_VERSION !== "undefined" ? APP_VERSION : "YT-1216-1606-F";
   }
 
   var currentReason = (adminConfig.closedReason || "").trim();
   document.getElementById('adminClosedReasonInput').value = currentReason || DEFAULT_CLOSED_REASON;
   document.getElementById('adminOpenTimeInput').value = adminConfig.openTime || "08:00";
   document.getElementById('adminCloseTimeInput').value = adminConfig.closeTime || "16:00";
-  document.getElementById('adminNewPassInput').value = adminConfig.password || "admin";
+
+  var passInputEl = document.getElementById('adminNewPassInput');
+  if (passInputEl) {
+    passInputEl.value = adminConfig.password || "admin";
+  }
 
   var ingContainer = document.getElementById('adminIngredientGroupContainer');
   ingContainer.innerHTML = "";
@@ -2229,8 +2233,11 @@ function closeAdminPanelModal() {
 function saveAdminSettings() {
   var reasonVal = document.getElementById('adminClosedReasonInput').value.trim();
   adminConfig.closedReason = reasonVal || DEFAULT_CLOSED_REASON;
-  var newPass = document.getElementById('adminNewPassInput').value.trim();
-  if (newPass) adminConfig.password = newPass;
+  var passInputEl = document.getElementById('adminNewPassInput');
+  if (passInputEl) {
+    var newPass = passInputEl.value.trim();
+    if (newPass) adminConfig.password = newPass;
+  }
 
   adminConfig.shopClosed = Boolean(draftAdminState.shopClosed);
   adminConfig.autoScheduleEnabled = Boolean(draftAdminState.autoScheduleEnabled);
