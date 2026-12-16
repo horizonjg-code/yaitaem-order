@@ -2,6 +2,10 @@
 var adminConfig = {
   shopClosed: false,
   closedReason: DEFAULT_CLOSED_REASON,
+  autoScheduleEnabled: false,
+  openTime: "08:00",
+  closeTime: "16:00",
+  hideCustomerInput: false,
   telegramEnabled: true,
   appTheme: "green",
   password: "admin",
@@ -15,6 +19,8 @@ var adminConfig = {
 
 var draftAdminState = {
   shopClosed: false,
+  autoScheduleEnabled: false,
+  hideCustomerInput: false,
   telegramEnabled: true,
   appTheme: "green",
   kaicheekOverride: null
@@ -22,6 +28,7 @@ var draftAdminState = {
 
 var selectedTable = "";
 var customCustomerName = "";
+var qrLockedTable = "";
 var isCartFocusMode = false;
 var currentCategory = "all";
 var selectedMenuObj = null;
@@ -52,7 +59,7 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-// ==================== ระบบเสียงต้อนรับและปลุก/คืนสภาพระบบเสียง (สไตล์เดียวกับหน้าจอครัว) ====================
+// ==================== ระบบเสียงต้อนรับและปลุก/คืนสภาพระบบเสียง ====================
 function getOrCreateStoreAudioCtx() {
   if (!sharedAudioCtx) {
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -131,7 +138,6 @@ function scheduleStoreWelcomeChime(ctx) {
     masterGain.connect(ctx.destination);
   }
 
-  // เสียงต้อนรับหน้าร้าน: F5 -> A5 -> C6 (สดใส อบอุ่น ต้อนรับลูกค้า) ผสมเสียงระฆังใส (sine overtone)
   var notes = [
     { freq: 698.46, time: 0.00, dur: 0.40, vol: 0.42 },
     { freq: 880.00, time: 0.14, dur: 0.46, vol: 0.46 },
@@ -376,7 +382,7 @@ function markAdminSettingsDirty() {
   setAdminSaveButtonDirty(true);
 }
 
-// ==================== Pull-to-Refresh ดึงจากขอบบนหน้าจอ (ไม่ค้างหมุนตลอด) ====================
+// ==================== Pull-to-Refresh ดึงจากขอบบนหน้าจอ ====================
 var gestureStartY = 0;
 var gestureTracking = false;
 var ptrTopAnchorY = null;
@@ -491,6 +497,7 @@ function triggerPullRefreshAction() {
     playRefreshChimeTone();
     syncAdminConfigFromServer();
     flushPendingOrders();
+    applyShopClosedUI();
     renderMenuGrid();
     renderCart();
   } catch (e) {}
@@ -616,7 +623,7 @@ function setupPullToRefresh() {
   document.addEventListener("touchcancel", handlePullTouchEnd, { passive: true });
 }
 
-// ==================== แถบลอยด้านล่าง (ซ่อนตอนเข้าหน้าแรกและดึงรีเฟรช ค่อยโผล่เมื่อสไลด์ลงครั้งแรก) ====================
+// ==================== แถบลอยด้านล่าง ====================
 function applyDockVisibility(shouldHide) {
   if (!cachedDockEl) {
     cachedDockEl = document.getElementById("floatingCartDock");
@@ -743,6 +750,7 @@ function openCartFocusView() {
   document.body.classList.add("cart-focus-mode");
   var focusBar = document.getElementById("cartFocusBar");
   if (focusBar) focusBar.style.display = "flex";
+  updateCustomerSectionVisibility();
   renderCart();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -754,13 +762,14 @@ function exitCartFocusView() {
   if (focusBar) focusBar.style.display = "none";
   var cartBox = document.getElementById("cartBox");
   if (cartBox) cartBox.style.display = "none";
+  updateCustomerSectionVisibility();
   renderMenuGrid();
   renderCart();
   showBottomDockNow();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
-// ==================== ฟังก์ชันคำนวณหน่วยภาชนะ (ชาม / จาน / ถุง / กล่อง) ====================
+// ==================== ฟังก์ชันคำนวณหน่วยภาชนะ ====================
 function getItemUnitWord(item) {
   if (!item) return "รายการ";
   var opts = item.options || {};
@@ -1011,7 +1020,7 @@ function buildAllConcreteAdminDishes() {
   return groups;
 }
 
-// ==================== จัดการธีมสีของหน้าหลัก (3 โทน: เขียวยายแต้ม / โทนเทา / ชมพูพาสเทล) ====================
+// ==================== จัดการธีมสีของหน้าหลัก ====================
 var STORE_THEME_META = {
   green: { label: "เขียวยายแต้ม", bg: "#f3f7f4" },
   gray: { label: "โทนเทา", bg: "#f3f4f6" },
@@ -1049,12 +1058,87 @@ function selectAdminAppTheme(themeKey) {
   markAdminSettingsDirty();
 }
 
+// ==================== เช็กเวลาเปิด-ปิดอัตโนมัติ & ซ่อน/แสดงช่องกรอกชื่อ/โต๊ะ ====================
+function detectQrTableFromUrl() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var rawTable = (params.get("table") || params.get("t") || "").trim();
+    if (!rawTable) return "";
+    if (/^\d+$/.test(rawTable)) {
+      return "โต๊ะ " + rawTable;
+    }
+    return rawTable.slice(0, 15);
+  } catch (e) {
+    return "";
+  }
+}
+
+function isOutsideBusinessHours() {
+  if (!adminConfig.autoScheduleEnabled) return false;
+  var openStr = adminConfig.openTime || "08:00";
+  var closeStr = adminConfig.closeTime || "16:00";
+
+  var openParts = openStr.split(":");
+  var closeParts = closeStr.split(":");
+  if (openParts.length < 2 || closeParts.length < 2) return false;
+
+  var openMins = (parseInt(openParts[0], 10) * 60) + parseInt(openParts[1], 10);
+  var closeMins = (parseInt(closeParts[0], 10) * 60) + parseInt(closeParts[1], 10);
+  if (isNaN(openMins) || isNaN(closeMins) || openMins === closeMins) return false;
+
+  var now = new Date();
+  var nowMins = (now.getHours() * 60) + now.getMinutes();
+
+  if (openMins < closeMins) {
+    return nowMins < openMins || nowMins >= closeMins;
+  } else {
+    return nowMins < openMins && nowMins >= closeMins;
+  }
+}
+
+function getEffectiveShopClosed() {
+  if (adminConfig.shopClosed) return true;
+  if (adminConfig.autoScheduleEnabled && isOutsideBusinessHours()) return true;
+  return false;
+}
+
+function updateCustomerSectionVisibility() {
+  var customerSec = document.getElementById('customerSection');
+  var qrBadgeWrap = document.getElementById('qrTableBadgeWrap');
+  var qrBadgeText = document.getElementById('qrTableBadgeText');
+
+  if (getEffectiveShopClosed() || selectedMenuObj || isCartFocusMode) {
+    if (customerSec) customerSec.style.display = 'none';
+    if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
+    return;
+  }
+
+  if (adminConfig.hideCustomerInput) {
+    if (customerSec) customerSec.style.display = 'none';
+    if (qrBadgeWrap) {
+      if (qrLockedTable) {
+        if (qrBadgeText) qrBadgeText.innerText = qrLockedTable;
+        qrBadgeWrap.style.display = 'block';
+      } else {
+        qrBadgeWrap.style.display = 'none';
+      }
+    }
+  } else {
+    if (customerSec) customerSec.style.display = 'block';
+    if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
+  }
+}
+
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
 function applyAdminConfigObject(parsed, shouldRefreshUI) {
   if (!parsed || typeof parsed !== "object") return;
   var prevSerialized = JSON.stringify({
     shopClosed: adminConfig.shopClosed,
     closedReason: adminConfig.closedReason,
+    autoScheduleEnabled: adminConfig.autoScheduleEnabled,
+    openTime: adminConfig.openTime,
+    closeTime: adminConfig.closeTime,
+    hideCustomerInput: adminConfig.hideCustomerInput,
     telegramEnabled: adminConfig.telegramEnabled,
     appTheme: adminConfig.appTheme,
     disabledMenus: adminConfig.disabledMenus,
@@ -1065,6 +1149,10 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
 
   adminConfig.shopClosed = Boolean(parsed.shopClosed);
   adminConfig.closedReason = (parsed.closedReason && String(parsed.closedReason).trim()) ? String(parsed.closedReason).trim() : DEFAULT_CLOSED_REASON;
+  adminConfig.autoScheduleEnabled = Boolean(parsed.autoScheduleEnabled);
+  adminConfig.openTime = parsed.openTime || "08:00";
+  adminConfig.closeTime = parsed.closeTime || "16:00";
+  adminConfig.hideCustomerInput = Boolean(parsed.hideCustomerInput);
   adminConfig.telegramEnabled = (typeof parsed.telegramEnabled === "boolean") ? parsed.telegramEnabled : true;
   adminConfig.appTheme = STORE_THEME_META[parsed.appTheme] ? parsed.appTheme : (adminConfig.appTheme || "green");
   if (parsed.password) adminConfig.password = String(parsed.password);
@@ -1080,6 +1168,10 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   var nextSerialized = JSON.stringify({
     shopClosed: adminConfig.shopClosed,
     closedReason: adminConfig.closedReason,
+    autoScheduleEnabled: adminConfig.autoScheduleEnabled,
+    openTime: adminConfig.openTime,
+    closeTime: adminConfig.closeTime,
+    hideCustomerInput: adminConfig.hideCustomerInput,
     telegramEnabled: adminConfig.telegramEnabled,
     appTheme: adminConfig.appTheme,
     disabledMenus: adminConfig.disabledMenus,
@@ -1127,6 +1219,10 @@ function syncAdminConfigToFirebase() {
     body: JSON.stringify({
       shopClosed: Boolean(adminConfig.shopClosed),
       closedReason: adminConfig.closedReason || DEFAULT_CLOSED_REASON,
+      autoScheduleEnabled: Boolean(adminConfig.autoScheduleEnabled),
+      openTime: adminConfig.openTime || "08:00",
+      closeTime: adminConfig.closeTime || "16:00",
+      hideCustomerInput: Boolean(adminConfig.hideCustomerInput),
       telegramEnabled: Boolean(adminConfig.telegramEnabled),
       appTheme: adminConfig.appTheme || "green",
       disabledMenus: adminConfig.disabledMenus || {},
@@ -1163,6 +1259,7 @@ function syncAdminConfigFromFirebase() {
           applyAdminConfigObject(remoteCfg, true);
         }
       }
+      applyShopClosedUI();
     })
     .catch(function() {
       updateStoreLiveDotUI(false);
@@ -1172,7 +1269,6 @@ function syncAdminConfigFromFirebase() {
 function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
-
 // ==================== ระบบสุ่มออเดอร์ทดสอบ ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
@@ -1390,6 +1486,7 @@ function startAdminConfigPolling() {
   adminSyncTimer = setInterval(function() {
     if (!document.hidden) {
       syncAdminConfigFromFirebase();
+      applyShopClosedUI();
     }
   }, 10000);
 }
@@ -1409,18 +1506,23 @@ function applyShopClosedUI() {
   var closedBanner = document.getElementById('shopClosedBanner');
   var closedMsg = document.getElementById('shopClosedMsgText');
   var customerSec = document.getElementById('customerSection');
+  var qrBadgeWrap = document.getElementById('qrTableBadgeWrap');
   var browserSec = document.getElementById('menuBrowserSection');
   var subOptSec = document.getElementById('menuSubOptions');
   var promoSec = document.getElementById('promoCarousel');
 
-  if (adminConfig.shopClosed) {
+  if (getEffectiveShopClosed()) {
     var reasonText = (adminConfig.closedReason || "").trim() || DEFAULT_CLOSED_REASON;
+    if (!adminConfig.shopClosed && adminConfig.autoScheduleEnabled && isOutsideBusinessHours()) {
+      reasonText += "\n(เปิดรับออเดอร์เวลา " + (adminConfig.openTime || "08:00") + " - " + (adminConfig.closeTime || "16:00") + " น.)";
+    }
     if (closedMsg) {
       closedMsg.innerText = reasonText;
       closedMsg.style.display = 'block';
     }
     if (closedBanner) closedBanner.style.display = 'block';
     if (customerSec) customerSec.style.display = 'none';
+    if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
     if (browserSec) browserSec.style.display = 'none';
     if (subOptSec) subOptSec.style.display = 'none';
     if (promoSec) promoSec.style.display = 'none';
@@ -1430,6 +1532,7 @@ function applyShopClosedUI() {
     if (!selectedMenuObj && !isCartFocusMode) {
       setTopSectionsHidden(false);
     }
+    updateCustomerSectionVisibility();
   }
   renderCart();
 }
@@ -1663,6 +1766,53 @@ function toggleAdminShopClosed() {
   setAdminSaveButtonDirty(false);
 }
 
+function updateAdminScheduleUI() {
+  var btn = document.getElementById('adminScheduleToggleBtn');
+  var hint = document.getElementById('adminScheduleHint');
+  var timeRow = document.getElementById('adminScheduleTimeRow');
+  if (!btn || !hint || !timeRow) return;
+
+  if (draftAdminState.autoScheduleEnabled) {
+    btn.innerText = "เปิดใช้งาน";
+    btn.className = "admin-toggle-btn is-open";
+    hint.innerText = "เปิด-ปิดรับออเดอร์อัตโนมัติตามช่วงเวลาที่ตั้งไว้";
+    timeRow.style.display = "flex";
+  } else {
+    btn.innerText = "ปิดใช้งาน";
+    btn.className = "admin-toggle-btn is-closed";
+    hint.innerText = "ปิดใช้งาน (ควบคุมเปิด-ปิดด้วยตนเอง)";
+    timeRow.style.display = "none";
+  }
+}
+
+function toggleAdminAutoSchedule() {
+  draftAdminState.autoScheduleEnabled = !draftAdminState.autoScheduleEnabled;
+  updateAdminScheduleUI();
+  markAdminSettingsDirty();
+}
+
+function updateAdminHideCustomerUI() {
+  var btn = document.getElementById('adminCustomerInputToggleBtn');
+  var hint = document.getElementById('adminCustomerInputHint');
+  if (!btn || !hint) return;
+
+  if (draftAdminState.hideCustomerInput) {
+    btn.innerText = "ซ่อนอยู่";
+    btn.className = "admin-toggle-btn is-closed";
+    hint.innerText = "ซ่อนช่องเลือกโต๊ะ/พิมพ์ชื่อ (ใช้เลขโต๊ะจาก QR Code)";
+  } else {
+    btn.innerText = "แสดงอยู่";
+    btn.className = "admin-toggle-btn is-open";
+    hint.innerText = "แสดงให้ลูกค้าเลือกโต๊ะหรือพิมพ์ชื่อเอง";
+  }
+}
+
+function toggleAdminHideCustomerInput() {
+  draftAdminState.hideCustomerInput = !draftAdminState.hideCustomerInput;
+  updateAdminHideCustomerUI();
+  markAdminSettingsDirty();
+}
+
 function updateAdminTelegramToggleUI() {
   var btn = document.getElementById('adminTelegramToggleBtn');
   var hint = document.getElementById('adminTelegramStatusHint');
@@ -1854,11 +2004,15 @@ function buildAdminImageGuideText() {
 
 function openAdminPanelModal() {
   draftAdminState.shopClosed = Boolean(adminConfig.shopClosed);
+  draftAdminState.autoScheduleEnabled = Boolean(adminConfig.autoScheduleEnabled);
+  draftAdminState.hideCustomerInput = Boolean(adminConfig.hideCustomerInput);
   draftAdminState.telegramEnabled = (typeof adminConfig.telegramEnabled === "boolean") ? adminConfig.telegramEnabled : true;
   draftAdminState.appTheme = STORE_THEME_META[adminConfig.appTheme] ? adminConfig.appTheme : "green";
   draftAdminState.kaicheekOverride = adminConfig.kaicheekOverride;
 
   updateAdminShopToggleUI();
+  updateAdminScheduleUI();
+  updateAdminHideCustomerUI();
   updateAdminTelegramToggleUI();
   updateAdminThemeSelectorUI(draftAdminState.appTheme);
   if (typeof checkKitchenFirebaseStatus === "function") {
@@ -1880,6 +2034,8 @@ function openAdminPanelModal() {
 
   var currentReason = (adminConfig.closedReason || "").trim();
   document.getElementById('adminClosedReasonInput').value = currentReason || DEFAULT_CLOSED_REASON;
+  document.getElementById('adminOpenTimeInput').value = adminConfig.openTime || "08:00";
+  document.getElementById('adminCloseTimeInput').value = adminConfig.closeTime || "16:00";
   document.getElementById('adminNewPassInput').value = adminConfig.password || "admin";
 
   var ingContainer = document.getElementById('adminIngredientGroupContainer');
@@ -2037,6 +2193,10 @@ function saveAdminSettings() {
   if (newPass) adminConfig.password = newPass;
 
   adminConfig.shopClosed = Boolean(draftAdminState.shopClosed);
+  adminConfig.autoScheduleEnabled = Boolean(draftAdminState.autoScheduleEnabled);
+  adminConfig.openTime = document.getElementById('adminOpenTimeInput').value || "08:00";
+  adminConfig.closeTime = document.getElementById('adminCloseTimeInput').value || "16:00";
+  adminConfig.hideCustomerInput = Boolean(draftAdminState.hideCustomerInput);
   adminConfig.telegramEnabled = Boolean(draftAdminState.telegramEnabled);
   adminConfig.appTheme = STORE_THEME_META[draftAdminState.appTheme] ? draftAdminState.appTheme : "green";
   adminConfig.kaicheekOverride = draftAdminState.kaicheekOverride;
@@ -2211,7 +2371,7 @@ function clearAllAdminMenus() {
   clearAdminMenuGroup("noodle");
 }
 
-// ==================== ระบบเลือกโต๊ะ 1-6 หรือ พิมพ์ชื่อ (อย่างใดอย่างหนึ่ง) ====================
+// ==================== ระบบเลือกโต๊ะ 1-6 หรือ พิมพ์ชื่อ ====================
 function saveCustomerState() {
   try {
     localStorage.setItem(CUSTOMER_STATE_KEY, JSON.stringify({
@@ -2222,6 +2382,16 @@ function saveCustomerState() {
 }
 
 function loadCustomerState() {
+  qrLockedTable = detectQrTableFromUrl();
+  if (qrLockedTable) {
+    selectedTable = qrLockedTable;
+    customCustomerName = "";
+    saveCustomerState();
+    updateCustomerUI();
+    updateCustomerSectionVisibility();
+    return;
+  }
+
   try {
     var raw = localStorage.getItem(CUSTOMER_STATE_KEY);
     if (raw) {
@@ -2234,6 +2404,7 @@ function loadCustomerState() {
     }
   } catch (e) {}
   updateCustomerUI();
+  updateCustomerSectionVisibility();
 }
 
 function updateCustomerUI() {
@@ -2264,6 +2435,7 @@ function updateCustomerUI() {
 }
 
 function toggleTableSelect(tableName) {
+  if (qrLockedTable) return;
   selectedTable = tableName;
   customCustomerName = "";
   var inputEl = document.getElementById('customerNameInput');
@@ -2363,10 +2535,12 @@ function clearCustomerName() {
 }
 
 function getFinalCustomerLabel() {
+  if (qrLockedTable) return qrLockedTable;
   var n = (customCustomerName || "").trim();
   if (n) return n;
   var t = (selectedTable || "").trim();
   if (t) return t;
+  if (adminConfig.hideCustomerInput) return "ลูกค้าหน้าร้าน";
   return "";
 }
 
@@ -2397,7 +2571,7 @@ function isMenuAvailableToday(menuObj) {
 }
 
 function pickRandomMenu(isReroll) {
-  if (adminConfig.shopClosed) return;
+  if (getEffectiveShopClosed()) return;
   hideAllInlineNotices();
 
   var currentId = selectedMenuObj ? selectedMenuObj.id : "";
@@ -2507,14 +2681,16 @@ function setTopSectionsHidden(hidden) {
   var headerWrap = document.querySelector('.shop-header-wrap');
   var promoEl = document.getElementById('promoCarousel');
   var customerEl = document.getElementById('customerSection');
+  var qrBadgeWrap = document.getElementById('qrTableBadgeWrap');
   var browserEl = document.getElementById('menuBrowserSection');
 
-  if (adminConfig.shopClosed) return;
+  if (getEffectiveShopClosed()) return;
 
   if (hidden) {
     if (headerWrap) headerWrap.style.display = 'none';
     if (promoEl) promoEl.style.display = 'none';
     if (customerEl) customerEl.style.display = 'none';
+    if (qrBadgeWrap) qrBadgeWrap.style.display = 'none';
     if (browserEl) browserEl.style.display = 'none';
     stopPromoAutoPlay();
   } else {
@@ -2523,7 +2699,7 @@ function setTopSectionsHidden(hidden) {
       promoEl.style.display = 'block';
       startPromoAutoPlay();
     }
-    if (customerEl) customerEl.style.display = 'block';
+    updateCustomerSectionVisibility();
     if (browserEl) browserEl.style.display = 'block';
   }
 }
@@ -2585,7 +2761,7 @@ function initPromoCarousel() {
 }
 
 function onBannerClick(bannerObj) {
-  if (!bannerObj || !bannerObj.targetMenu || adminConfig.shopClosed) return;
+  if (!bannerObj || !bannerObj.targetMenu || getEffectiveShopClosed()) return;
   filterCategory('all', document.querySelector('.cat-btn'));
   selectMenu(bannerObj.targetMenu);
 }
@@ -2620,7 +2796,7 @@ function buildPromoDOM() {
     return;
   }
 
-  carousel.style.display = (selectedMenuObj || adminConfig.shopClosed || isCartFocusMode) ? 'none' : 'block';
+  carousel.style.display = (selectedMenuObj || getEffectiveShopClosed() || isCartFocusMode) ? 'none' : 'block';
   track.innerHTML = "";
   dotsWrap.innerHTML = "";
   promoSlideIndex = 0;
@@ -2656,7 +2832,7 @@ function buildPromoDOM() {
   }
 
   bindPromoSwipeEvents();
-  if (!selectedMenuObj && !adminConfig.shopClosed && !isCartFocusMode) startPromoAutoPlay();
+  if (!selectedMenuObj && !getEffectiveShopClosed() && !isCartFocusMode) startPromoAutoPlay();
 }
 
 function updatePromoActiveDot() {
@@ -2831,7 +3007,7 @@ function bindPromoSwipeEvents() {
 
 function startPromoAutoPlay() {
   stopPromoAutoPlay();
-  if (validBanners.length <= 1 || selectedMenuObj || adminConfig.shopClosed || isCartFocusMode) return;
+  if (validBanners.length <= 1 || selectedMenuObj || getEffectiveShopClosed() || isCartFocusMode) return;
   promoAutoTimer = setInterval(function() {
     advancePromoForward();
   }, 4000);
@@ -3890,7 +4066,7 @@ function openMenuCustomization(targetObj, isEditMode) {
 }
 
 function selectMenu(name) {
-  if (adminConfig.shopClosed) return;
+  if (getEffectiveShopClosed()) return;
   hideInlineNotice('menuBrowserNotice');
   var targetObj = findMenuByName(name);
   if (!targetObj) return;
@@ -4115,10 +4291,11 @@ document.addEventListener("visibilitychange", function() {
       });
     }
     syncAdminConfigFromFirebase();
+    applyShopClosedUI();
     flushPendingOrders();
     renderMenuGrid();
     renderCart();
-    if (!selectedMenuObj && !adminConfig.shopClosed && !isCartFocusMode) startPromoAutoPlay();
+    if (!selectedMenuObj && !getEffectiveShopClosed() && !isCartFocusMode) startPromoAutoPlay();
   } else {
     stopPromoAutoPlay();
   }
@@ -4459,7 +4636,7 @@ function renderCart() {
 
   if (!cartBox) return;
 
-  if (adminConfig.shopClosed) {
+  if (getEffectiveShopClosed()) {
     cartBox.style.display = 'none';
     if (floatingDock) floatingDock.style.display = 'none';
     return;
@@ -4700,7 +4877,7 @@ window.addEventListener("online", flushPendingOrders);
 // ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ ====================
 function openConfirmOrderModal() {
   hideAllInlineNotices();
-  if (adminConfig.shopClosed) {
+  if (getEffectiveShopClosed()) {
     showThaiAlert((adminConfig.closedReason || "").trim() || DEFAULT_CLOSED_REASON);
     return;
   }
@@ -4763,7 +4940,7 @@ function closeConfirmOrderModal() {
 }
 
 function confirmAndSubmitOrder() {
-  if (adminConfig.shopClosed || cartItems.length === 0) return;
+  if (getEffectiveShopClosed() || cartItems.length === 0) return;
   var customer = getFinalCustomerLabel();
   if (!customer) return;
 
