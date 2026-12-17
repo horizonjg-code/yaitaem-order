@@ -137,6 +137,24 @@
       <div class="settings-section-box">
         <div class="slider-group">
           <div class="slider-header">
+            <span>ขนาดตัวอักษรรายการอาหาร</span>
+            <span id="fontScaleLabel" class="slider-val-badge">ปกติ (100%)</span>
+          </div>
+          <div id="fontScaleOptions" class="font-scale-options-row" role="radiogroup" aria-label="ขนาดตัวอักษรรายการอาหาร">
+            <button type="button" class="btn-font-scale-opt is-selected" data-scale="1" onclick="setKitchenFontScale(1)">ปกติ</button>
+            <button type="button" class="btn-font-scale-opt" data-scale="1.5" onclick="setKitchenFontScale(1.5)">ใหญ่</button>
+            <button type="button" class="btn-font-scale-opt" data-scale="2" onclick="setKitchenFontScale(2)">ใหญ่พิเศษ</button>
+          </div>
+          <div class="font-scale-preview-box" aria-live="polite">
+            <span class="font-scale-preview-label">ตัวอย่าง:</span>
+            <span class="font-scale-preview-text">กะเพราหมูสับไข่ดาว 2 จาน</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section-box">
+        <div class="slider-group">
+          <div class="slider-header">
             <span>ความดังเสียงกระดิ่ง</span>
             <span id="volumeLabel" class="slider-val-badge">100%</span>
           </div>
