@@ -1319,13 +1319,6 @@ function onZoneVisibilityToggleChange(zoneKey, isChecked) {
   renderOrders();
 }
 
-// ==================== จัดการขนาดตัวอักษรรายการอาหาร ====================
-function formatFontScaleLabel(scaleVal) {
-  if (scaleVal === 1.5) return "ใหญ่ (150%)";
-  if (scaleVal === 2) return "ใหญ่พิเศษ (200%)";
-  return "ปกติ (100%)";
-}
-
 function applyKitchenFontScale(scaleVal) {
   var normalized = normalizeKitchenFontScale(scaleVal);
   document.documentElement.style.setProperty("--kitchen-font-scale", String(normalized));
