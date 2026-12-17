@@ -1175,11 +1175,12 @@ h1 {
   }
 }
 
+/* ป้ายปัจจุบัน: กึ่งกลางแนวตั้งของช่องรายการอาหาร */
 .kds-origin-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: center;
   gap: 6px;
   text-align: left;
   flex-shrink: 0;
@@ -1187,7 +1188,8 @@ h1 {
 }
 
 .kds-origin-meta.is-only-focus-slot {
-  justify-content: flex-end;
+  justify-content: center;
+  align-self: center;
   min-width: 0;
 }
 
@@ -1231,13 +1233,11 @@ h1 {
   width: 100%;
 }
 
+/* แถวชื่ออาหาร */
 .kds-dish-title-line {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: block;
   width: 100%;
+  text-align: right;
 }
 
 .kds-dish-title {
@@ -1280,6 +1280,7 @@ h1 {
   color: var(--noodle-head);
 }
 
+/* จุดสีแจ้งรายการอาหารซ้ำ: ติดหน้าคำแรกของชื่ออาหารบรรทัดแรกเสมอ */
 .batch-match-dot {
   display: inline-block;
   width: 9px;
@@ -1287,7 +1288,9 @@ h1 {
   border-radius: 50%;
   background: #dc2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
-  flex-shrink: 0;
+  vertical-align: middle;
+  margin-right: 7px;
+  transform: translateY(-1px);
   animation: batchDotPulse 1.8s ease-in-out infinite;
 }
 
@@ -1297,8 +1300,8 @@ h1 {
 }
 
 @keyframes batchDotPulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(0.82); opacity: 0.55; }
+  0%, 100% { transform: scale(1) translateY(-1px); opacity: 1; }
+  50% { transform: scale(0.82) translateY(-1px); opacity: 0.55; }
 }
 
 .row-unread-tag {
