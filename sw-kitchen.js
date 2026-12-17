@@ -19,6 +19,24 @@ var lastKnownAppState = {
   soundEnabled: false,
   updatedAt: 0
 };
+var recentPushBatchIds = {};
+var recentPushOrderList = [];
+var MAX_RECENT_PUSH_IDS = 100;
+
+function markAndCheckDuplicateBatch(batchId) {
+  if (!batchId) return false;
+  var key = String(batchId);
+  if (recentPushBatchIds[key]) {
+    return true;
+  }
+  recentPushBatchIds[key] = true;
+  recentPushOrderList.push(key);
+  if (recentPushOrderList.length > MAX_RECENT_PUSH_IDS) {
+    var oldest = recentPushOrderList.shift();
+    delete recentPushBatchIds[oldest];
+  }
+  return false;
+}
 
 self.addEventListener("install", function(event) {
   event.waitUntil(self.skipWaiting());
@@ -41,44 +59,57 @@ self.addEventListener("message", function(event) {
 
 messaging.onBackgroundMessage(function(payload) {
   var data = (payload && payload.data) ? payload.data : {};
+  var batchId = data.batchId ? String(data.batchId).trim() : "";
   var title = data.title || "ออเดอร์ใหม่ - ร้านยายแต้ม";
   var body = data.body || "มีรายการสั่งอาหารใหม่เข้าครัว";
 
+  if (batchId && markAndCheckDuplicateBatch(batchId)) {
+    return Promise.resolve();
+  }
+
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
+    var hasKitchenClient = false;
     var hasActiveForegroundPage = false;
 
     for (var i = 0; i < clientList.length; i++) {
       var client = clientList[i];
-      if (client.url.indexOf("kitchen.html") === -1) continue;
+      if (!client.url || client.url.indexOf("kitchen.html") === -1) continue;
+      hasKitchenClient = true;
 
       var isFocusedOrVisible = (client.visibilityState === "visible") || Boolean(client.focused);
       if (isFocusedOrVisible) {
         hasActiveForegroundPage = true;
         client.postMessage({
           type: "PLAY_KITCHEN_CHIME",
+          batchId: batchId,
           customer: data.customer || "",
           totalQty: data.totalQty || ""
         });
       }
     }
 
-    var isRecentlyActiveState = (Date.now() - lastKnownAppState.updatedAt) < 12000 &&
-      (lastKnownAppState.isVisible || lastKnownAppState.isSpeakingOrChiming);
+    if (!hasKitchenClient) {
+      lastKnownAppState.isVisible = false;
+      lastKnownAppState.isSpeakingOrChiming = false;
+    }
 
-    // ถ้าหน้าจอครัวเปิดค้างอยู่ หรือกำลังอ่านรายการ/เล่นกระดิ่งอยู่ ห้ามเด้งแบนเนอร์และเสียงซ้อนเด็ดขาด
-    if (hasActiveForegroundPage || isRecentlyActiveState) {
+    // ถ้าหน้าจอครัวเปิดค้างอยู่จริงในขณะนี้ ให้หน้าหลักจัดการเสียงและรายการเอง ไม่เด้งแบนเนอร์ซ้อน
+    if (hasActiveForegroundPage) {
       return Promise.resolve();
     }
+
+    var notifTag = batchId ? ("yaitaem-order-" + batchId) : "yaitaem-new-order";
 
     return self.registration.showNotification(title, {
       body: body,
       icon: "./images/kitchen-icon.png",
       badge: "./images/kitchen-icon.png",
-      tag: "yaitaem-new-order",
+      tag: notifTag,
       renotify: true,
       requireInteraction: true,
       vibrate: [300, 150, 300, 150, 400],
       data: {
+        batchId: batchId,
         url: "./kitchen.html?from_push=1"
       }
     });
@@ -87,16 +118,24 @@ messaging.onBackgroundMessage(function(payload) {
 
 self.addEventListener("notificationclick", function(event) {
   event.notification.close();
-  var targetUrl = (event.notification && event.notification.data && event.notification.data.url)
-    ? event.notification.data.url
-    : "./kitchen.html?from_push=1";
+  var notifData = (event.notification && event.notification.data) ? event.notification.data : {};
+  var targetUrl = notifData.url || "./kitchen.html?from_push=1";
+  var batchId = notifData.batchId ? String(notifData.batchId) : "";
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
       for (var i = 0; i < clientList.length; i++) {
         var client = clientList[i];
-        if (client.url.indexOf("kitchen.html") !== -1 && "focus" in client) {
-          return client.focus();
+        if (client.url && client.url.indexOf("kitchen.html") !== -1 && "focus" in client) {
+          return client.focus().then(function(focusedClient) {
+            if (focusedClient && typeof focusedClient.postMessage === "function") {
+              focusedClient.postMessage({
+                type: "PLAY_KITCHEN_CHIME",
+                batchId: batchId
+              });
+            }
+            return focusedClient;
+          });
         }
       }
       if (self.clients.openWindow) {
