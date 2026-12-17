@@ -1337,10 +1337,6 @@ function updateFontScaleUI() {
     var val = normalizeKitchenFontScale(btns[i].getAttribute("data-scale"));
     btns[i].classList.toggle("is-selected", val === kitchenFontScale);
   }
-  var labelEl = document.getElementById("fontScaleLabel");
-  if (labelEl) {
-    labelEl.innerText = formatFontScaleLabel(kitchenFontScale);
-  }
 }
 
 function setKitchenFontScale(scaleVal) {
