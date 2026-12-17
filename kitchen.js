@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 15, 17, 30, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 17, 13, 40, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -50,8 +50,10 @@ var CUSTOMER_GROUP_PALETTES = [
 var allOrders = [];
 var lastOrdersJsonStr = "";
 var pendingMutationCount = 0;
+var isFetchingOrders = false;
 var currentFilter = "active";
 var knownBatchIds = {};
+var handledPushBatchIds = {};
 var unreadOrderKeys = {};
 var unreadReadTimers = {};
 var unreadCardObserver = null;
@@ -162,7 +164,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function ensureIgPagerStructure() {
@@ -263,7 +266,6 @@ function animatePagerTransition(fromFilter, toFilter, swipeDirection) {
   var refs = getPagerPageRefs(fromFilter);
   if (!refs || !refs.curEl || !refs.otherEl) return;
 
-  // swipeDirection: -1 = ปัดไปทางซ้าย (หน้าใหม่มาจากขวา +100% -> 0%), +1 = ปัดไปทางขวา (หน้าใหม่มาจากซ้าย -100% -> 0%)
   var dir = swipeDirection || (toFilter === "billing" ? -1 : 1);
   var incomingStartPct = dir < 0 ? 100 : -100;
   var outgoingEndPct = dir < 0 ? -100 : 100;
@@ -321,7 +323,7 @@ function setupInstagramHorizontalSwipe() {
   if (!els || !els.viewport || els.viewport.dataset.swipeBound === "1") return;
   els.viewport.dataset.swipeBound = "1";
 
-  var swipeDragDir = 0; // -1 = ลากซ้าย (หน้าใหม่มาจากขวา), +1 = ลากขวา (หน้าใหม่มาจากซ้าย)
+  var swipeDragDir = 0;
   var lastMoveX = 0;
   var lastMoveTime = 0;
   var instantVelocityX = 0;
@@ -340,7 +342,6 @@ function setupInstagramHorizontalSwipe() {
     isPagerDragging = false;
   }, { passive: true });
 
-  // ใช้ passive: false เพื่อป้องกันเบราว์เซอร์ตัดจังหวะเวลาค่อยๆ ลากช้าๆ
   els.viewport.addEventListener("touchmove", function(ev) {
     if (document.body.classList.contains("modal-open")) return;
     if (!ev.touches || ev.touches.length !== 1) return;
@@ -368,7 +369,6 @@ function setupInstagramHorizontalSwipe() {
 
     if (pagerAxisLock !== "x") return;
 
-    // ล็อกไม่ให้เบราว์เซอร์แย่งการลากตอนค่อยๆ เลื่อนทีละนิด
     if (ev.cancelable) {
       ev.preventDefault();
     }
@@ -394,7 +394,6 @@ function setupInstagramHorizontalSwipe() {
       refs.otherEl.classList.toggle("is-peeking-from-left", newDir > 0);
     }
 
-    // ถอด transition ออกทุกครั้งที่ขยับ เพื่อให้เกาะติดนิ้ว 1:1 ไม่มีหน่วง
     refs.curEl.classList.remove("is-animating");
     refs.otherEl.classList.remove("is-animating");
 
@@ -424,9 +423,7 @@ function setupInstagramHorizontalSwipe() {
     var vpWidth = els.viewport.offsetWidth || window.innerWidth || 360;
     var releaseDir = dx < 0 ? -1 : 1;
 
-    // 1. ค่อยๆ ลากช้าๆ -> ต้องลากเกิน 50% ของหน้าจอถึงจะเปลี่ยนหน้า (ถ้าไม่ถึง 50% จะเด้งกลับหน้าเดิม)
     var passedHalfScreen = Math.abs(dx) >= (vpWidth * 0.5);
-    // 2. สะบัดนิ้วเร็วๆ (Flick) -> ใช้ความเร็วช่วง 90ms สุดท้ายก่อนปล่อยนิ้ว
     var isRecentFlick = (Date.now() - lastMoveTime) < 90 && Math.abs(instantVelocityX) > 0.55 && Math.abs(dx) > 36;
     var flickMatchesDir = (instantVelocityX < 0 && releaseDir < 0) || (instantVelocityX > 0 && releaseDir > 0);
 
@@ -699,8 +696,7 @@ function updatePushButtonUI() {
 }
 
 function saveKitchenDeviceToken(token) {
-  if (!token) return;
-  localStorage.setItem("yt_kitchen_fcm_token", token);
+  if (!token) return Promise.reject(new Error("empty_token"));
   var tokenKey = token.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
   var payload = {
     token: token,
@@ -708,15 +704,25 @@ function saveKitchenDeviceToken(token) {
     platform: navigator.platform || "unknown",
     standalone: isRunningAsStandaloneApp()
   };
-  fetch(FIREBASE_DB_URL + "/kitchenPushTokens/" + tokenKey + ".json", {
+  return fetch(FIREBASE_DB_URL + "/kitchenPushTokens/" + encodeURIComponent(tokenKey) + ".json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
-  }).catch(function() {});
+  }).then(function(res) {
+    if (!res.ok) {
+      throw new Error("save_token_http_" + res.status);
+    }
+    localStorage.setItem("yt_kitchen_fcm_token", token);
+    return true;
+  });
 }
 
 function registerKitchenServiceWorkerAndToken() {
-  if (!("serviceWorker" in navigator) || !firebaseMessagingInstance) return;
+  if (!("serviceWorker" in navigator) || !firebaseMessagingInstance) {
+    setPushGuideMessage("อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับการลงทะเบียนแจ้งเตือน Push ครับ");
+    updatePushButtonUI();
+    return;
+  }
   navigator.serviceWorker.register("./sw-kitchen.js")
     .then(function(swReg) {
       if (swReg && typeof swReg.update === "function") {
@@ -729,12 +735,17 @@ function registerKitchenServiceWorkerAndToken() {
       });
     })
     .then(function(currentToken) {
-      if (currentToken) {
-        saveKitchenDeviceToken(currentToken);
+      if (!currentToken) {
+        throw new Error("no_fcm_token");
       }
+      return saveKitchenDeviceToken(currentToken);
+    })
+    .then(function() {
+      setPushGuideMessage("");
       updatePushButtonUI();
     })
     .catch(function() {
+      setPushGuideMessage("ลงทะเบียนแจ้งเตือนไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วแตะลองใหม่อีกครั้งครับ");
       updatePushButtonUI();
     });
 }
@@ -762,20 +773,37 @@ function enableBackgroundPushNotification() {
     } else {
       updatePushButtonUI();
     }
-  }).catch(function() {});
+  }).catch(function() {
+    setPushGuideMessage("ไม่สามารถขอสิทธิ์แจ้งเตือนได้ กรุณาลองใหม่อีกครั้งครับ");
+    updatePushButtonUI();
+  });
+}
+
+function handleIncomingPushBatch(batchId) {
+  if (batchId) {
+    if (handledPushBatchIds[batchId]) return;
+    handledPushBatchIds[batchId] = true;
+    var pKeys = Object.keys(handledPushBatchIds);
+    if (pKeys.length > 150) {
+      delete handledPushBatchIds[pKeys[0]];
+    }
+  }
+  syncForegroundStateToServiceWorker();
+  fetchOrdersFromFirebase();
 }
 
 if (firebaseMessagingInstance) {
-  firebaseMessagingInstance.onMessage(function() {
-    syncForegroundStateToServiceWorker();
-    fetchOrdersFromFirebase();
+  firebaseMessagingInstance.onMessage(function(payload) {
+    var batchId = (payload && payload.data && payload.data.batchId) ? String(payload.data.batchId) : "";
+    handleIncomingPushBatch(batchId);
   });
 }
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", function(event) {
     if (event.data && event.data.type === "PLAY_KITCHEN_CHIME") {
-      fetchOrdersFromFirebase();
+      var batchId = event.data.batchId ? String(event.data.batchId) : "";
+      handleIncomingPushBatch(batchId);
     }
   });
 }
@@ -1117,7 +1145,6 @@ function setupPullToRefresh() {
   document.addEventListener("touchcancel", handlePullTouchEnd, { passive: true });
 }
 
-// เปิด-ปิดการแสดงหมวดข้าว / หมวดก๋วยเตี๋ยว
 function onZoneVisibilityToggleChange(zoneKey, isChecked) {
   if (zoneKey === "rice") {
     showRiceZone = Boolean(isChecked);
@@ -1218,7 +1245,7 @@ function forceReloadPageNow() {
     url.searchParams.set("v", String(Date.now()));
     window.location.replace(url.toString());
   } catch (e) {
-    window.location.reload(true);
+    window.location.reload();
   }
 }
 
@@ -1377,10 +1404,17 @@ function clearCompletedKitchenOrders() {
     delete unreadOrderKeys[ord._key];
     pendingMutationCount++;
     lastOrdersJsonStr = "";
-    return fetch(FIREBASE_DB_URL + "/orders/" + ord._key + ".json", {
+    return fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(ord._key) + ".json", {
       method: "DELETE"
     })
-      .catch(function() {})
+      .then(function(res) {
+        if (!res.ok) throw new Error("delete_failed");
+        return true;
+      })
+      .catch(function() {
+        delete clearKeyMap[ord._key];
+        return false;
+      })
       .finally(function() {
         pendingMutationCount = Math.max(0, pendingMutationCount - 1);
       });
@@ -1473,7 +1507,7 @@ function previewVoiceSetting(sampleText) {
   } catch (e) {}
 }
 
-// ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ (สไตล์เดียวกับหน้าร้าน) ====================
+// ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ ====================
 function getOrCreateAudioContext() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
@@ -1594,7 +1628,6 @@ function playActionChimeEffect(effectType) {
   ensureAudioContextAwake(runEffectWithContext);
 }
 
-// เสียงต้อนรับตอนเปิดใช้งานจอครัว: G5 -> E5 -> C5
 function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
   if (speechVolume <= 0 || !ctx) {
     if (typeof onFinishedCallback === "function") onFinishedCallback();
@@ -1663,7 +1696,6 @@ function scheduleKitchenWelcomeChime(ctx, onFinishedCallback) {
   }
 }
 
-// เสียงกระดิ่งแจ้งเตือนเมื่อมีออเดอร์ใหม่เข้ามา (E5 -> G#5 -> B5)
 function scheduleThreeToneChime(ctx, onFinishedCallback) {
   if (speechVolume <= 0 || !ctx) {
     if (typeof onFinishedCallback === "function") onFinishedCallback();
@@ -2004,7 +2036,6 @@ function scheduleNextIncomingChime() {
   }, waitMs);
 }
 
-// แจ้งเตือนทุกออเดอร์ที่เข้าใหม่
 function triggerIncomingOrderChime(newlyArrivedOrders) {
   if (!soundEnabled || !Array.isArray(newlyArrivedOrders) || newlyArrivedOrders.length === 0) return;
 
@@ -2026,7 +2057,9 @@ function triggerIncomingOrderChime(newlyArrivedOrders) {
   if (keysToRing.length === 0) return;
 
   for (var k = 0; k < keysToRing.length; k++) {
-    incomingChimeQueue.push(keysToRing[k]);
+    if (incomingChimeQueue.indexOf(keysToRing[k]) === -1) {
+      incomingChimeQueue.push(keysToRing[k]);
+    }
   }
   scheduleNextIncomingChime();
 }
@@ -2083,7 +2116,6 @@ function detectDishCategory(item) {
   return "rice";
 }
 
-// ==================== จัดรูปแบบชื่อเมนู ====================
 function parseDishDisplayParts(item) {
   if (!item) return { title: "", portionTag: "" };
   var raw = item.menuLabel || item.menu || "";
@@ -2120,7 +2152,6 @@ function formatCleanDishTitle(item) {
   return parseDishDisplayParts(item).title;
 }
 
-// ==================== วิเคราะห์เมนูที่เหมือนกัน/ทำร่วมกันได้ (แสดงเป็นจุดสีแดง/ฟ้าเล็กๆ) ====================
 function extractDishCoreSignature(item) {
   var clean = formatCleanDishTitle(item);
   var baseOnly = clean
@@ -2251,7 +2282,6 @@ function computeTopBatchableRiceKeys(sortedRiceEntries) {
   return batchableMap;
 }
 
-// ==================== จัดกลุ่มรายการที่สั่งพร้อมกันของคนเดียวกัน ====================
 function getCustomerPaletteMapForToday(ordersList) {
   var map = {};
   var idx = 0;
@@ -2349,7 +2379,6 @@ function formatSpeechDishTitle(item) {
     .trim();
 }
 
-// ==================== อ่านออกเสียงเป็นโทนเดียวทั้งหมด ====================
 function buildOrderSpeechPhrases(targetOrder, isAutoIncoming) {
   if (!targetOrder || targetOrder.status === "done" || targetOrder.isPaperBill) return [];
 
@@ -2644,6 +2673,7 @@ function formatOrderTimeFallback(ord) {
 
 function fetchOrdersFromFirebase() {
   if (
+    isFetchingOrders ||
     pendingMutationCount > 0 ||
     isPagerDragging ||
     activeHoldTimer ||
@@ -2654,8 +2684,19 @@ function fetchOrdersFromFirebase() {
     isClearingDoneOrders
   ) return;
 
-  fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now())
-    .then(function(res) { return res.text(); })
+  isFetchingOrders = true;
+  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timeoutId = controller ? setTimeout(function() { controller.abort(); }, 12000) : null;
+
+  fetch(FIREBASE_DB_URL + "/orders.json?t=" + Date.now(), {
+    cache: "no-store",
+    signal: controller ? controller.signal : undefined
+  })
+    .then(function(res) {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (!res.ok) throw new Error("orders_http_" + res.status);
+      return res.text();
+    })
     .then(function(rawText) {
       if (rawText === lastOrdersJsonStr) return;
 
@@ -2710,7 +2751,11 @@ function fetchOrdersFromFirebase() {
         triggerIncomingOrderChime(newlyArrivedOrders);
       }
     })
-    .catch(function() {});
+    .catch(function() {})
+    .finally(function() {
+      if (timeoutId) clearTimeout(timeoutId);
+      isFetchingOrders = false;
+    });
 }
 
 function setFilter(filterKey, btnEl, shouldPlayTone) {
@@ -2753,7 +2798,6 @@ function cancelHoldAction(isCompleted) {
   }
 }
 
-// ==================== กดค้างที่แถวเมนูในหน้า "บิลรายคน" เพื่อย้อนกลับ ====================
 function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
@@ -2836,11 +2880,14 @@ function revertSingleDishToActive(orderKey, itemIndex) {
 
   pendingMutationCount++;
   lastOrdersJsonStr = "";
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
+  fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + "/status.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify("pending")
   })
+    .then(function(res) {
+      if (!res.ok) throw new Error("status_update_failed");
+    })
     .catch(function() {})
     .finally(function() {
       pendingMutationCount = Math.max(0, pendingMutationCount - 1);
@@ -2848,18 +2895,20 @@ function revertSingleDishToActive(orderKey, itemIndex) {
 
   pendingMutationCount++;
   lastOrdersJsonStr = "";
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
+  fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + "/items/" + itemIndex + ".json", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ done: false, crossed: false })
   })
+    .then(function(res) {
+      if (!res.ok) throw new Error("item_update_failed");
+    })
     .catch(function() {})
     .finally(function() {
       pendingMutationCount = Math.max(0, pendingMutationCount - 1);
     });
 }
 
-// ==================== กดค้างครั้งเดียวเพื่อทำเมนูเสร็จ ====================
 function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   cancelCompleteDishHold(false);
@@ -2950,11 +2999,14 @@ function finishSingleDishToBilling(orderKey, itemIndex) {
 
   pendingMutationCount++;
   lastOrdersJsonStr = "";
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items/" + itemIndex + ".json", {
+  fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + "/items/" + itemIndex + ".json", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ done: true, crossed: false })
   })
+    .then(function(res) {
+      if (!res.ok) throw new Error("item_finish_failed");
+    })
     .catch(function() {})
     .finally(function() {
       pendingMutationCount = Math.max(0, pendingMutationCount - 1);
@@ -3005,11 +3057,14 @@ function markOrderStatus(orderKey, nextStatus) {
 
   pendingMutationCount++;
   lastOrdersJsonStr = "";
-  fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/status.json", {
+  fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + "/status.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(nextStatus)
   })
+    .then(function(res) {
+      if (!res.ok) throw new Error("status_put_failed");
+    })
     .catch(function() {})
     .finally(function() {
       pendingMutationCount = Math.max(0, pendingMutationCount - 1);
@@ -3018,11 +3073,14 @@ function markOrderStatus(orderKey, nextStatus) {
   if (Array.isArray(targetOrder.items)) {
     pendingMutationCount++;
     lastOrdersJsonStr = "";
-    fetch(FIREBASE_DB_URL + "/orders/" + orderKey + "/items.json", {
+    fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + "/items.json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(targetOrder.items)
     })
+      .then(function(res) {
+        if (!res.ok) throw new Error("items_put_failed");
+      })
       .catch(function() {})
       .finally(function() {
         pendingMutationCount = Math.max(0, pendingMutationCount - 1);
@@ -3030,7 +3088,6 @@ function markOrderStatus(orderKey, nextStatus) {
   }
 }
 
-// ==================== สร้างแถวรายการในโซน ก๋วยเตี๋ยว / ข้าว ====================
 function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideGroupBundle) {
   var ord = entry.order;
   var it = entry.item;
@@ -3232,7 +3289,6 @@ function createPaperBillCardElement(ord) {
   return card;
 }
 
-// ==================== การ์ดในหน้า "บิลรายคน" ====================
 function createCustomerSummaryBillCard(customerGroup, paletteObj) {
   if (customerGroup.isPaperBill && customerGroup.orders.length === 1) {
     return createPaperBillCardElement(customerGroup.orders[0]);
@@ -3547,7 +3603,6 @@ setInterval(function() {
   }
 }, 3000);
 
-// ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ
 document.addEventListener("contextmenu", function(ev) {
   if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
     return;
