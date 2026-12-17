@@ -41,9 +41,15 @@ var cartItems = [];
 var orderedItems = [];
 var modalCallback = null;
 var isFlushingQueue = false;
+var queueRetryTimer = null;
+var isSubmittingOrder = false;
 var currentPreviewImgUrl = "";
 var adminSyncTimer = null;
 var isSendingTestOrders = false;
+
+var QUEUE_LOCK_KEY = "yaitaem_queue_flush_lock_v1";
+var QUEUE_LOCK_TTL_MS = 35000;
+var TAB_INSTANCE_ID = "tab_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7);
 
 var storeSoundEnabled = true;
 var userMutedStoreSound = false;
@@ -1079,6 +1085,29 @@ function parseQrParamsFromUrl() {
   qrLockedTable = "";
 }
 
+function getBangkokNowMinutes() {
+  try {
+    var parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Bangkok",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(new Date());
+    var hour = 0;
+    var minute = 0;
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].type === "hour") hour = parseInt(parts[i].value, 10);
+      if (parts[i].type === "minute") minute = parseInt(parts[i].value, 10);
+    }
+    if (!isNaN(hour) && !isNaN(minute)) {
+      if (hour === 24) hour = 0;
+      return (hour * 60) + minute;
+    }
+  } catch (e) {}
+  var now = new Date();
+  return (now.getHours() * 60) + now.getMinutes();
+}
+
 function isOutsideBusinessHours() {
   if (!adminConfig.autoScheduleEnabled) return false;
   var openStr = adminConfig.openTime || "08:00";
@@ -1092,8 +1121,7 @@ function isOutsideBusinessHours() {
   var closeMins = (parseInt(closeParts[0], 10) * 60) + parseInt(closeParts[1], 10);
   if (isNaN(openMins) || isNaN(closeMins) || openMins === closeMins) return false;
 
-  var now = new Date();
-  var nowMins = (now.getHours() * 60) + now.getMinutes();
+  var nowMins = getBangkokNowMinutes();
 
   if (openMins < closeMins) {
     return nowMins < openMins || nowMins >= closeMins;
@@ -1155,6 +1183,12 @@ function updateCustomerSectionVisibility() {
 // ==================== ระบบหลังบ้าน Admin + ซิงก์เรียลไทม์ ====================
 function applyAdminConfigObject(parsed, shouldRefreshUI) {
   if (!parsed || typeof parsed !== "object") return;
+  var incomingUpdatedAt = Number(parsed.updatedAt) || 0;
+  var currentUpdatedAt = Number(adminConfig.updatedAt) || 0;
+  if (shouldRefreshUI && incomingUpdatedAt > 0 && currentUpdatedAt > 0 && incomingUpdatedAt < currentUpdatedAt) {
+    return;
+  }
+
   var prevSerialized = JSON.stringify({
     shopClosed: adminConfig.shopClosed,
     closedReason: adminConfig.closedReason,
@@ -1184,7 +1218,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   adminConfig.disabledDishVariants = parsed.disabledDishVariants || {};
   adminConfig.disabledIngredients = parsed.disabledIngredients || {};
   adminConfig.kaicheekOverride = (typeof parsed.kaicheekOverride === "boolean") ? parsed.kaicheekOverride : null;
-  if (parsed.updatedAt) adminConfig.updatedAt = Number(parsed.updatedAt) || adminConfig.updatedAt;
+  if (incomingUpdatedAt > 0) adminConfig.updatedAt = incomingUpdatedAt;
 
   saveAdminConfigToStorage();
 
@@ -1235,8 +1269,10 @@ function saveAdminConfigToStorage() {
 }
 
 function syncAdminConfigToFirebase() {
-  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) return;
-  fetch(FIREBASE_DB_URL + "/settings.json", {
+  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) {
+    return Promise.resolve(false);
+  }
+  return fetch(FIREBASE_DB_URL + "/settings.json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -1254,7 +1290,18 @@ function syncAdminConfigToFirebase() {
       kaicheekOverride: adminConfig.kaicheekOverride,
       updatedAt: adminConfig.updatedAt || Date.now()
     })
-  }).catch(function() {});
+  })
+  .then(function(res) {
+    if (!res.ok) {
+      throw new Error("firebase_settings_save_failed_" + res.status);
+    }
+    updateStoreLiveDotUI(true);
+    return true;
+  })
+  .catch(function(err) {
+    updateStoreLiveDotUI(false);
+    throw err;
+  });
 }
 
 function updateStoreLiveDotUI(isConnected) {
@@ -1471,6 +1518,9 @@ function sendRandomTestOrdersToKitchen() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
+      }).then(function(res) {
+        if (!res.ok) throw new Error("test_order_failed");
+        return true;
       })
     );
   }
@@ -1763,19 +1813,30 @@ function onAdminShopSwitchChange(isOpenChecked) {
   draftAdminState.shopClosed = !Boolean(isOpenChecked);
   updateAdminShopSwitchUI();
 
-  var reasonVal = document.getElementById('adminClosedReasonInput').value.trim();
+  var reasonEl = document.getElementById('adminClosedReasonInput');
+  var reasonVal = reasonEl ? reasonEl.value.trim() : "";
   adminConfig.closedReason = reasonVal || DEFAULT_CLOSED_REASON;
   adminConfig.shopClosed = Boolean(draftAdminState.shopClosed);
   adminConfig.updatedAt = Date.now();
 
   saveAdminConfigToStorage();
-  syncAdminConfigToFirebase();
   applyShopClosedUI();
 
-  sendPayloadWithTimeout({
-    action: "save_admin_config",
-    adminConfig: adminConfig
-  }, 15000).catch(function() {});
+  Promise.allSettled([
+    syncAdminConfigToFirebase(),
+    sendPayloadWithTimeout({
+      action: "save_admin_config",
+      adminConfig: adminConfig
+    }, 15000)
+  ]).then(function(results) {
+    var fbFailed = results[0].status === "rejected";
+    var gsFailed = results[1].status === "rejected";
+    if (fbFailed && gsFailed) {
+      showThaiAlert("บันทึกสถานะเปิด-ปิดร้านไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ครับ");
+    } else if (fbFailed) {
+      showThaiAlert("บันทึกเข้าจอครัวเรียลไทม์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อครับ");
+    }
+  });
 }
 
 function updateAdminScheduleSwitchUI() {
@@ -1877,12 +1938,18 @@ function onAdminTelegramSwitchChange(isChecked) {
   adminConfig.updatedAt = Date.now();
 
   saveAdminConfigToStorage();
-  syncAdminConfigToFirebase();
 
-  sendPayloadWithTimeout({
-    action: "save_admin_config",
-    adminConfig: adminConfig
-  }, 15000).catch(function() {});
+  Promise.allSettled([
+    syncAdminConfigToFirebase(),
+    sendPayloadWithTimeout({
+      action: "save_admin_config",
+      adminConfig: adminConfig
+    }, 15000)
+  ]).then(function(results) {
+    if (results[0].status === "rejected" && results[1].status === "rejected") {
+      showThaiAlert("บันทึกสถานะ Telegram ไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ");
+    }
+  });
 }
 
 function updateAdminIngredientGroupCountLabel() {
@@ -2299,12 +2366,12 @@ function saveAdminSettings() {
 
   applyStoreTheme(adminConfig.appTheme);
   saveAdminConfigToStorage();
-  syncAdminConfigToFirebase();
 
-  sendPayloadWithTimeout({
-    action: "save_admin_config",
-    adminConfig: adminConfig
-  }, 15000).catch(function() {});
+  var saveBtn = document.getElementById('btnSaveAdminSettings');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerText = "กำลังบันทึก...";
+  }
 
   renderMenuGrid();
   if (selectedMenuObj) {
@@ -2315,9 +2382,30 @@ function saveAdminSettings() {
       updateDynamicMenuPreview();
     }
   }
-
   applyShopClosedUI();
-  setAdminSaveButtonDirty(false);
+
+  Promise.allSettled([
+    syncAdminConfigToFirebase(),
+    sendPayloadWithTimeout({
+      action: "save_admin_config",
+      adminConfig: adminConfig
+    }, 15000)
+  ]).then(function(results) {
+    var fbFailed = results[0].status === "rejected";
+    var gsFailed = results[1].status === "rejected";
+    if (fbFailed && gsFailed) {
+      setAdminSaveButtonDirty(true);
+      showThaiAlert("บันทึกการตั้งค่าขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดบันทึกใหม่อีกครั้งครับ");
+    } else if (fbFailed) {
+      setAdminSaveButtonDirty(true);
+      showThaiAlert("บันทึกขึ้น Firebase ไม่สำเร็จ ข้อมูลอาจยังไม่ซิงก์ไปหน้าลูกค้าครับ");
+    } else if (gsFailed) {
+      setAdminSaveButtonDirty(false);
+      showThaiAlert("ซิงก์จอครัวเรียบร้อย แต่บันทึกสำรองลง Google Sheets ไม่สำเร็จครับ");
+    } else {
+      setAdminSaveButtonDirty(false);
+    }
+  });
 }
 
 function getDefaultKaicheekTodayFlag() {
@@ -4344,7 +4432,7 @@ function initApp() {
 
   renderMenuGrid();
   applyShopClosedUI();
-  flushPendingOrders();
+  flushPendingOrders(true);
 
   syncAdminConfigFromServer();
   startAdminConfigPolling();
@@ -4374,7 +4462,7 @@ document.addEventListener("visibilitychange", function() {
     }
     syncAdminConfigFromFirebase();
     applyShopClosedUI();
-    flushPendingOrders();
+    flushPendingOrders(true);
     renderMenuGrid();
     renderCart();
     if (!selectedMenuObj && !getEffectiveShopClosed() && !isCartFocusMode) startPromoAutoPlay();
@@ -4805,7 +4893,8 @@ function renderCart() {
 function getPendingQueue() {
   try {
     var raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    var parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
     return [];
   }
@@ -4815,6 +4904,72 @@ function savePendingQueue(queue) {
   try {
     localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
   } catch (e) {}
+}
+
+function updatePendingQueueItem(batchId, patchFn) {
+  var q = getPendingQueue();
+  var changed = false;
+  for (var i = 0; i < q.length; i++) {
+    if (q[i].batchId === batchId) {
+      patchFn(q[i]);
+      changed = true;
+      break;
+    }
+  }
+  if (changed) {
+    savePendingQueue(q);
+  }
+}
+
+function acquireQueueFlushLock() {
+  try {
+    var now = Date.now();
+    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
+    if (raw) {
+      var lockObj = JSON.parse(raw);
+      if (lockObj && lockObj.owner !== TAB_INSTANCE_ID && (now - (lockObj.ts || 0)) < QUEUE_LOCK_TTL_MS) {
+        return false;
+      }
+    }
+    localStorage.setItem(QUEUE_LOCK_KEY, JSON.stringify({ owner: TAB_INSTANCE_ID, ts: now }));
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function releaseQueueFlushLock() {
+  try {
+    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
+    if (!raw) return;
+    var lockObj = JSON.parse(raw);
+    if (!lockObj || lockObj.owner === TAB_INSTANCE_ID) {
+      localStorage.removeItem(QUEUE_LOCK_KEY);
+    }
+  } catch (e) {}
+}
+
+function scheduleNextQueueRetry() {
+  if (queueRetryTimer) {
+    clearTimeout(queueRetryTimer);
+    queueRetryTimer = null;
+  }
+  var q = getPendingQueue();
+  if (q.length === 0) return;
+
+  var now = Date.now();
+  var soonestAt = null;
+  for (var i = 0; i < q.length; i++) {
+    var targetAt = Number(q[i].nextRetryAt) || 0;
+    if (soonestAt === null || targetAt < soonestAt) {
+      soonestAt = targetAt;
+    }
+  }
+  var delayMs = Math.max(1500, (soonestAt || now) - now);
+  queueRetryTimer = setTimeout(function() {
+    queueRetryTimer = null;
+    flushPendingOrders(false);
+  }, Math.min(delayMs, 300000));
 }
 
 function updateBatchSyncStatus(batchId, status) {
@@ -4832,8 +4987,11 @@ function updateBatchSyncStatus(batchId, status) {
 }
 
 function retryFailedBatch(batchId) {
+  updatePendingQueueItem(batchId, function(item) {
+    item.nextRetryAt = 0;
+  });
   updateBatchSyncStatus(batchId, "sending");
-  flushPendingOrders();
+  flushPendingOrders(true);
 }
 
 function sendPayloadWithTimeout(payload, timeoutMs) {
@@ -4849,13 +5007,20 @@ function sendPayloadWithTimeout(payload, timeoutMs) {
   })
   .then(function(res) {
     if (timer) clearTimeout(timer);
+    if (!res.ok) {
+      throw new Error("HTTP_" + res.status);
+    }
     return res.text();
   })
   .then(function(text) {
-    var result = {};
-    try { result = JSON.parse(text); } catch (e) {}
-    if (result && result.status === "error") {
-      throw new Error(result.message || "บันทึกไม่สำเร็จจ้า");
+    var result = null;
+    try {
+      result = JSON.parse(text);
+    } catch (e) {
+      throw new Error("INVALID_JSON_RESPONSE");
+    }
+    if (!result || result.status !== "success") {
+      throw new Error((result && result.message) ? result.message : "บันทึกไม่สำเร็จจ้า");
     }
     return result;
   })
@@ -4872,7 +5037,10 @@ function sendOrderToKitchenFirebase(batchObj) {
   if (batchObj.firebaseSent) {
     return Promise.resolve(true);
   }
-  return fetch(FIREBASE_DB_URL + "/orders/" + batchObj.batchId + ".json", {
+  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = controller ? setTimeout(function() { controller.abort(); }, 15000) : null;
+
+  return fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(batchObj.batchId) + ".json", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -4885,28 +5053,53 @@ function sendOrderToKitchenFirebase(batchObj) {
       telegramEnabled: (typeof batchObj.telegramEnabled === "boolean") ? batchObj.telegramEnabled : Boolean(adminConfig.telegramEnabled),
       items: batchObj.items
     }),
-    keepalive: true
+    keepalive: true,
+    signal: controller ? controller.signal : undefined
   }).then(function(res) {
-    if (!res.ok) throw new Error("firebase_put_failed");
-    var q = getPendingQueue();
-    for (var i = 0; i < q.length; i++) {
-      if (q[i].batchId === batchObj.batchId) {
-        q[i].firebaseSent = true;
-      }
-    }
-    savePendingQueue(q);
+    if (timer) clearTimeout(timer);
+    if (!res.ok) throw new Error("firebase_put_failed_" + res.status);
+    updatePendingQueueItem(batchObj.batchId, function(item) {
+      item.firebaseSent = true;
+    });
     return true;
+  }).catch(function(err) {
+    if (timer) clearTimeout(timer);
+    throw err;
   });
 }
 
-function flushPendingOrders() {
+function flushPendingOrders(forceRetryNow) {
   if (isFlushingQueue) return;
   var queue = getPendingQueue();
   if (queue.length === 0) return;
 
+  if (!acquireQueueFlushLock()) {
+    scheduleNextQueueRetry();
+    return;
+  }
+
+  var now = Date.now();
+  var nextIndex = -1;
+  for (var i = 0; i < queue.length; i++) {
+    var nextRetryAt = Number(queue[i].nextRetryAt) || 0;
+    if (forceRetryNow || nextRetryAt <= now) {
+      nextIndex = i;
+      break;
+    }
+  }
+
+  if (nextIndex === -1) {
+    releaseQueueFlushLock();
+    scheduleNextQueueRetry();
+    return;
+  }
+
+  var currentBatch = queue[nextIndex];
   isFlushingQueue = true;
-  var currentBatch = queue[0];
   updateBatchSyncStatus(currentBatch.batchId, "sending");
+  updatePendingQueueItem(currentBatch.batchId, function(item) {
+    item.lastAttemptAt = Date.now();
+  });
 
   var firebasePromise = sendOrderToKitchenFirebase(currentBatch);
   var scriptPromise = currentBatch.scriptSent
@@ -4919,42 +5112,61 @@ function flushPendingOrders() {
         telegramEnabled: (typeof currentBatch.telegramEnabled === "boolean") ? currentBatch.telegramEnabled : Boolean(adminConfig.telegramEnabled),
         items: currentBatch.items
       }, 25000).then(function() {
-        var q = getPendingQueue();
-        for (var i = 0; i < q.length; i++) {
-          if (q[i].batchId === currentBatch.batchId) {
-            q[i].scriptSent = true;
-          }
-        }
-        savePendingQueue(q);
+        updatePendingQueueItem(currentBatch.batchId, function(item) {
+          item.scriptSent = true;
+        });
         return true;
       });
 
-  Promise.all([firebasePromise, scriptPromise])
-    .then(function() {
-      var latestQueue = getPendingQueue().filter(function(b) {
-        return b.batchId !== currentBatch.batchId;
-      });
-      savePendingQueue(latestQueue);
-      updateBatchSyncStatus(currentBatch.batchId, "done");
+  Promise.allSettled([firebasePromise, scriptPromise])
+    .then(function(results) {
+      var fbOk = results[0].status === "fulfilled";
+      var scriptOk = results[1].status === "fulfilled";
+
+      if (fbOk && scriptOk) {
+        var latestQueue = getPendingQueue().filter(function(b) {
+          return b.batchId !== currentBatch.batchId;
+        });
+        savePendingQueue(latestQueue);
+        updateBatchSyncStatus(currentBatch.batchId, "done");
+      } else {
+        updatePendingQueueItem(currentBatch.batchId, function(item) {
+          var nextAttempts = (item.attempts || 0) + 1;
+          var backoffMs = Math.min(300000, 5000 * Math.pow(2, Math.min(nextAttempts - 1, 6)));
+          item.attempts = nextAttempts;
+          item.lastAttemptAt = Date.now();
+          item.nextRetryAt = Date.now() + backoffMs;
+        });
+        updateBatchSyncStatus(currentBatch.batchId, "error");
+      }
+
       isFlushingQueue = false;
-      if (latestQueue.length > 0) {
-        flushPendingOrders();
+      releaseQueueFlushLock();
+
+      var remainingQueue = getPendingQueue();
+      if (remainingQueue.length > 0) {
+        var checkNow = Date.now();
+        var hasReadyOther = remainingQueue.some(function(b) {
+          return b.batchId !== currentBatch.batchId && (Number(b.nextRetryAt) || 0) <= checkNow;
+        });
+        if (hasReadyOther) {
+          flushPendingOrders(false);
+        } else {
+          scheduleNextQueueRetry();
+        }
       }
     })
     .catch(function() {
       isFlushingQueue = false;
-      var q = getPendingQueue();
-      for (var i = 0; i < q.length; i++) {
-        if (q[i].batchId === currentBatch.batchId) {
-          q[i].attempts = (q[i].attempts || 0) + 1;
-        }
-      }
-      savePendingQueue(q);
+      releaseQueueFlushLock();
       updateBatchSyncStatus(currentBatch.batchId, "error");
+      scheduleNextQueueRetry();
     });
 }
 
-window.addEventListener("online", flushPendingOrders);
+window.addEventListener("online", function() {
+  flushPendingOrders(true);
+});
 
 // ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ ====================
 function openConfirmOrderModal() {
@@ -5025,9 +5237,13 @@ function closeConfirmOrderModal() {
 }
 
 function confirmAndSubmitOrder() {
+  if (isSubmittingOrder) return;
   if (getEffectiveShopClosed() || cartItems.length === 0) return;
   var customer = getFinalCustomerLabel();
   if (!customer) return;
+
+  isSubmittingOrder = true;
+  setTimeout(function() { isSubmittingOrder = false; }, 1200);
 
   playOrderSentChime();
 
@@ -5093,7 +5309,9 @@ function confirmAndSubmitOrder() {
     items: itemsToSend,
     firebaseSent: false,
     scriptSent: false,
-    attempts: 0
+    attempts: 0,
+    lastAttemptAt: 0,
+    nextRetryAt: 0
   });
   savePendingQueue(queue);
 
@@ -5114,7 +5332,7 @@ function confirmAndSubmitOrder() {
   if (reviewStep) reviewStep.style.display = 'none';
   if (successStep) successStep.style.display = 'block';
 
-  flushPendingOrders();
+  flushPendingOrders(true);
 }
 
 // ==================== ล็อกพื้นหลังอัตโนมัติเมื่อเปิดป๊อปอัป (กันเลื่อนทะลุบน iOS/iPadOS) ====================
