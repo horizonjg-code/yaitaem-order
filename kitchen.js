@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 17, 13, 40, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 17, 16, 16, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -110,6 +110,9 @@ var activeDishCompleteTimer = null;
 var activeDishCompleteRow = null;
 var activeDishCompletePointerId = null;
 var didJustCompleteDishHold = false;
+var dishTapStartX = 0;
+var dishTapStartY = 0;
+var dishTapMoved = false;
 
 var DISH_HOLD_START_DELAY_MS = 240;
 var DISH_HOLD_FILL_MS = 550;
@@ -2889,9 +2892,14 @@ function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   cancelCompleteDishHold(false);
   didJustCompleteDishHold = false;
+  dishTapMoved = false;
+  if (ev) {
+    dishTapStartX = ev.clientX || 0;
+    dishTapStartY = ev.clientY || 0;
+  }
 
+  // ถ้ายังมีป้าย NEW ให้แค่หยุดไม่เริ่มนับกดค้างทำเสร็จ แต่ยังไม่ล้างป้ายตอนแตะลง
   if (unreadOrderKeys[orderKey]) {
-    markOrderAsRead(orderKey);
     return;
   }
 
@@ -2916,6 +2924,9 @@ function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
 }
 
 function checkCompleteDishMove(rowEl, ev) {
+  if (ev && (Math.abs(ev.clientX - dishTapStartX) > 10 || Math.abs(ev.clientY - dishTapStartY) > 10)) {
+    dishTapMoved = true;
+  }
   if ((!activeDishDelayTimer && !activeDishCompleteTimer) || !rowEl || !ev) return;
   var rect = rowEl.getBoundingClientRect();
   var margin = 12;
@@ -2994,6 +3005,12 @@ function onKdsDishRowTap(orderKey, ev) {
 
   if (didJustCompleteDishHold) {
     didJustCompleteDishHold = false;
+    return;
+  }
+
+  // ถ้าเป็นการลากเลื่อนหน้าจอ หรือกำลังปัดซ้าย-ขวา ไม่ต้องล้างป้าย NEW
+  if (dishTapMoved || isPagerDragging || isPullingRefresh) {
+    dishTapMoved = false;
     return;
   }
 
@@ -3102,7 +3119,7 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
   };
 
   var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">ปัจจุบัน</span>' : '';
-  var unreadTagHTML = isUnread ? '<span class="row-unread-tag">ใหม่</span>' : '';
+  var unreadTagHTML = isUnread ? '<span class="row-unread-tag">NEW</span>' : '';
   var batchDotHTML = batchMatchObj
     ? '<span class="batch-match-dot' + (batchMatchObj.type === "fry" ? " is-continuous-fry" : "") + '" title="เมนูทำร่วมกันได้"></span>'
     : '';
