@@ -55,11 +55,15 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-body { 
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
-  padding: 12px 12px calc(88px + env(safe-area-inset-bottom, 0px)) 12px; max-width: 480px; margin: auto; 
-  background: var(--bg); color: var(--text-primary); 
-  font-size: 16px; line-height: 1.4;
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(88px + env(safe-area-inset-bottom, 0px)) 12px;
+  max-width: 480px;
+  margin: auto;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 1.4;
   transition: background-color 0.22s ease, color 0.22s ease;
 }
 
@@ -217,11 +221,12 @@ body.modal-open {
   100% { transform: rotate(360deg); }
 }
 
-.card { 
+.card {
   position: relative;
-  background: var(--surface); padding: 18px 14px; 
-  border-radius: var(--radius-lg); 
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04); 
+  background: var(--surface);
+  padding: 18px 14px;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
 }
 
 /* ส่วนหัวร้าน + จุดไฟเขียวสถานะจอครัว + ปุ่มเสียง + ปุ่มตั้งค่า */
@@ -235,9 +240,12 @@ body.modal-open {
   margin: 0 0 12px 0;
   min-height: 32px;
 }
-h2 { 
-  text-align: center; margin: 0; 
-  font-size: 23px; font-weight: 700; letter-spacing: -0.02em;
+h2 {
+  text-align: center;
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 .live-dot-only {
@@ -435,28 +443,40 @@ h2 {
   transform: scale(1.2);
 }
 
-.section-title { 
-  display: block; margin: 18px 0 8px 0; 
-  font-weight: 600; color: var(--text-primary); 
-  font-size: 16px; letter-spacing: -0.01em;
+.section-title {
+  display: block;
+  margin: 18px 0 8px 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 16px;
+  letter-spacing: -0.01em;
   scroll-margin-top: 10px;
 }
 
 .sub-hint {
-  font-weight: 400; color: var(--text-secondary); font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  font-size: 12.5px;
 }
 
-input[type="text"], input[type="password"], textarea { 
-  width: 100%; padding: 12px 14px; 
-  border: 1.5px solid var(--border); border-radius: var(--radius-md); 
-  font-size: 16px; background: var(--surface-alt); color: var(--text-primary);
-  transition: all 0.2s ease; font-family: inherit;
+input[type="text"], input[type="password"], textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 16px;
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  transition: all 0.2s ease;
+  font-family: inherit;
   user-select: text !important;
   -webkit-user-select: text !important;
   -webkit-touch-callout: default !important;
 }
 input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
-  outline: none; background: var(--surface); border-color: var(--accent-dark);
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent-dark);
 }
 
 /* โซนเลือกโต๊ะ 1-6 (2 แถว 6 ปุ่ม) + ช่องพิมพ์ชื่อพร้อมปุ่มล้าง */
@@ -603,13 +623,21 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   margin-bottom: 10px;
 }
 .cat-btn {
-  background: var(--surface-alt); border: none; border-radius: 999px;
-  padding: 8px 10px; font-size: 15px; font-weight: 600;
-  color: var(--text-primary); cursor: pointer; transition: all 0.15s ease;
-  font-family: inherit; text-align: center;
+  background: var(--surface-alt);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  text-align: center;
 }
 .cat-btn.active {
-  background: var(--accent-dark); color: #fff;
+  background: var(--accent-dark);
+  color: #fff;
 }
 
 /* กริดรูปเมนู 1:1 (2 คอลัมน์) */
@@ -622,9 +650,14 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
 }
 .menu-card {
   position: relative;
-  background: var(--surface); border: 1.5px solid var(--border);
-  border-radius: var(--radius-md); overflow: hidden; cursor: pointer;
-  display: flex; flex-direction: column; transition: all 0.15s ease;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.15s ease;
   min-width: 0;
 }
 .menu-card.selected {
@@ -715,20 +748,44 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   color: #ffffff;
 }
 .menu-thumb {
-  width: 100%; aspect-ratio: 1 / 1; background: var(--surface-alt);
-  display: flex; align-items: center; justify-content: center;
-  padding: 0; text-align: center; overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  text-align: center;
+  overflow: hidden;
 }
-.menu-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .menu-fallback-text {
-  font-size: 14px; font-weight: 600; color: var(--text-secondary); line-height: 1.3;
-  padding: 10px; white-space: pre-line; word-break: keep-all;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  padding: 10px;
+  white-space: pre-line;
+  word-break: keep-all;
 }
 .menu-card-name {
-  padding: 7px 6px; font-size: 14.5px; font-weight: 600;
-  text-align: center; color: var(--text-primary); line-height: 1.25;
-  min-height: 38px; flex: 1; display: block;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 7px 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-primary);
+  line-height: 1.25;
+  min-height: 38px;
+  flex: 1;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   width: 100%;
 }
 
@@ -865,14 +922,26 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   text-overflow: ellipsis;
 }
 
-.chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { 
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
   position: relative;
-  display: inline-flex; align-items: center; gap: 6px; 
-  background: var(--surface-alt); padding: 8px 11px; 
-  border-radius: 10px; font-size: 14px; font-weight: 500; 
-  cursor: pointer; border: 2px solid transparent; transition: all 0.15s ease;
-  user-select: none; white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
 }
 .chip:has(input:checked) {
   background: var(--accent-soft);
@@ -920,8 +989,12 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   border-bottom: 2px solid var(--accent-dark);
   transform: rotate(-45deg) translate(0.5px, -0.5px);
 }
-.chip input { 
-  margin: 0; accent-color: var(--accent-dark); width: 15px; height: 15px; flex-shrink: 0; 
+.chip input {
+  margin: 0;
+  accent-color: var(--accent-dark);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 /* กริดวัตถุดิบมิกซ์ */
@@ -989,9 +1062,12 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
 
 .context-panel {
   position: relative;
-  margin-top: 10px; padding: 12px;
-  background: #ffffff; border: 2px solid var(--accent-dark);
-  border-radius: var(--radius-md); display: none;
+  margin-top: 10px;
+  padding: 12px;
+  background: #ffffff;
+  border: 2px solid var(--accent-dark);
+  border-radius: var(--radius-md);
+  display: none;
   scroll-margin-top: 8px;
   box-shadow: 0 4px 16px var(--accent-ring);
 }
@@ -1150,14 +1226,17 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
   grid-template-columns: repeat(4, 1fr);
   gap: 5px;
 }
-.spicy-row .chip { 
-  justify-content: center; 
-  padding: 7px 2px; 
-  font-size: 13px; 
-  gap: 4px; 
+.spicy-row .chip {
+  justify-content: center;
+  padding: 7px 2px;
+  font-size: 13px;
+  gap: 4px;
   white-space: nowrap;
 }
-.spicy-row .chip input { width: 13px; height: 13px; }
+.spicy-row .chip input {
+  width: 13px;
+  height: 13px;
+}
 
 .note-label {
   display: block;
@@ -1236,24 +1315,48 @@ input[type="text"].note-compact::placeholder {
 }
 
 .btn-add {
-  width: 100%; padding: 13px; background: var(--accent-dark); color: #fff; 
-  border: none; border-radius: var(--radius-md); font-size: 16.5px; 
-  font-weight: 600; margin-top: 10px; cursor: pointer;
+  width: 100%;
+  padding: 13px;
+  background: var(--accent-dark);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 16.5px;
+  font-weight: 600;
+  margin-top: 10px;
+  cursor: pointer;
 }
 .btn-add.editing-mode {
   background: var(--accent);
 }
 .btn-cancel-edit {
-  width: 100%; padding: 10px; background: var(--surface-alt); color: var(--text-secondary);
-  border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 14.5px;
-  font-weight: 600; margin-top: 6px; cursor: pointer; display: none;
+  width: 100%;
+  padding: 10px;
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 14.5px;
+  font-weight: 600;
+  margin-top: 6px;
+  cursor: pointer;
+  display: none;
 }
-.btn-submit { 
-  width: 100%; padding: 15px; background: var(--accent-dark); color: #fff; 
-  border: none; border-radius: var(--radius-md); font-size: 17.5px; 
-  font-weight: 600; margin-top: 12px; cursor: pointer; 
+.btn-submit {
+  width: 100%;
+  padding: 15px;
+  background: var(--accent-dark);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 17.5px;
+  font-weight: 600;
+  margin-top: 12px;
+  cursor: pointer;
 }
-.btn-submit:disabled { background: #c7c7cc; }
+.btn-submit:disabled {
+  background: #c7c7cc;
+}
 
 /* แถบลอยตะกร้าสีเหลืองด้านล่าง */
 .fb-floating-dock-wrap {
@@ -1756,6 +1859,7 @@ input[type="text"].note-compact::placeholder {
 .thai-modal-box.admin-panel-box {
   max-width: 430px;
   max-height: 86vh;
+  max-height: 86dvh;
   display: flex;
   flex-direction: column;
   text-align: left;
