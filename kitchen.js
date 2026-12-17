@@ -566,36 +566,12 @@ if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged
   };
 }
 
-// ==================== ระบบติดตามการมองเห็นรายการใหม่ค้างอย่างน้อย 10 วินาที ====================
+// ==================== ป้าย NEW ค้างอยู่ตลอดจนกว่าจะแตะรายการ ====================
 function setupUnreadIntersectionObserver() {
-  if (!("IntersectionObserver" in window)) return;
   if (unreadCardObserver) {
     unreadCardObserver.disconnect();
+    unreadCardObserver = null;
   }
-  unreadCardObserver = new IntersectionObserver(function(entries) {
-    for (var i = 0; i < entries.length; i++) {
-      var entry = entries[i];
-      var key = entry.target.getAttribute("data-order-key");
-      if (!key || !unreadOrderKeys[key]) continue;
-
-      if (entry.isIntersecting && !document.hidden) {
-        if (!unreadReadTimers[key]) {
-          unreadReadTimers[key] = setTimeout((function(targetKey) {
-            return function() {
-              markOrderAsRead(targetKey);
-            };
-          })(key), UNREAD_HOLD_MS);
-        }
-      } else {
-        if (unreadReadTimers[key]) {
-          clearTimeout(unreadReadTimers[key]);
-          delete unreadReadTimers[key];
-        }
-      }
-    }
-  }, {
-    threshold: 0.35
-  });
 }
 
 function markOrderAsRead(orderKey) {
