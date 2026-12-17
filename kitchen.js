@@ -137,6 +137,15 @@ if (!showRiceZone && !showNoodleZone) {
   showNoodleZone = true;
 }
 
+var VALID_FONT_SCALES = [1, 1.5, 2];
+function normalizeKitchenFontScale(rawVal) {
+  var num = Number(rawVal);
+  if (num === 1.5) return 1.5;
+  if (num === 2) return 2;
+  return 1;
+}
+var kitchenFontScale = normalizeKitchenFontScale(localStorage.getItem("yt_kitchen_font_scale") || "1");
+
 // ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวา ====================
 var gestureStartY = 0;
 var gestureTracking = false;
@@ -860,6 +869,8 @@ function initSettingsUI() {
   if (spdLabel) spdLabel.innerText = formatSpeedLabel(speechRate);
 
   updateKeepAwakeUI();
+  applyKitchenFontScale(kitchenFontScale);
+  updateFontScaleUI();
   updatePushButtonUI();
   updateClearDoneButtonState();
   syncForegroundStateToServiceWorker();
@@ -1144,6 +1155,37 @@ function onZoneVisibilityToggleChange(zoneKey, isChecked) {
   localStorage.setItem("yt_kitchen_show_rice", showRiceZone ? "1" : "0");
   localStorage.setItem("yt_kitchen_show_noodle", showNoodleZone ? "1" : "0");
   renderOrders();
+}
+
+// ==================== จัดการขนาดตัวอักษรรายการอาหาร ====================
+function formatFontScaleLabel(scaleVal) {
+  if (scaleVal === 1.5) return "ใหญ่ (150%)";
+  if (scaleVal === 2) return "ใหญ่พิเศษ (200%)";
+  return "ปกติ (100%)";
+}
+
+function applyKitchenFontScale(scaleVal) {
+  var normalized = normalizeKitchenFontScale(scaleVal);
+  document.documentElement.style.setProperty("--kitchen-font-scale", String(normalized));
+}
+
+function updateFontScaleUI() {
+  var btns = document.querySelectorAll("#fontScaleOptions .btn-font-scale-opt");
+  for (var i = 0; i < btns.length; i++) {
+    var val = normalizeKitchenFontScale(btns[i].getAttribute("data-scale"));
+    btns[i].classList.toggle("is-selected", val === kitchenFontScale);
+  }
+  var labelEl = document.getElementById("fontScaleLabel");
+  if (labelEl) {
+    labelEl.innerText = formatFontScaleLabel(kitchenFontScale);
+  }
+}
+
+function setKitchenFontScale(scaleVal) {
+  kitchenFontScale = normalizeKitchenFontScale(scaleVal);
+  localStorage.setItem("yt_kitchen_font_scale", String(kitchenFontScale));
+  applyKitchenFontScale(kitchenFontScale);
+  updateFontScaleUI();
 }
 
 // ==================== จัดการเปิดจอค้างไว้ ====================
