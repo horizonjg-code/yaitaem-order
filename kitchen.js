@@ -146,6 +146,168 @@ function normalizeKitchenFontScale(rawVal) {
 }
 var kitchenFontScale = normalizeKitchenFontScale(localStorage.getItem("yt_kitchen_font_scale") || "1");
 
+// ==================== พจนานุกรมคำประสมภาษาไทยสำหรับการตัดบรรทัด (เรียงจับคู่คำยาวที่สุดก่อน) ====================
+var THAI_COMPOUND_WORDS_RAW = [
+  // ก๋วยเตี๋ยวและน้ำซุป
+  "ก๋วยเตี๋ยวต้มยำน้ำข้น",
+  "ก๋วยเตี๋ยวต้มยำน้ำใส",
+  "บะหมี่แห้งหมูกรอบ",
+  "ต้มยำน้ำข้น",
+  "ต้มยำน้ำใส",
+  "บะหมี่เหลือง",
+  "เส้นหมี่ขาว",
+  "บะหมี่หยก",
+  "เส้นบะหมี่",
+  "ต้มเลือดหมู",
+  "เส้นใหญ่",
+  "เส้นเล็ก",
+  "เส้นหมี่",
+  "วุ้นเส้น",
+  "เกาเหลา",
+  "เย็นตาโฟ",
+  "น้ำข้น",
+  "น้ำใส",
+  "น้ำตก",
+  "ต้มยำ",
+  "มาม่า",
+  "เกี๊ยว",
+  "แยกน้ำ",
+  "ก๋วยเตี๋ยว",
+  // ชื่ออาหารหลัก
+  "ข้าวผัดพริกเผา",
+  "ข้าวผัดพริกแกง",
+  "ข้าวกะเพรา",
+  "ข้าวไข่เจียว",
+  "ข้าวไข่ข้น",
+  "ผัดพริกแกง",
+  "ผัดพริกเผา",
+  "ผัดน้ำมันหอย",
+  "ผัดผงกะหรี่",
+  "ทอดกระเทียม",
+  "ผัดกะเพรา",
+  "ผัดซีอิ๊ว",
+  "ผัดขี้เมา",
+  "ข้าวผัด",
+  "ข้าวเปล่า",
+  "ผัดไทย",
+  "ราดหน้า",
+  "กะเพรา",
+  "พริกแกง",
+  "พริกเผา",
+  "กระเทียม",
+  "สุกี้",
+  "คะน้า",
+  // เนื้อสัตว์และวัตถุดิบ
+  "ไข่เยี่ยวม้า",
+  "ลูกชิ้นหมู",
+  "ลูกชิ้นปลา",
+  "รวมมิตร",
+  "เครื่องใน",
+  "หมูกรอบ",
+  "หมูสับ",
+  "หมูชิ้น",
+  "หมูหมัก",
+  "หมูเด้ง",
+  "หมูยอ",
+  "หมูแดง",
+  "ไก่ฉีก",
+  "ไก่สับ",
+  "ไก่ชิ้น",
+  "กุ้งสด",
+  "ปลาหมึก",
+  "ปลากระป๋อง",
+  "ปลาดุก",
+  "เนื้อสับ",
+  "เนื้อเปื่อย",
+  "ไข่เจียว",
+  "ไข่ดาว",
+  "ไข่ข้น",
+  "ไข่เค็ม",
+  "เต้าหู้",
+  "ทะเล",
+  // รสชาติและรายละเอียดเพิ่มเติม
+  "ไม่ใส่ผงชูรส",
+  "ไม่ใส่กระเทียม",
+  "ไม่ใส่ถั่วงอก",
+  "ไม่ใส่น้ำตาล",
+  "เพิ่มไข่เจียว",
+  "เพิ่มไข่ดาว",
+  "เพิ่มพิเศษ",
+  "ไม่ใส่พริก",
+  "ไม่ใส่ผัก",
+  "เพิ่มข้าว",
+  "เพิ่มเส้น",
+  "เผ็ดน้อย",
+  "เผ็ดกลาง",
+  "เผ็ดมาก",
+  "ไม่เผ็ด",
+  "ไม่ผัก",
+  "ข้าวน้อย",
+  "ข้าวเยอะ",
+  "ทานที่ร้าน",
+  "กลับบ้าน",
+  "กับข้าว",
+  "ราดข้าว"
+];
+
+var THAI_COMPOUND_WORDS_SORTED = (function(list) {
+  var uniq = {};
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var w = String(list[i] || "").trim();
+    if (w && !uniq[w]) {
+      uniq[w] = true;
+      out.push(w);
+    }
+  }
+  out.sort(function(a, b) {
+    return b.length - a.length;
+  });
+  return out;
+})(THAI_COMPOUND_WORDS_RAW);
+
+function buildThaiCompoundRegex() {
+  var escaped = THAI_COMPOUND_WORDS_SORTED.map(function(w) {
+    return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  });
+  return new RegExp("(" + escaped.join("|") + ")", "g");
+}
+
+var THAI_COMPOUND_REGEX = buildThaiCompoundRegex();
+
+function formatThaiDishTitle(rawTitle) {
+  var text = String(rawTitle || "");
+  if (!text) return "";
+
+  var parts = text.split(/(\s+)/);
+  var htmlPieces = [];
+
+  for (var i = 0; i < parts.length; i++) {
+    var token = parts[i];
+    if (!token) continue;
+
+    if (/^\s+$/.test(token)) {
+      htmlPieces.push(" ");
+      continue;
+    }
+
+    var subTokens = token.split(THAI_COMPOUND_REGEX);
+    var builtToken = [];
+    for (var j = 0; j < subTokens.length; j++) {
+      var st = subTokens[j];
+      if (!st) continue;
+      if (THAI_COMPOUND_WORDS_SORTED.indexOf(st) !== -1) {
+        builtToken.push('<span class="thai-word-chunk">' + escapeHtml(st) + '</span>');
+      } else {
+        builtToken.push(escapeHtml(st));
+      }
+    }
+    htmlPieces.push(builtToken.join("<wbr>"));
+  }
+
+  return htmlPieces.join("");
+}
+
 // ==================== Pull-to-Refresh + แถบล่าง + ปัดซ้ายขวา ====================
 var gestureStartY = 0;
 var gestureTracking = false;
@@ -3133,7 +3295,8 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
   var dishParts = parseDishDisplayParts(it);
   var qty = it.qty || 1;
   var unit = getDisplayUnitWord(it);
-  var qtyLineText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
+  var qtyNumUnitHTML = '<span class="thai-qty-chunk">' + escapeHtml(qty + " " + unit) + '</span>';
+  var qtyLineHTML = (dishParts.portionTag ? (escapeHtml(dishParts.portionTag) + " ") : "") + qtyNumUnitHTML;
   var hasNote = it.note && it.note.trim() !== "" && it.note.trim() !== "-";
   var batchMatchObj = batchableMap ? batchableMap[itemUid] : null;
 
@@ -3191,13 +3354,13 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
       '<div class="kds-dish-title-block">' +
         '<div class="kds-dish-title-line">' +
           batchDotHTML +
-          '<span class="kds-dish-title">' + escapeHtml(dishParts.title) + '</span>' +
+          '<span class="kds-dish-title">' + formatThaiDishTitle(dishParts.title) + '</span>' +
         '</div>' +
-        (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + escapeHtml(it.note) + '</div>' : '') +
+        (hasNote ? '<div class="kds-dish-note">หมายเหตุ: ' + formatThaiDishTitle(it.note) + '</div>' : '') +
       '</div>' +
       '<div class="kds-dish-qty-line">' +
         unreadTagHTML +
-        '<span class="kds-dish-qty-unit">' + escapeHtml(qtyLineText) + '</span>' +
+        '<span class="kds-dish-qty-unit">' + qtyLineHTML + '</span>' +
       '</div>' +
     '</div>';
 
@@ -3349,7 +3512,8 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
     var dishParts = parseDishDisplayParts(it);
     var qty = it.qty || 1;
     var unit = getDisplayUnitWord(it);
-    var subQtyText = (dishParts.portionTag ? (dishParts.portionTag + " ") : "") + qty + " " + unit;
+    var subQtyNumUnitHTML = '<span class="thai-qty-chunk">' + escapeHtml(qty + " " + unit) + '</span>';
+    var subQtyHTML = (dishParts.portionTag ? (escapeHtml(dishParts.portionTag) + " ") : "") + subQtyNumUnitHTML;
 
     var holdAttrs = isItemFinished
       ? ' onpointerdown="startRevertDishHold(this, \'' + entry.orderKey + '\', ' + entry.itemIndex + ', event)"' +
@@ -3363,8 +3527,8 @@ function createCustomerSummaryBillCard(customerGroup, paletteObj) {
       '<div class="done-dish-row ' + (isItemFinished ? 'is-finished' : 'is-still-cooking') + '"' + holdAttrs + '>' +
         (isItemFinished ? '<span class="dish-revert-fill"></span>' : '') +
         '<div class="done-dish-info-col">' +
-          '<span class="done-dish-text">' + escapeHtml(dishParts.title) + '</span>' +
-          '<span class="done-dish-sub">' + escapeHtml(subQtyText) + '</span>' +
+          '<span class="done-dish-text">' + formatThaiDishTitle(dishParts.title) + '</span>' +
+          '<span class="done-dish-sub">' + subQtyHTML + '</span>' +
         '</div>' +
         (isItemFinished
           ? '<span class="done-status-badge">เสร็จ</span>'
