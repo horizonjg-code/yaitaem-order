@@ -353,13 +353,23 @@ function setupWelcomeTapOverlay() {
   overlay.addEventListener('click', handleOverlayStart);
 }
 
+function removeStoreGestureListeners() {
+  document.removeEventListener('touchstart', handleStoreScreenGesture);
+  document.removeEventListener('touchmove', handleStoreScreenGesture);
+  document.removeEventListener('touchend', handleStoreScreenGesture);
+  document.removeEventListener('pointerdown', handleStoreScreenGesture);
+  document.removeEventListener('pointerup', handleStoreScreenGesture);
+  document.removeEventListener('wheel', handleStoreScreenGesture);
+  document.removeEventListener('click', handleStoreScreenGesture);
+}
+
 function handleStoreScreenGesture(ev) {
-  if (!hasDismissedWelcomeOverlay) {
+  if (!hasDismissedWelcomeOverlay) return;
+  if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+    removeStoreGestureListeners();
     return;
   }
-  if (userMutedStoreSound || isUnlockInProgress) {
-    return;
-  }
+  if (userMutedStoreSound || isUnlockInProgress) return;
   if (ev && ev.target && ev.target.closest && ev.target.closest('#soundToggleBtn')) {
     return;
   }
@@ -367,6 +377,9 @@ function handleStoreScreenGesture(ev) {
   unlockStoreAudioCore(false, true);
   setTimeout(function() {
     isUnlockInProgress = false;
+    if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+      removeStoreGestureListeners();
+    }
   }, 250);
 }
 
