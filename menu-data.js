@@ -234,9 +234,9 @@ var MENU_LIST = [
     defaultImg: "images/kana-mookrob.jpeg",
     ingredients: [
       { id: "mookrob", label: "หมูกรอบ", img: "images/kana-mookrob.jpeg" },
-      { id: "moo", label: "หมูชิ้น", img: "images/kana-moo.jpeg" },
+      { id: "moo", label: "หมูชิ้น", group: "mix_all", img: "images/kana-moo.jpeg" },
       { id: "kai", label: "ไก่", img: "images/kana-kai.jpeg" },
-      { id: "kung", label: "กุ้ง", img: "images/kana-kung.jpeg" },
+      { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/kana-kung.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung"], img: "images/kana-talay.jpeg" },
       { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung"], img: "images/kana-ruammit.jpeg" }
     ]
@@ -553,7 +553,7 @@ var MENU_LIST = [
 
 // คำกรองไม่สุภาพ
 var PROFANITY_WORDS = [
-  "ควย", "เหี้ย", "สัส", "สัตว์", "เย็ด", "หี", "แตด", "กระหรี่", "กะหรี่",
+  "ควย", "เหี้ย", "สัส", "สัตว์", "เย็ด", "หี", "แตด", "กระหรี่",
   "ตอแหล", "ส้นตีน", "ระยำ", "จัญไร", "ชิบหาย", "ไอ้สัตว์", "ไอ้เหี้ย", "ไอ้ควย",
   "ควาย", "ควายเอ้ย", "ไอ้ควาย", "สถุน", "กวนตีน", "หน้าด้าน", "หน้าตัวเมีย",
   "ขี้ข้า", "ขี้คุก", "สารเลว", "เลว", "เปรต", "นรก", "ฟาย",
