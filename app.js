@@ -1425,7 +1425,6 @@ function syncAdminConfigFromFirebase() {
 function openKitchenScreen() {
   window.open(KITCHEN_SCREEN_URL, '_blank', 'noopener');
 }
-
 // ==================== ระบบสุ่มออเดอร์ทดสอบ ====================
 function sendRandomTestOrdersToKitchen() {
   if (isSendingTestOrders) return;
