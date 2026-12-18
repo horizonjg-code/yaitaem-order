@@ -4875,7 +4875,7 @@ function renderCart() {
     div.className = 'cart-item' + (editingCartIndex === i ? ' is-editing' : '');
 
     var thumbHTML = thumbSrc
-      ? "<img src='" + escapeHtml(thumbSrc) + "' alt='" + shortAlt + "' onerror=\"this.parentNode.innerHTML='<span class=\\'cart-item-thumb-fallback\\'>" + shortAlt + "</span>'\">"
+      ? "<img src='" + escapeHtml(thumbSrc) + "' alt='" + shortAlt + "' data-fallback='" + shortAlt + "' onerror=\"var s=document.createElement('span');s.className='cart-item-thumb-fallback';s.textContent=this.getAttribute('data-fallback')||'';this.parentNode.replaceChildren(s);\">"
       : "<span class='cart-item-thumb-fallback'>" + shortAlt + "</span>";
 
     div.innerHTML =
@@ -5314,39 +5314,21 @@ function confirmAndSubmitOrder() {
     var sig = itemsToSend[i].signature || (displayTitle + "||" + itemsToSend[i].note);
     var unitWord = getItemUnitWord(itemsToSend[i]);
 
-    var existingHistIdx = -1;
-    for (var h = 0; h < orderedItems.length; h++) {
-      var hDate = orderedItems[h].orderDate || todayKey;
-      var hSig = orderedItems[h].signature || ((orderedItems[h].menuLabel || orderedItems[h].menu) + "||" + orderedItems[h].note);
-      if (hDate === todayKey && orderedItems[h].customer === customer && hSig === sig && orderedItems[h].syncStatus === "done") {
-        existingHistIdx = h;
-        break;
-      }
-    }
-
-    if (existingHistIdx !== -1) {
-      orderedItems[existingHistIdx].qty = (orderedItems[existingHistIdx].qty || 1) + (itemsToSend[i].qty || 1);
-      orderedItems[existingHistIdx].unitWord = unitWord;
-      orderedItems[existingHistIdx].time = timeStr;
-      orderedItems[existingHistIdx].batchId = batchId;
-      orderedItems[existingHistIdx].syncStatus = "sending";
-    } else {
-      orderedItems.push({
-        batchId: batchId,
-        signature: sig,
-        syncStatus: "sending",
-        orderDate: todayKey,
-        customer: customer,
-        cat: itemsToSend[i].cat,
-        options: itemsToSend[i].options,
-        unitWord: unitWord,
-        menuLabel: displayTitle,
-        menu: displayTitle,
-        qty: itemsToSend[i].qty || 1,
-        note: itemsToSend[i].note,
-        time: timeStr
-      });
-    }
+    orderedItems.push({
+      batchId: batchId,
+      signature: sig,
+      syncStatus: "sending",
+      orderDate: todayKey,
+      customer: customer,
+      cat: itemsToSend[i].cat,
+      options: itemsToSend[i].options,
+      unitWord: unitWord,
+      menuLabel: displayTitle,
+      menu: displayTitle,
+      qty: itemsToSend[i].qty || 1,
+      note: itemsToSend[i].note,
+      time: timeStr
+    });
   }
 
   cartItems = [];
