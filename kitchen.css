@@ -29,16 +29,16 @@
   -webkit-touch-callout: none;
 }
 
-html, body {
+html {
   overflow-x: clip;
-  overflow-y: auto;
-  touch-action: pan-y;
   overflow-anchor: none;
   overscroll-behavior-y: contain;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
+  overflow-x: clip;
+  touch-action: pan-y;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   margin: 0;
   padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px;
@@ -863,7 +863,7 @@ h1 {
 .ig-pager-viewport {
   position: relative;
   width: 100%;
-  overflow: hidden;
+  overflow-x: clip;
   touch-action: pan-y;
 }
 
@@ -879,6 +879,10 @@ h1 {
   flex-direction: column;
   gap: 18px;
   background: var(--bg);
+}
+
+.ig-pager-page.is-animating,
+.ig-pager-page.is-peeking {
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
