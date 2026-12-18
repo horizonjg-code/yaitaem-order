@@ -881,6 +881,10 @@ h1 {
   background: var(--bg);
 }
 
+.ig-pager-page > * {
+  flex-shrink: 0;
+}
+
 .ig-pager-page.is-animating,
 .ig-pager-page.is-peeking {
   will-change: transform;
