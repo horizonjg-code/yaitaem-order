@@ -3321,4 +3321,2148 @@ function loadPersistedCart() {
 
 function persistAllHistory() {
   try {
-    localStorage.setItem(HISTORY_STORAGE_
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify({
+      items: orderedItems
+    }));
+  } catch (e) {}
+}
+
+function loadAllHistory() {
+  var today = getTodayDateKey();
+  try {
+    var raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return;
+    var parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.items)) {
+      var fallbackDate = parsed.date || today;
+      for (var i = 0; i < parsed.items.length; i++) {
+        if (!parsed.items[i].orderDate) {
+          parsed.items[i].orderDate = fallbackDate;
+        }
+      }
+      orderedItems = parsed.items;
+    }
+  } catch (e) {}
+}
+
+function showThaiAlert(message, onClose) {
+  document.getElementById('thaiModalMsg').innerText = message;
+  modalCallback = onClose || null;
+  document.getElementById('thaiModal').style.display = 'flex';
+}
+
+function closeThaiAlert() {
+  document.getElementById('thaiModal').style.display = 'none';
+  if (typeof modalCallback === 'function') {
+    var cb = modalCallback;
+    modalCallback = null;
+    cb();
+  }
+}
+
+document.addEventListener('gesturestart', function(e) {
+  e.preventDefault();
+});
+
+function clearTakeawayPackSelection() {
+  var packRadios = document.querySelectorAll('input[name="takeawayPack"]');
+  for (var i = 0; i < packRadios.length; i++) {
+    packRadios[i].checked = false;
+  }
+}
+
+function updateTakeawayPackVisibility() {
+  var packWrap = document.getElementById('takeawayPackWrap');
+  var orderTypeEl = document.querySelector('input[name="orderType"]:checked');
+  var orderType = orderTypeEl ? orderTypeEl.value : "";
+
+  if (selectedMenuObj && selectedMenuObj.canAsDish && orderType === "กลับบ้าน") {
+    packWrap.style.display = "block";
+  } else {
+    packWrap.style.display = "none";
+    clearTakeawayPackSelection();
+    hideInlineNotice('takeawayPackInlineNotice');
+  }
+}
+
+function onOrderTypeChange() {
+  hideInlineNotice('orderTypeInlineNotice');
+  updateTakeawayPackVisibility();
+  renderTakeawayOptions();
+  updateFormQtyUnitLabel();
+  var orderTypeEl = document.querySelector('input[name="orderType"]:checked');
+  if (selectedMenuObj && selectedMenuObj.canAsDish && orderTypeEl && orderTypeEl.value === "กลับบ้าน") {
+    scrollElementToCenter('takeawayPackWrap');
+  } else {
+    scrollElementToCenter('orderTypeSection');
+  }
+}
+
+function onTakeawayPackChange() {
+  hideInlineNotice('takeawayPackInlineNotice');
+  updateFormQtyUnitLabel();
+  scrollElementToCenter('takeawayPackWrap');
+}
+
+function onPortionSizeChange() {
+  hideInlineNotice('sizeInlineNotice');
+  scrollElementToCenter('sizeSection');
+}
+
+function updateFormQtyUI() {
+  var disp = document.getElementById('formQtyDisplay');
+  var minusBtn = document.getElementById('btnFormQtyMinus');
+  if (disp) disp.innerText = currentQty;
+  if (minusBtn) minusBtn.disabled = currentQty <= 1;
+  updateFormQtyUnitLabel();
+}
+
+function changeFormQty(delta) {
+  var next = currentQty + delta;
+  if (next < 1) return;
+  currentQty = next;
+  updateFormQtyUI();
+}
+
+function updateEditModeUI() {
+  var badgeEl = document.getElementById('selectedPreviewBadge');
+  var addBtn = document.getElementById('addToCartBtn');
+  var cancelEditBtn = document.getElementById('cancelEditBtn');
+  var rerollBtn = document.getElementById('rerollInsideBtn');
+
+  if (editingCartIndex !== -1) {
+    if (badgeEl) badgeEl.innerText = "กำลังแก้ไขรายการในตะกร้า";
+    if (addBtn) {
+      addBtn.innerText = "บันทึกการแก้ไข";
+      addBtn.classList.add('editing-mode');
+    }
+    if (cancelEditBtn) cancelEditBtn.style.display = 'block';
+    if (rerollBtn) rerollBtn.style.display = 'none';
+  } else {
+    if (badgeEl) badgeEl.innerText = "เมนูที่เลือก";
+    if (addBtn) {
+      addBtn.innerText = "เพิ่มลงตะกร้า";
+      addBtn.classList.remove('editing-mode');
+    }
+    if (cancelEditBtn) cancelEditBtn.style.display = 'none';
+    if (rerollBtn) rerollBtn.style.display = 'inline-flex';
+  }
+}
+
+function getSelectedIngredientsList(menuObj) {
+  if (!menuObj) return [];
+  var availableIngs = getVisibleIngredients(menuObj);
+  var checkedEls = document.querySelectorAll('input[name="ingredientChoice"]:checked');
+  var selectedIds = {};
+  for (var i = 0; i < checkedEls.length; i++) {
+    selectedIds[checkedEls[i].value] = true;
+  }
+  var ordered = [];
+  for (var j = 0; j < availableIngs.length; j++) {
+    var ing = availableIngs[j];
+    if (selectedIds[ing.id]) {
+      ordered.push(ing);
+    }
+  }
+  return ordered;
+}
+
+function findMatchingSpecialCombo(menuObj, selectedIngs) {
+  if (!menuObj || !Array.isArray(menuObj.specialCombos) || selectedIngs.length < 2) return null;
+  var selIds = selectedIngs.map(function(x) { return x.id; });
+  for (var i = 0; i < menuObj.specialCombos.length; i++) {
+    var combo = menuObj.specialCombos[i];
+    if (combo.ids.length === selIds.length) {
+      var allMatch = true;
+      for (var k = 0; k < combo.ids.length; k++) {
+        if (selIds.indexOf(combo.ids[k]) === -1) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (allMatch) return combo;
+    }
+  }
+  return null;
+}
+
+function computeComposedDishName(menuObj, selectedIngs) {
+  if (!menuObj) return "";
+  var baseTitle = menuObj.name.replace(/\n/g, "");
+  if (!selectedIngs || selectedIngs.length === 0) {
+    return baseTitle;
+  }
+
+  var mainIngs = selectedIngs.filter(function(x) { return !x.isExtraSide; });
+  var sideIngs = selectedIngs.filter(function(x) { return Boolean(x.isExtraSide); });
+  var sideSuffix = sideIngs.length > 0 ? (" + " + sideIngs.map(function(s) { return s.label; }).join(" + ")) : "";
+
+  if (mainIngs.length === 0) {
+    return baseTitle + sideSuffix;
+  }
+
+  var special = findMatchingSpecialCombo(menuObj, mainIngs);
+  if (special && special.label) {
+    var specialTitle = special.label;
+    if (specialTitle.indexOf("{BASE}") !== -1) {
+      var noodleEl = document.querySelector('input[name="noodleType"]:checked');
+      var sukiBase = noodleEl ? noodleEl.value : "สุกี้";
+      specialTitle = specialTitle.replace("{BASE}", sukiBase);
+    }
+    return specialTitle + sideSuffix;
+  }
+
+  if (mainIngs.length === 1 && mainIngs[0].fullLabel) {
+    return mainIngs[0].fullLabel + sideSuffix;
+  }
+
+  var ingText = mainIngs.map(function(x) { return x.label; }).join(" + ");
+
+  if (menuObj.namePattern === "khao_garlic") {
+    return "ข้าว" + ingText + "กระเทียม" + sideSuffix;
+  }
+  if (menuObj.namePattern === "suki") {
+    var noodleEl = document.querySelector('input[name="noodleType"]:checked');
+    var sukiBase = noodleEl ? noodleEl.value : "สุกี้";
+    return sukiBase + ingText + sideSuffix;
+  }
+  if (menuObj.namePattern === "noodle_soup") {
+    return "ก๋วยเตี๋ยว" + ingText + (menuObj.soupSuffix || "") + sideSuffix;
+  }
+
+  return baseTitle + ingText + sideSuffix;
+}
+
+function resolveStrictPreviewImageCandidates(menuObj, selectedIngs) {
+  if (!menuObj) return [];
+  var candidates = [];
+
+  function pushUnique(src) {
+    if (src && candidates.indexOf(src) === -1) {
+      candidates.push(src);
+    }
+  }
+
+  var mainIngs = (selectedIngs || []).filter(function(x) { return !x.isExtraSide; });
+
+  if (mainIngs.length === 0) {
+    pushUnique(menuObj.defaultImg);
+    return candidates;
+  }
+
+  if (mainIngs.length === 1) {
+    if (mainIngs[0] && mainIngs[0].img) {
+      pushUnique(mainIngs[0].img);
+    }
+    pushUnique(menuObj.defaultImg);
+    return candidates;
+  }
+
+  var special = findMatchingSpecialCombo(menuObj, mainIngs);
+  if (special && special.img) {
+    pushUnique(special.img);
+  }
+
+  if (menuObj.imgPrefix) {
+    pushUnique("images/" + menuObj.imgPrefix + "-" + mainIngs[0].id + "-" + mainIngs[1].id + ".jpeg");
+    pushUnique("images/" + menuObj.imgPrefix + "-" + mainIngs[1].id + "-" + mainIngs[0].id + ".jpeg");
+  }
+
+  pushUnique(menuObj.defaultImg);
+  return candidates;
+}
+
+function setPreviewImageWithFallback(candidates, altText) {
+  var thumbEl = document.getElementById('selectedPreviewThumb');
+  if (!thumbEl) return;
+
+  if (!candidates || candidates.length === 0) {
+    currentPreviewImgUrl = "";
+    thumbEl.classList.remove('has-image');
+    thumbEl.innerHTML = "<span class='selected-preview-fallback'>" + escapeHtml(altText) + "</span>";
+    return;
+  }
+
+  var idx = 0;
+  function tryLoadNext() {
+    if (idx >= candidates.length) {
+      currentPreviewImgUrl = "";
+      thumbEl.classList.remove('has-image');
+      thumbEl.innerHTML = "<span class='selected-preview-fallback'>" + escapeHtml(altText) + "</span>";
+      return;
+    }
+    var testSrc = candidates[idx];
+    var probe = new Image();
+    probe.onload = function() {
+      thumbEl.classList.add('has-image');
+      if (currentPreviewImgUrl !== testSrc || !thumbEl.querySelector('img')) {
+        currentPreviewImgUrl = testSrc;
+        thumbEl.innerHTML = "";
+        var img = document.createElement('img');
+        img.src = testSrc;
+        img.alt = altText;
+        thumbEl.appendChild(img);
+      } else {
+        var existingImg = thumbEl.querySelector('img');
+        if (existingImg) existingImg.alt = altText;
+      }
+    };
+    probe.onerror = function() {
+      idx++;
+      tryLoadNext();
+    };
+    probe.src = testSrc;
+  }
+
+  tryLoadNext();
+}
+
+function fitSingleLineText(el, basePx, minPx) {
+  if (!el) return;
+  el.style.fontSize = basePx + "px";
+  var currentPx = basePx;
+  while (el.scrollWidth > el.clientWidth + 1 && currentPx > minPx) {
+    currentPx -= 0.5;
+    el.style.fontSize = currentPx + "px";
+  }
+}
+
+function updateDynamicMenuPreview() {
+  if (!selectedMenuObj) return;
+  var titleEl = document.getElementById('selectedPreviewTitle');
+  var selectedIngs = getSelectedIngredientsList(selectedMenuObj);
+  var composedName = computeComposedDishName(selectedMenuObj, selectedIngs);
+
+  var displayTitle = composedName;
+  if (selectedMenuObj.hasNoodle && selectedMenuObj.id !== "suki") {
+    var noodleEl = document.querySelector('input[name="noodleType"]:checked');
+    if (noodleEl && noodleEl.value) {
+      displayTitle += " (" + noodleEl.value + ")";
+    }
+  }
+
+  if (titleEl) {
+    titleEl.innerText = displayTitle;
+    fitSingleLineText(titleEl, 17, 11.5);
+  }
+
+  if (adminConfig.showMenuImages !== false) {
+    var candidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
+    setPreviewImageWithFallback(candidates, displayTitle);
+  }
+}
+
+function updateIngredientLockStates() {
+  if (!selectedMenuObj) return;
+  var selectedIngs = getSelectedIngredientsList(selectedMenuObj);
+
+  var includedMap = {};
+  for (var s = 0; s < selectedIngs.length; s++) {
+    if (Array.isArray(selectedIngs[s].includes)) {
+      for (var inc = 0; inc < selectedIngs[s].includes.length; inc++) {
+        includedMap[selectedIngs[s].includes[inc]] = true;
+      }
+    }
+  }
+
+  var labels = document.querySelectorAll('#ingredientOptions .chip');
+  for (var i = 0; i < labels.length; i++) {
+    var inp = labels[i].querySelector('input[name="ingredientChoice"]');
+    if (!inp) continue;
+
+    if (labels[i].classList.contains('is-out-of-stock')) {
+      inp.disabled = true;
+      continue;
+    }
+
+    labels[i].classList.remove('is-dimmed', 'is-included-preview');
+    inp.disabled = false;
+
+    if (!inp.checked && includedMap[inp.value]) {
+      labels[i].classList.add('is-included-preview');
+    }
+  }
+}
+
+function autoSwitchComboChipIfMatched() {
+  if (!selectedMenuObj || !Array.isArray(selectedMenuObj.ingredients)) return;
+  var checkedNow = Array.prototype.slice.call(document.querySelectorAll('input[name="ingredientChoice"]:checked')).filter(function(el) {
+    return el.getAttribute('data-extra-side') !== "1";
+  });
+  if (checkedNow.length < 2) return;
+
+  var checkedIds = checkedNow.map(function(el) { return el.value; });
+
+  for (var i = 0; i < selectedMenuObj.ingredients.length; i++) {
+    var candidateIng = selectedMenuObj.ingredients[i];
+    if (!candidateIng.singleSelect || !Array.isArray(candidateIng.includes) || candidateIng.includes.length < 2) {
+      continue;
+    }
+    if (candidateIng.includes.length === checkedIds.length) {
+      var isExactMatch = candidateIng.includes.every(function(reqId) {
+        return checkedIds.indexOf(reqId) !== -1;
+      });
+      if (isExactMatch) {
+        var targetComboInput = document.querySelector('input[name="ingredientChoice"][value="' + candidateIng.id + '"]');
+        if (targetComboInput && !targetComboInput.disabled) {
+          for (var k = 0; k < checkedNow.length; k++) {
+            checkedNow[k].checked = false;
+          }
+          targetComboInput.checked = true;
+        }
+        break;
+      }
+    }
+  }
+}
+
+function onIngredientToggle(changedInput) {
+  if (!selectedMenuObj) return;
+  hideInlineNotice('ingredientInlineNotice');
+  var maxMix = selectedMenuObj.maxMix || 1;
+  var ingId = changedInput.value;
+  var changedGroup = changedInput.getAttribute('data-group') || "";
+  var requiresId = changedInput.getAttribute('data-requires') || "";
+  var isSingleBtn = changedInput.getAttribute('data-single') === "1";
+  var isExtraSide = changedInput.getAttribute('data-extra-side') === "1";
+
+  if (!isExtraSide) {
+    if (maxMix === 1 || isSingleBtn) {
+      if (changedInput.checked) {
+        var allChecks = document.querySelectorAll('input[name="ingredientChoice"]');
+        for (var i = 0; i < allChecks.length; i++) {
+          if (allChecks[i] !== changedInput && allChecks[i].getAttribute('data-extra-side') !== "1") {
+            allChecks[i].checked = false;
+          }
+        }
+      }
+    } else {
+      if (changedInput.checked) {
+        var singleChecks = document.querySelectorAll('input[name="ingredientChoice"][data-single="1"]:checked');
+        for (var s = 0; s < singleChecks.length; s++) {
+          singleChecks[s].checked = false;
+        }
+
+        var prevChecked = document.querySelectorAll('input[name="ingredientChoice"]:checked');
+        for (var p = 0; p < prevChecked.length; p++) {
+          if (prevChecked[p] === changedInput) continue;
+          if (prevChecked[p].getAttribute('data-extra-side') !== "1") {
+            var prevGroup = prevChecked[p].getAttribute('data-group') || "";
+            if (!changedGroup || prevGroup !== changedGroup) {
+              prevChecked[p].checked = false;
+            }
+          }
+        }
+
+        if (requiresId) {
+          var reqInput = document.querySelector('input[name="ingredientChoice"][value="' + requiresId + '"]');
+          if (reqInput && !reqInput.checked && !reqInput.disabled) {
+            reqInput.checked = true;
+          }
+        }
+
+        var checkedMainNow = Array.prototype.slice.call(document.querySelectorAll('input[name="ingredientChoice"]:checked')).filter(function(el) {
+          return el.getAttribute('data-extra-side') !== "1";
+        });
+        if (checkedMainNow.length > maxMix) {
+          for (var r = 0; r < checkedMainNow.length; r++) {
+            if (checkedMainNow[r] !== changedInput && checkedMainNow[r].value !== requiresId) {
+              checkedMainNow[r].checked = false;
+              var remainingMain = Array.prototype.slice.call(document.querySelectorAll('input[name="ingredientChoice"]:checked')).filter(function(el) {
+                return el.getAttribute('data-extra-side') !== "1";
+              });
+              if (remainingMain.length <= maxMix) {
+                break;
+              }
+            }
+          }
+        }
+
+        autoSwitchComboChipIfMatched();
+      } else {
+        var dependentInputs = document.querySelectorAll('input[name="ingredientChoice"][data-requires="' + ingId + '"]');
+        for (var d = 0; d < dependentInputs.length; d++) {
+          dependentInputs[d].checked = false;
+        }
+      }
+    }
+  }
+
+  updateIngredientLockStates();
+  updateDynamicMenuPreview();
+  scrollElementToCenter('ingredientSection');
+}
+
+function renderIngredientOptions(menuObj) {
+  var section = document.getElementById('ingredientSection');
+  var titleEl = document.getElementById('ingredientTitle');
+  var container = document.getElementById('ingredientOptions');
+
+  var visibleIngs = getVisibleIngredients(menuObj);
+
+  if (!menuObj || visibleIngs.length === 0 || menuObj.maxMix === 0) {
+    section.style.display = "none";
+    container.innerHTML = "";
+    container.classList.remove('ingredient-grid-2', 'ingredient-grid-3');
+    return;
+  }
+
+  titleEl.innerText = menuObj.ingredientTitle || "เลือกวัตถุดิบ";
+
+  container.innerHTML = "";
+  container.classList.remove('ingredient-grid-2', 'ingredient-grid-3');
+  container.classList.add(visibleIngs.length <= 4 ? 'ingredient-grid-2' : 'ingredient-grid-3');
+
+  for (var i = 0; i < visibleIngs.length; i++) {
+    var ing = visibleIngs[i];
+    var blockedByKaicheek = isIngredientBlockedByKaicheek(ing);
+    var outOfStock = isIngredientOutOfStockForMenu(menuObj.id, ing);
+    var label = document.createElement('label');
+    label.className = 'chip' + (ing.wide ? ' ingredient-chip-wide' : '') + (outOfStock ? ' is-out-of-stock' : '');
+
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'ingredientChoice';
+    input.value = ing.id;
+    if (ing.group) input.setAttribute('data-group', ing.group);
+    if (ing.requires) input.setAttribute('data-requires', ing.requires);
+    if (ing.singleSelect) input.setAttribute('data-single', '1');
+    if (ing.isExtraSide) input.setAttribute('data-extra-side', '1');
+    if (outOfStock) input.disabled = true;
+
+    input.onchange = function() {
+      onIngredientToggle(this);
+    };
+
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + (ing.chipLabel || ing.label)));
+    if (outOfStock) {
+      var badge = document.createElement('span');
+      badge.className = 'out-of-stock-tag';
+      badge.innerText = blockedByKaicheek ? 'งด' : 'หมด';
+      label.appendChild(badge);
+    }
+    container.appendChild(label);
+  }
+
+  section.style.display = "block";
+}
+
+function renderNoodleOptions(menuObj) {
+  var section = document.getElementById('noodleTypeSection');
+  var titleEl = section.querySelector('.section-title');
+  var container = document.getElementById('noodleOptions');
+
+  if (!menuObj || !menuObj.hasNoodle) {
+    section.style.display = "none";
+    container.innerHTML = "";
+    container.classList.remove('noodle-row-2', 'noodle-row-3', 'noodle-grid-6');
+    return;
+  }
+
+  var customTitle = menuObj.noodleTitle || "เลือกเส้น";
+  titleEl.innerText = customTitle;
+
+  var options = menuObj.noodleOptions || DEFAULT_NOODLES;
+  container.innerHTML = "";
+  container.classList.remove('noodle-row-2', 'noodle-row-3', 'noodle-grid-6');
+
+  if (options.length === 2) {
+    container.classList.add('noodle-row-2');
+  } else if (options.length === 3) {
+    container.classList.add('noodle-row-3');
+  } else if (options.length >= 5) {
+    container.classList.add('noodle-grid-6');
+  }
+
+  for (var i = 0; i < options.length; i++) {
+    var label = document.createElement('label');
+    label.className = 'chip';
+    var input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'noodleType';
+    input.value = options[i];
+    input.onchange = function() {
+      hideInlineNotice('noodleInlineNotice');
+      updateDynamicMenuPreview();
+      scrollElementToCenter('noodleTypeSection');
+    };
+
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + options[i]));
+    container.appendChild(label);
+  }
+
+  section.style.display = "block";
+}
+
+function renderToppingOptions() {
+  var section = document.getElementById('toppingSection');
+  var titleEl = document.getElementById('toppingTitle');
+  var container = document.getElementById('toppingOptions');
+
+  var tType = selectedMenuObj ? selectedMenuObj.toppingType : "rice_egg";
+
+  if (tType === "none") {
+    section.style.display = "none";
+    container.innerHTML = "";
+    return;
+  }
+
+  container.innerHTML = "";
+  var items = [];
+  var isSingleEgg = false;
+
+  if (tType === "rice_egg") {
+    titleEl.innerText = "ท็อปปิ้ง";
+    items = ["ไข่ดาวสุก", "ไข่ดาวไม่สุก", "ไข่เจียว"];
+    isSingleEgg = true;
+  }
+
+  for (var i = 0; i < items.length; i++) {
+    var label = document.createElement('label');
+    label.className = 'chip';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'addon';
+    input.value = items[i];
+    if (isSingleEgg) {
+      input.className = 'egg-option';
+      input.onchange = function() {
+        selectOnlyOneEgg(this);
+        scrollElementToCenter('toppingSection');
+      };
+    }
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + items[i]));
+    container.appendChild(label);
+  }
+
+  section.style.display = "block";
+}
+
+function syncMenuSpecificCard() {
+  var card = document.getElementById('menuSpecificCard');
+  var previewHeader = document.getElementById('selectedPreviewHeader');
+  var subIds = [
+    'ingredientSection',
+    'noodleTypeSection',
+    'spicySection',
+    'kapraoOptionSection',
+    'toppingSection'
+  ];
+
+  var visibleCount = 0;
+  for (var i = 0; i < subIds.length; i++) {
+    var el = document.getElementById(subIds[i]);
+    if (el.style.display === 'block') {
+      if (visibleCount === 0) {
+        el.classList.remove('has-divider');
+      } else {
+        el.classList.add('has-divider');
+      }
+      visibleCount++;
+    } else {
+      el.classList.remove('has-divider');
+    }
+  }
+
+  if (selectedMenuObj) {
+    card.style.display = 'block';
+    if (visibleCount === 0) {
+      previewHeader.classList.add('no-sub-options');
+    } else {
+      previewHeader.classList.remove('no-sub-options');
+    }
+  } else {
+    card.style.display = 'none';
+  }
+}
+
+function renderTakeawayOptions() {
+  var section = document.getElementById('takeawaySection');
+  var container = document.getElementById('takeawayOptions');
+  var orderTypeEl = document.querySelector('input[name="orderType"]:checked');
+  var orderType = orderTypeEl ? orderTypeEl.value : "";
+  var cType = selectedMenuObj ? selectedMenuObj.condimentType : "rice";
+
+  if (!selectedMenuObj || orderType !== "กลับบ้าน" || cType === "skip") {
+    section.style.display = "none";
+    container.innerHTML = "";
+    return;
+  }
+
+  var options = [];
+
+  if (cType === "rice") {
+    options.push("ไม่รับน้ำปลาพริก", "ไม่รับช้อน");
+  } else if (cType === "noodle_only") {
+    options.push("ไม่รับเครื่องปรุง");
+  }
+
+  container.innerHTML = "";
+  for (var i = 0; i < options.length; i++) {
+    var label = document.createElement('label');
+    label.className = 'chip';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'takeawayExtra';
+    input.value = options[i];
+    input.onchange = function() {
+      scrollElementToCenter('takeawaySection');
+    };
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + options[i]));
+    container.appendChild(label);
+  }
+  section.style.display = "block";
+}
+
+function selectOnlyOneEgg(clickedEl) {
+  var eggs = document.querySelectorAll('.egg-option');
+  for (var i = 0; i < eggs.length; i++) {
+    if (eggs[i] !== clickedEl) {
+      eggs[i].checked = false;
+    }
+  }
+}
+
+function getCartCountForMenuId(menuId) {
+  var count = 0;
+  for (var i = 0; i < cartItems.length; i++) {
+    if (cartItems[i].options && cartItems[i].options.menuId === menuId) {
+      count += (cartItems[i].qty || 1);
+    }
+  }
+  return count;
+}
+
+function renderMenuGrid() {
+  var grid = document.getElementById('menuGrid');
+  grid.innerHTML = "";
+  var matchedEntries = [];
+
+  for (var i = 0; i < MENU_LIST.length; i++) {
+    var item = MENU_LIST[i];
+    var inCategory = (currentCategory === "all") ||
+      (Array.isArray(item.cats) ? item.cats.indexOf(currentCategory) !== -1 : item.cat === currentCategory);
+    if (!inCategory) continue;
+
+    matchedEntries.push({
+      item: item,
+      origIndex: i,
+      isAvailable: isMenuAvailableToday(item)
+    });
+  }
+
+  matchedEntries.sort(function(a, b) {
+    if (a.isAvailable !== b.isAvailable) {
+      return a.isAvailable ? -1 : 1;
+    }
+    return a.origIndex - b.origIndex;
+  });
+
+  for (var m = 0; m < matchedEntries.length; m++) {
+    var item = matchedEntries[m].item;
+    var enabledByAdmin = isMenuEnabledByAdmin(item);
+    var availableToday = matchedEntries[m].isAvailable;
+    var isSelected = availableToday && selectedMenuObj && selectedMenuObj.id === item.id;
+    var inCartCount = getCartCountForMenuId(item.id);
+    var isLastClosed = !selectedMenuObj && availableToday && lastClosedMenuName && item.name === lastClosedMenuName;
+
+    var card = document.createElement('div');
+    card.className = 'menu-card' +
+      (isSelected ? ' selected' : '') +
+      (!selectedMenuObj && inCartCount > 0 ? ' has-in-cart' : '') +
+      (isLastClosed && inCartCount === 0 ? ' is-last-selected' : '') +
+      (!availableToday ? ' unavailable-day' : '');
+    card.setAttribute('data-menu-name', item.name);
+
+    if (availableToday) {
+      card.onclick = (function(name) {
+        return function() { selectMenu(name); };
+      })(item.name);
+    }
+
+    if (!enabledByAdmin) {
+      var closedBadge = document.createElement('span');
+      closedBadge.className = 'menu-day-badge is-closed-badge';
+      closedBadge.innerText = "หมดชั่วคราว";
+      card.appendChild(closedBadge);
+    } else if (Array.isArray(item.allowedDays) && item.allowedDays.length > 0) {
+      var badge = document.createElement('span');
+      badge.className = 'menu-day-badge is-mcd-yellow';
+      badge.innerText = "เมนูพิเศษ";
+      card.appendChild(badge);
+    }
+
+    if (!selectedMenuObj && inCartCount > 0) {
+      var cartBadge = document.createElement('span');
+      cartBadge.className = 'menu-cart-badge';
+      cartBadge.innerText = "เลือกแล้ว ×" + inCartCount;
+      card.appendChild(cartBadge);
+    } else if (isLastClosed) {
+      var lastBadge = document.createElement('span');
+      lastBadge.className = 'menu-last-badge';
+      lastBadge.innerText = "เลือกล่าสุด";
+      card.appendChild(lastBadge);
+    }
+
+    if (adminConfig.showMenuImages !== false) {
+      var thumb = document.createElement('div');
+      thumb.className = 'menu-thumb';
+
+      var img = document.createElement('img');
+      img.src = item.defaultImg;
+      img.alt = item.name;
+      img.onerror = (function(menuName, container) {
+        return function() {
+          container.innerHTML = "<span class='menu-fallback-text'>" + escapeHtml(menuName) + "</span>";
+        };
+      })(item.name, thumb);
+
+      thumb.appendChild(img);
+      card.appendChild(thumb);
+    }
+
+    var label = document.createElement('div');
+    label.className = 'menu-card-name';
+    label.innerText = item.name;
+
+    card.appendChild(label);
+    grid.appendChild(card);
+    fitSingleLineText(label, 14.5, 11);
+  }
+
+  if (matchedEntries.length === 0) {
+    var emptyDiv = document.createElement('div');
+    emptyDiv.className = 'empty-menu-msg';
+    emptyDiv.innerText = 'ไม่มีรายการเมนูในหมวดนี้จ้า';
+    grid.appendChild(emptyDiv);
+  }
+}
+
+function filterCategory(cat, btnEl) {
+  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+  var grid = document.getElementById('menuGrid');
+  if (grid) {
+    grid.style.minHeight = grid.offsetHeight + 'px';
+  }
+
+  currentCategory = cat;
+  hideInlineNotice('menuBrowserNotice');
+  var btns = document.querySelectorAll('.cat-btn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.remove('active');
+  }
+  if (btnEl) btnEl.classList.add('active');
+  renderMenuGrid();
+
+  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+  requestAnimationFrame(function() {
+    if (grid) {
+      grid.style.minHeight = '';
+    }
+    window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+  });
+}
+
+function clearAllOptionSelections() {
+  currentQty = 1;
+  updateFormQtyUI();
+  currentPreviewImgUrl = "";
+  document.getElementById('note').value = "";
+  hideAllInlineNotices();
+
+  var orderRadios = document.querySelectorAll('#menuSubOptions input[name="orderType"]');
+  for (var o = 0; o < orderRadios.length; o++) {
+    orderRadios[o].checked = false;
+  }
+
+  clearTakeawayPackSelection();
+  document.getElementById('takeawayPackWrap').style.display = "none";
+
+  var sizeRadios = document.querySelectorAll('#menuSubOptions input[name="portionSize"]');
+  for (var s = 0; s < sizeRadios.length; s++) {
+    sizeRadios[s].checked = false;
+  }
+
+  document.getElementById('defaultSpicy').checked = true;
+
+  var noodleRadios = document.querySelectorAll('#menuSubOptions input[name="noodleType"]');
+  for (var n = 0; n < noodleRadios.length; n++) {
+    noodleRadios[n].checked = false;
+  }
+
+  var allChecks = document.querySelectorAll('#menuSubOptions input[type="checkbox"]:checked');
+  for (var i = 0; i < allChecks.length; i++) {
+    allChecks[i].checked = false;
+  }
+}
+
+function deselectMenuToInitial(scrollToMenuStart, clearLastHighlight) {
+  if (clearLastHighlight) {
+    lastClosedMenuName = "";
+  } else if (selectedMenuObj) {
+    lastClosedMenuName = selectedMenuObj.name;
+  }
+
+  selectedMenuObj = null;
+  editingCartIndex = -1;
+  document.body.classList.remove("customizing-menu");
+  updateEditModeUI();
+  clearAllOptionSelections();
+
+  var subWrap = document.getElementById('menuSubOptions');
+  subWrap.style.display = 'none';
+  document.getElementById('menuSpecificCard').style.display = 'none';
+  document.getElementById('ingredientSection').style.display = 'none';
+  document.getElementById('noodleTypeSection').style.display = 'none';
+  document.getElementById('spicySection').style.display = 'none';
+  document.getElementById('kapraoOptionSection').style.display = 'none';
+  document.getElementById('toppingSection').style.display = 'none';
+  document.getElementById('takeawaySection').style.display = 'none';
+
+  if (!isCartFocusMode) {
+    setTopSectionsHidden(false);
+  }
+  renderMenuGrid();
+  renderCart();
+
+  if (scrollToMenuStart && !isCartFocusMode) {
+    var menuAnchor = document.getElementById('menuSectionAnchor');
+    if (menuAnchor) {
+      var topY = menuAnchor.getBoundingClientRect().top + window.pageYOffset - 10;
+      window.scrollTo({ top: Math.max(0, topY), behavior: 'auto' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  if (returnToCartAfterEdit) {
+    returnToCartAfterEdit = false;
+    openCartFocusView();
+  }
+}
+
+function jumpToCartBox() {
+  openCartFocusView();
+}
+
+function openMenuCustomization(targetObj, isEditMode) {
+  isCartFocusMode = false;
+  document.body.classList.remove("cart-focus-mode");
+  document.body.classList.add("customizing-menu");
+  var focusBar = document.getElementById("cartFocusBar");
+  if (focusBar) focusBar.style.display = "none";
+
+  selectedMenuObj = targetObj;
+  lastClosedMenuName = targetObj ? targetObj.name : "";
+  if (!isEditMode) {
+    editingCartIndex = -1;
+  }
+  updateEditModeUI();
+  clearAllOptionSelections();
+  updateFormQtyUnitLabel();
+
+  setTopSectionsHidden(true);
+
+  document.getElementById('menuSubOptions').style.display = 'block';
+  renderCart();
+
+  renderIngredientOptions(selectedMenuObj);
+  renderNoodleOptions(selectedMenuObj);
+  updateDynamicMenuPreview();
+
+  var spicySec = document.getElementById('spicySection');
+  if (selectedMenuObj.spicy) {
+    spicySec.style.display = 'block';
+  } else {
+    spicySec.style.display = 'none';
+  }
+
+  var kapraoSec = document.getElementById('kapraoOptionSection');
+  if (selectedMenuObj.isKaprao) {
+    kapraoSec.style.display = 'block';
+  } else {
+    kapraoSec.style.display = 'none';
+  }
+
+  renderToppingOptions();
+  syncMenuSpecificCard();
+
+  if (!isEditMode) {
+    var defaultOrderType = "";
+    if (qrScanMode === "table") {
+      defaultOrderType = "ทานที่ร้าน";
+    } else if (adminConfig.hideCustomerInput) {
+      defaultOrderType = "กลับบ้าน";
+    }
+    if (defaultOrderType) {
+      var autoRadio = document.querySelector('input[name="orderType"][value="' + defaultOrderType + '"]');
+      if (autoRadio) {
+        autoRadio.checked = true;
+      }
+    }
+  }
+
+  updateTakeawayPackVisibility();
+
+  var hasSize = selectedMenuObj.hasSize !== false;
+  document.getElementById('sizeSection').style.display = hasSize ? 'block' : 'none';
+
+  renderTakeawayOptions();
+  updateFormQtyUnitLabel();
+
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function selectMenu(name) {
+  if (getEffectiveShopClosed()) return;
+  hideInlineNotice('menuBrowserNotice');
+  var targetObj = findMenuByName(name);
+  if (!targetObj) return;
+
+  if (!isMenuAvailableToday(targetObj)) {
+    return;
+  }
+
+  openMenuCustomization(targetObj, false);
+}
+
+function editCartItem(index, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  var item = cartItems[index];
+  if (!item) return;
+
+  var targetObj = null;
+  if (item.options && item.options.menuId) {
+    for (var m = 0; m < MENU_LIST.length; m++) {
+      if (MENU_LIST[m].id === item.options.menuId) {
+        targetObj = MENU_LIST[m];
+        break;
+      }
+    }
+  }
+  if (!targetObj) {
+    targetObj = findMenuByName(item.baseMenu || item.menu);
+  }
+  if (!targetObj) {
+    showInlineNotice('cartInlineNotice', 'ไม่พบข้อมูลเมนูนี้สำหรับแก้ไขจ้า', 'cartBox');
+    return;
+  }
+
+  editingCartIndex = index;
+  returnToCartAfterEdit = true;
+  openMenuCustomization(targetObj, true);
+
+  var opts = item.options || {};
+
+  if (Array.isArray(opts.ingredientIds)) {
+    for (var g = 0; g < opts.ingredientIds.length; g++) {
+      var ingChk = document.querySelector('input[name="ingredientChoice"][value="' + opts.ingredientIds[g] + '"]');
+      if (ingChk && !ingChk.disabled) ingChk.checked = true;
+    }
+    updateIngredientLockStates();
+  }
+
+  if (opts.noodleType) {
+    var noodleRadio = document.querySelector('input[name="noodleType"][value="' + opts.noodleType + '"]');
+    if (noodleRadio) noodleRadio.checked = true;
+  }
+
+  if (opts.spicy) {
+    var spicyRadio = document.querySelector('input[name="spicy"][value="' + opts.spicy + '"]');
+    if (spicyRadio) spicyRadio.checked = true;
+  }
+
+  if (Array.isArray(opts.kapraoVegs)) {
+    for (var v = 0; v < opts.kapraoVegs.length; v++) {
+      var vegChk = document.querySelector('input[name="kapraoVeg"][value="' + opts.kapraoVegs[v] + '"]');
+      if (vegChk) vegChk.checked = true;
+    }
+  }
+
+  if (Array.isArray(opts.addons)) {
+    for (var a = 0; a < opts.addons.length; a++) {
+      var addonChk = document.querySelector('input[name="addon"][value="' + opts.addons[a] + '"]');
+      if (addonChk) addonChk.checked = true;
+    }
+  }
+
+  var oType = opts.orderType || (item.menuLabel && item.menuLabel.indexOf("กลับบ้าน") !== -1 ? "กลับบ้าน" : "ทานที่ร้าน");
+  var orderRadio = document.querySelector('input[name="orderType"][value="' + oType + '"]');
+  if (orderRadio) {
+    orderRadio.checked = true;
+    updateTakeawayPackVisibility();
+    renderTakeawayOptions();
+  }
+
+  if (opts.packType) {
+    var packRadio = document.querySelector('input[name="takeawayPack"][value="' + opts.packType + '"]');
+    if (packRadio) packRadio.checked = true;
+  }
+
+  if (opts.portionSize) {
+    var sizeRadio = document.querySelector('input[name="portionSize"][value="' + opts.portionSize + '"]');
+    if (sizeRadio) sizeRadio.checked = true;
+  }
+
+  if (Array.isArray(opts.takeawayExtras)) {
+    for (var t = 0; t < opts.takeawayExtras.length; t++) {
+      var tkChk = document.querySelector('input[name="takeawayExtra"][value="' + opts.takeawayExtras[t] + '"]');
+      if (tkChk) tkChk.checked = true;
+    }
+  }
+
+  document.getElementById('note').value = (item.note && item.note !== "-") ? item.note : "";
+  currentQty = item.qty || 1;
+  updateFormQtyUI();
+
+  updateDynamicMenuPreview();
+  renderCart();
+}
+
+function removeCartItem(index, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (!cartItems[index]) return;
+  if (editingCartIndex === index) {
+    deselectMenuToInitial(false, false);
+  } else if (editingCartIndex > index) {
+    editingCartIndex -= 1;
+  }
+  cartItems.splice(index, 1);
+  persistCart();
+  renderMenuGrid();
+  renderCart();
+  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+}
+
+function clearAllCartItems(ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+  cartItems = [];
+  editingCartIndex = -1;
+  persistCart();
+  renderMenuGrid();
+  renderCart();
+  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+}
+
+function updateCartItemQty(index, delta, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  if (!cartItems[index]) return;
+  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+
+  var currentItemQty = cartItems[index].qty || 1;
+  var nextQty = currentItemQty + delta;
+
+  if (nextQty < 1) {
+    return;
+  }
+
+  cartItems[index].qty = nextQty;
+  if (editingCartIndex === index && selectedMenuObj) {
+    currentQty = nextQty;
+    updateFormQtyUI();
+  }
+
+  persistCart();
+  renderCart();
+  renderMenuGrid();
+
+  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+  requestAnimationFrame(function() {
+    window.scrollTo({ top: keepScrollY, behavior: 'auto' });
+  });
+}
+
+function initApp() {
+  isCartFocusMode = false;
+  hasScrolledDownOnce = false;
+  allowUnlockDockOnScroll = false;
+  document.body.classList.remove("cart-focus-mode", "customizing-menu");
+  var cartBox = document.getElementById('cartBox');
+  if (cartBox) cartBox.style.display = 'none';
+  var focusBar = document.getElementById('cartFocusBar');
+  if (focusBar) focusBar.style.display = 'none';
+
+  loadAdminConfig();
+  applyStoreTheme(adminConfig.appTheme || "green");
+  applyShowMenuImagesUI(adminConfig.showMenuImages !== false);
+  updateStoreSoundUI();
+  setupWelcomeTapOverlay();
+  setupPullToRefresh();
+  setupDockAutoHideOnScroll();
+  initPromoCarousel();
+  loadCustomerState();
+
+  loadPersistedCart();
+  loadAllHistory();
+  renderCart();
+
+  renderMenuGrid();
+  applyShopClosedUI();
+  flushPendingOrders(true);
+
+  syncAdminConfigFromServer();
+  startAdminConfigPolling();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}
+
+document.addEventListener("visibilitychange", function() {
+  if (!document.hidden) {
+    resetPullRefreshVisualAndState();
+    if (!userMutedStoreSound) {
+      ensureStoreAudioContextAwake(function(ctx) {
+        if (ctx && ctx.state !== 'running') {
+          try {
+            if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
+              sharedAudioCtx.close().catch(function() {});
+            }
+          } catch (e) {}
+          sharedAudioCtx = null;
+          ensureStoreAudioContextAwake(null);
+        }
+      });
+    }
+    syncAdminConfigFromFirebase();
+    applyShopClosedUI();
+    flushPendingOrders(true);
+    renderMenuGrid();
+    renderCart();
+    if (!selectedMenuObj && !getEffectiveShopClosed() && !isCartFocusMode) startPromoAutoPlay();
+  } else {
+    stopPromoAutoPlay();
+  }
+});
+
+function resetFormInputs() {
+  deselectMenuToInitial(false, true);
+}
+
+function buildDishCoreLabel(params) {
+  var parts = [params.composedMenuName];
+  if (params.noodleType && params.menuId !== "suki") {
+    parts.push("(" + params.noodleType + ")");
+  }
+  if (params.kapraoVegs.length > 0) parts.push(params.kapraoVegs.join(" "));
+  if (params.hasSpicy) parts.push(params.spicy);
+  if (params.addons.length > 0) parts.push("+ " + params.addons.join(" + "));
+  if (params.packType) parts.push("(" + params.packType + ")");
+  if (params.hasSize) parts.push("(" + params.portionSize + ")");
+  return parts.join(" ");
+}
+
+function buildOrderTypeSuffix(params) {
+  var suffix = params.orderType || "";
+  if (params.takeawayExtras && params.takeawayExtras.length > 0) {
+    suffix += " (" + params.takeawayExtras.join(", ") + ")";
+  }
+  return suffix;
+}
+
+function buildMenuBaseLabel(params) {
+  var core = buildDishCoreLabel(params);
+  var suffix = buildOrderTypeSuffix(params);
+  return core + " · " + suffix;
+}
+
+function buildDetailBaseLabel(params) {
+  var detailParts = [params.orderType];
+  if (params.packType) detailParts.push(params.packType);
+  detailParts.push(params.portionSize);
+  if (params.ingredientLabels.length > 0) detailParts.push(params.ingredientLabels.join(" + "));
+  if (params.noodleType) detailParts.push(params.noodleType);
+  if (params.kapraoVegs.length > 0) detailParts.push(params.kapraoVegs.join(", "));
+  if (params.hasSpicy) detailParts.push(params.spicy);
+  if (params.addons.length > 0) detailParts.push(params.addons.join(", "));
+  if (params.takeawayExtras.length > 0) detailParts.push(params.takeawayExtras.join(", "));
+  return detailParts.join(" | ");
+}
+
+function addToCart() {
+  hideAllInlineNotices();
+  if (!selectedMenuObj) {
+    showInlineNotice('menuBrowserNotice', 'กรุณาเลือกเมนูอาหารก่อนจ้า', 'menuSectionAnchor');
+    return;
+  }
+
+  if (!isMenuAvailableToday(selectedMenuObj)) {
+    deselectMenuToInitial(true, true);
+    return;
+  }
+
+  var visibleIngs = getVisibleIngredients(selectedMenuObj);
+  var selectedIngs = getSelectedIngredientsList(selectedMenuObj);
+  var mainSelectedIngs = selectedIngs.filter(function(x) { return !x.isExtraSide; });
+  if (visibleIngs.length > 0 && selectedMenuObj.maxMix !== 0 && !selectedMenuObj.optionalIngredient) {
+    if (mainSelectedIngs.length === 0) {
+      showInlineNotice('ingredientInlineNotice', 'กรุณาเลือกวัตถุดิบก่อนจ้า', 'ingredientSection');
+      return;
+    }
+  }
+
+  var noodleType = "";
+  if (selectedMenuObj.hasNoodle) {
+    var noodleEl = document.querySelector('input[name="noodleType"]:checked');
+    if (!noodleEl) {
+      var promptLabel = selectedMenuObj.noodleTitle || "เลือกเส้น";
+      showInlineNotice('noodleInlineNotice', 'กรุณา' + promptLabel + 'ก่อนจ้า', 'noodleTypeSection');
+      return;
+    }
+    noodleType = noodleEl.value;
+  }
+
+  var hasSize = selectedMenuObj.hasSize !== false;
+  var sizeEl = document.querySelector('input[name="portionSize"]:checked');
+  if (hasSize && !sizeEl) {
+    showInlineNotice('sizeInlineNotice', 'กรุณาเลือกขนาด (ธรรมดา / พิเศษ) ก่อนจ้า', 'sizeSection');
+    return;
+  }
+  var portionSize = (hasSize && sizeEl) ? sizeEl.value : "ธรรมดา";
+
+  var orderTypeEl = document.querySelector('input[name="orderType"]:checked');
+  if (!orderTypeEl) {
+    showInlineNotice('orderTypeInlineNotice', 'กรุณาเลือกรูปแบบการสั่ง\n(ทานที่ร้าน / กลับบ้าน) ก่อนจ้า', 'orderTypeSection');
+    return;
+  }
+  var orderType = orderTypeEl.value;
+
+  var packType = "";
+  if (selectedMenuObj.canAsDish && orderType === "กลับบ้าน") {
+    var packEl = document.querySelector('input[name="takeawayPack"]:checked');
+    if (!packEl) {
+      showInlineNotice('takeawayPackInlineNotice', 'กรุณาเลือก ใส่กล่องราดข้าว หรือ สั่งเป็นกับข้าว ก่อนจ้า', 'takeawayPackWrap');
+      return;
+    }
+    packType = packEl.value;
+  }
+
+  var noteInputEl = document.getElementById('note');
+  if (sanitizeProfanityInput(noteInputEl, 'noteInlineNotice', 'noteSection', 'หมายเหตุ')) {
+    return;
+  }
+
+  var composedMenuName = computeComposedDishName(selectedMenuObj, selectedIngs);
+  var imgCandidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
+  var primaryImg = currentPreviewImgUrl || (imgCandidates.length > 0 ? imgCandidates[0] : selectedMenuObj.defaultImg);
+
+  var kapraoVegs = [];
+  if (selectedMenuObj.isKaprao) {
+    var vegEls = document.querySelectorAll('input[name="kapraoVeg"]:checked');
+    for (var v = 0; v < vegEls.length; v++) {
+      kapraoVegs.push(vegEls[v].value);
+    }
+  }
+
+  var hasSpicy = Boolean(selectedMenuObj.spicy);
+  var spicyEl = document.querySelector('input[name="spicy"]:checked');
+  var spicy = spicyEl ? spicyEl.value : "เผ็ดปกติ";
+
+  var addonEls = document.querySelectorAll('input[name="addon"]:checked');
+  var addons = [];
+  for (var i = 0; i < addonEls.length; i++) {
+    addons.push(addonEls[i].value);
+  }
+
+  var takeawayEls = document.querySelectorAll('input[name="takeawayExtra"]:checked');
+  var takeawayExtras = [];
+  for (var t = 0; t < takeawayEls.length; t++) {
+    takeawayExtras.push(takeawayEls[t].value);
+  }
+
+  var itemParams = {
+    menuId: selectedMenuObj.id,
+    composedMenuName: composedMenuName,
+    ingredientIds: selectedIngs.map(function(x) { return x.id; }),
+    ingredientLabels: selectedIngs.map(function(x) { return x.label; }),
+    noodleType: noodleType,
+    kapraoVegs: kapraoVegs,
+    hasSpicy: hasSpicy,
+    spicy: spicy,
+    addons: addons,
+    packType: packType,
+    hasSize: hasSize,
+    portionSize: portionSize,
+    orderType: orderType,
+    takeawayExtras: takeawayExtras,
+    previewImg: primaryImg
+  };
+
+  var dishCoreLabel = buildDishCoreLabel(itemParams);
+  var orderTypeSuffix = buildOrderTypeSuffix(itemParams);
+  var menuLabel = buildMenuBaseLabel(itemParams);
+  var detailLabel = buildDetailBaseLabel(itemParams);
+  var rawNote = noteInputEl.value.trim();
+  if (rawNote.length > 60) {
+    rawNote = rawNote.slice(0, 60);
+    noteInputEl.value = rawNote;
+  }
+  var noteText = rawNote || "-";
+  var itemSignature = menuLabel + "||" + noteText;
+
+  var newItemObj = {
+    signature: itemSignature,
+    baseMenu: composedMenuName,
+    dishCoreLabel: dishCoreLabel,
+    orderTypeSuffix: orderTypeSuffix,
+    cat: selectedMenuObj.cat,
+    cook: selectedMenuObj.cook || "cook2",
+    qty: currentQty,
+    detail: detailLabel,
+    menuLabel: menuLabel,
+    menu: menuLabel,
+    note: noteText,
+    previewImg: primaryImg,
+    options: itemParams
+  };
+  newItemObj.unitWord = getItemUnitWord(newItemObj);
+
+  var wasEditing = editingCartIndex !== -1;
+
+  if (wasEditing && cartItems[editingCartIndex]) {
+    var duplicateIdx = -1;
+    for (var d = 0; d < cartItems.length; d++) {
+      if (d === editingCartIndex) continue;
+      var dSig = cartItems[d].signature || ((cartItems[d].menuLabel || cartItems[d].menu) + "||" + cartItems[d].note);
+      if (dSig === itemSignature) {
+        duplicateIdx = d;
+        break;
+      }
+    }
+
+    if (duplicateIdx !== -1) {
+      cartItems[duplicateIdx].qty = (cartItems[duplicateIdx].qty || 1) + currentQty;
+      cartItems[duplicateIdx].previewImg = primaryImg;
+      cartItems.splice(editingCartIndex, 1);
+    } else {
+      cartItems[editingCartIndex] = newItemObj;
+    }
+    editingCartIndex = -1;
+    updateEditModeUI();
+  } else {
+    var existingIndex = -1;
+    for (var c = 0; c < cartItems.length; c++) {
+      var existingSig = cartItems[c].signature || ((cartItems[c].menuLabel || cartItems[c].menu) + "||" + cartItems[c].note);
+      if (existingSig === itemSignature) {
+        existingIndex = c;
+        break;
+      }
+    }
+
+    if (existingIndex !== -1) {
+      cartItems[existingIndex].qty = (cartItems[existingIndex].qty || 1) + currentQty;
+      cartItems[existingIndex].dishCoreLabel = dishCoreLabel;
+      cartItems[existingIndex].orderTypeSuffix = orderTypeSuffix;
+      cartItems[existingIndex].menuLabel = menuLabel;
+      cartItems[existingIndex].menu = menuLabel;
+      cartItems[existingIndex].detail = detailLabel;
+      cartItems[existingIndex].signature = itemSignature;
+      cartItems[existingIndex].previewImg = primaryImg;
+      cartItems[existingIndex].options = itemParams;
+      cartItems[existingIndex].unitWord = getItemUnitWord(cartItems[existingIndex]);
+    } else {
+      cartItems.push(newItemObj);
+    }
+  }
+
+  persistCart();
+  deselectMenuToInitial(true, false);
+}
+
+function getTotalItems(list) {
+  var total = 0;
+  for (var i = 0; i < list.length; i++) {
+    total += (list[i].qty || 1);
+  }
+  return total;
+}
+
+function resolveCartItemImage(item) {
+  if (item.previewImg) return item.previewImg;
+  if (item.options && item.options.previewImg) return item.options.previewImg;
+  var targetObj = null;
+  if (item.options && item.options.menuId) {
+    for (var m = 0; m < MENU_LIST.length; m++) {
+      if (MENU_LIST[m].id === item.options.menuId) {
+        targetObj = MENU_LIST[m];
+        break;
+      }
+    }
+  }
+  if (!targetObj) {
+    targetObj = findMenuByName(item.baseMenu || item.menu);
+  }
+  return targetObj ? targetObj.defaultImg : "";
+}
+
+function renderCartSentHistory() {
+  var secEl = document.getElementById('cartSentHistorySection');
+  var listEl = document.getElementById('cartSentHistoryList');
+  if (!secEl || !listEl) return;
+
+  var todayKey = getTodayDateKey();
+  var todaySent = orderedItems.filter(function(it) {
+    return (it.orderDate || todayKey) === todayKey;
+  });
+
+  if (todaySent.length === 0) {
+    secEl.style.display = 'none';
+    listEl.innerHTML = '';
+    return;
+  }
+
+  secEl.style.display = 'block';
+  listEl.innerHTML = '';
+  for (var i = 0; i < todaySent.length; i++) {
+    var it = todaySent[i];
+    var qtyNum = it.qty || 1;
+    var unitWord = getItemUnitWord(it);
+    var fullTitle = String(it.menuLabel || it.menu || "");
+
+    var dishPart = fullTitle;
+    var suffixPart = "";
+    var splitIdx = fullTitle.lastIndexOf(" · ");
+    if (splitIdx !== -1) {
+      dishPart = fullTitle.substring(0, splitIdx).trim();
+      suffixPart = fullTitle.substring(splitIdx + 3).trim();
+    }
+
+    var rightTopText = suffixPart
+      ? ("· " + escapeHtml(suffixPart) + " " + qtyNum + " " + escapeHtml(unitWord))
+      : ("· " + qtyNum + " " + escapeHtml(unitWord));
+
+    var safeBatchId = escapeHtml(it.batchId || "");
+    var statusBadge = it.syncStatus === "error"
+      ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + safeBatchId + "\")'>ส่งไม่สำเร็จ (แตะลองใหม่)</span>"
+      : (it.syncStatus === "sending"
+        ? "<span class='sync-status sending'>กำลังส่ง...</span>"
+        : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>");
+
+    var custText = it.customer || "";
+    var timeText = it.time || "";
+    var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
+    var hasNote = it.note && String(it.note).trim() !== "" && String(it.note).trim() !== "-";
+    var noteHTML = hasNote ? "<div class='cart-sent-note-line'>หมายเหตุ: " + escapeHtml(it.note) + "</div>" : "";
+
+    var row = document.createElement('div');
+    row.className = 'cart-sent-item';
+    row.innerHTML =
+      "<div class='cart-sent-top-row'>" +
+        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + escapeHtml(dishPart) + "</div>" +
+        "<div class='cart-sent-type-right'>" + rightTopText + "</div>" +
+      "</div>" +
+      "<div class='cart-sent-meta-row'>" +
+        "<span class='cart-sent-cust-time'>" + escapeHtml(custAndTime) + "</span>" +
+        statusBadge +
+      "</div>" +
+      noteHTML;
+    listEl.appendChild(row);
+  }
+}
+
+function renderCart() {
+  var cartBox = document.getElementById('cartBox');
+  var floatingDock = document.getElementById('floatingCartDock');
+  var floatingCountEl = document.getElementById('floatingCartCount');
+  var clearCartBtn = document.getElementById('btnClearCart');
+  var submitBtn = document.getElementById('submitBtn');
+  var listEl = document.getElementById('cartList');
+
+  if (!cartBox) return;
+
+  if (getEffectiveShopClosed()) {
+    cartBox.style.display = 'none';
+    if (floatingDock) floatingDock.style.display = 'none';
+    return;
+  }
+
+  var totalItems = getTotalItems(cartItems);
+
+  if (floatingDock && floatingCountEl) {
+    floatingCountEl.innerText = String(totalItems);
+    floatingCountEl.classList.toggle('is-hidden', totalItems <= 0);
+    floatingDock.style.display = (selectedMenuObj || isCartFocusMode) ? 'none' : 'flex';
+    if (!hasScrolledDownOnce) {
+      floatingDock.classList.add('is-dock-hidden');
+    }
+  }
+
+  if (selectedMenuObj || !isCartFocusMode) {
+    cartBox.style.display = 'none';
+    return;
+  }
+
+  cartBox.style.display = 'block';
+
+  if (cartItems.length === 0) {
+    document.getElementById('cartCount').innerText = "0";
+    if (clearCartBtn) clearCartBtn.style.display = 'none';
+    if (submitBtn) submitBtn.style.display = 'none';
+    listEl.innerHTML = "<div class='cart-empty-state'>ยังไม่มีรายการ</div>";
+    renderCartSentHistory();
+    return;
+  }
+
+  document.getElementById('cartCount').innerText = totalItems;
+  if (clearCartBtn) clearCartBtn.style.display = 'inline-block';
+  if (submitBtn) {
+    submitBtn.style.display = 'block';
+    submitBtn.innerText = "ส่งออเดอร์เข้าครัว";
+  }
+
+  listEl.innerHTML = "";
+  for (var i = 0; i < cartItems.length; i++) {
+    var item = cartItems[i];
+    var qtyNum = item.qty || 1;
+    var unitWord = getItemUnitWord(item);
+    var displayTitle = item.menuLabel || item.menu;
+    var hasNote = item.note && item.note.trim() !== "" && item.note.trim() !== "-";
+    var noteHTML = hasNote ? "<div class='cart-item-note'>หมายเหตุ: " + escapeHtml(item.note) + "</div>" : "";
+    var minusDisabledAttr = qtyNum <= 1 ? " disabled" : "";
+    var thumbSrc = (adminConfig.showMenuImages !== false) ? resolveCartItemImage(item) : "";
+    var shortAlt = escapeHtml((item.baseMenu || displayTitle).replace(/'/g, ""));
+
+    var div = document.createElement('div');
+    div.className = 'cart-item' + (editingCartIndex === i ? ' is-editing' : '');
+
+    var thumbHTML = thumbSrc
+      ? "<img src='" + escapeHtml(thumbSrc) + "' alt='" + shortAlt + "' data-fallback='" + shortAlt + "' onerror=\"var s=document.createElement('span');s.className='cart-item-thumb-fallback';s.textContent=this.getAttribute('data-fallback')||'';this.parentNode.replaceChildren(s);\">"
+      : "<span class='cart-item-thumb-fallback'>" + shortAlt + "</span>";
+
+    div.innerHTML =
+      "<div class='cart-item-top'>" +
+        "<div class='cart-item-thumb'>" + thumbHTML + "</div>" +
+        "<div class='cart-item-info'>" +
+          "<strong>" + (i + 1) + ". " + escapeHtml(displayTitle) + "</strong> <span class='cart-qty-inline'>" + qtyNum + " " + escapeHtml(unitWord) + "</span>" +
+          noteHTML +
+        "</div>" +
+      "</div>" +
+      "<div class='cart-item-footer'>" +
+        "<div class='cart-item-actions'>" +
+          "<button type='button' class='btn-edit-cart' onclick='editCartItem(" + i + ", event)'>แก้ไข</button>" +
+          "<button type='button' class='btn-delete-cart' onclick='removeCartItem(" + i + ", event)'>ลบ</button>" +
+        "</div>" +
+        "<div class='cart-qty-controls'>" +
+          "<button type='button' class='btn-cart-qty' onclick='updateCartItemQty(" + i + ", -1, event)' aria-label='ลดจำนวน'" + minusDisabledAttr + ">−</button>" +
+          "<span class='cart-qty-num'>" + qtyNum + "</span>" +
+          "<button type='button' class='btn-cart-qty plus' onclick='updateCartItemQty(" + i + ", 1, event)' aria-label='เพิ่มจำนวน'>+</button>" +
+        "</div>" +
+      "</div>";
+    listEl.appendChild(div);
+  }
+
+  renderCartSentHistory();
+}
+
+function readPendingQueue() {
+  try {
+    var raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+    if (raw === null) return [];
+    var parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getPendingQueue() {
+  return readPendingQueue() || [];
+}
+
+function savePendingQueue(queue) {
+  try {
+    localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function updatePendingQueueItem(batchId, patchFn) {
+  var q = getPendingQueue();
+  var changed = false;
+  for (var i = 0; i < q.length; i++) {
+    if (q[i].batchId === batchId) {
+      patchFn(q[i]);
+      changed = true;
+      break;
+    }
+  }
+  if (changed) {
+    savePendingQueue(q);
+  }
+}
+
+function acquireQueueFlushLock() {
+  try {
+    var now = Date.now();
+    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
+    if (raw) {
+      var lockObj = JSON.parse(raw);
+      if (lockObj && lockObj.owner !== TAB_INSTANCE_ID && (now - (lockObj.ts || 0)) < QUEUE_LOCK_TTL_MS) {
+        return false;
+      }
+    }
+    localStorage.setItem(QUEUE_LOCK_KEY, JSON.stringify({ owner: TAB_INSTANCE_ID, ts: now }));
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function releaseQueueFlushLock() {
+  try {
+    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
+    if (!raw) return;
+    var lockObj = JSON.parse(raw);
+    if (!lockObj || lockObj.owner === TAB_INSTANCE_ID) {
+      localStorage.removeItem(QUEUE_LOCK_KEY);
+    }
+  } catch (e) {}
+}
+
+function scheduleNextQueueRetry() {
+  if (queueRetryTimer) {
+    clearTimeout(queueRetryTimer);
+    queueRetryTimer = null;
+  }
+  var q = getPendingQueue();
+  if (q.length === 0) return;
+
+  var now = Date.now();
+  var soonestAt = null;
+  for (var i = 0; i < q.length; i++) {
+    var targetAt = Number(q[i].nextRetryAt) || 0;
+    if (soonestAt === null || targetAt < soonestAt) {
+      soonestAt = targetAt;
+    }
+  }
+  var delayMs = Math.max(1500, (soonestAt || now) - now);
+  queueRetryTimer = setTimeout(function() {
+    queueRetryTimer = null;
+    flushPendingOrders(false);
+  }, Math.min(delayMs, 300000));
+}
+
+function updateBatchSyncStatus(batchId, status) {
+  var changed = false;
+  for (var i = 0; i < orderedItems.length; i++) {
+    if (orderedItems[i].batchId === batchId) {
+      orderedItems[i].syncStatus = status;
+      changed = true;
+    }
+  }
+  if (changed) {
+    persistAllHistory();
+    renderCartSentHistory();
+  }
+}
+
+function retryFailedBatch(batchId) {
+  updatePendingQueueItem(batchId, function(item) {
+    item.nextRetryAt = 0;
+  });
+  updateBatchSyncStatus(batchId, "sending");
+  flushPendingOrders(true);
+}
+
+function sendPayloadWithTimeout(payload, timeoutMs) {
+  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = controller ? setTimeout(function() { controller.abort(); }, timeoutMs) : null;
+
+  return fetch(SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload),
+    keepalive: true,
+    signal: controller ? controller.signal : undefined
+  })
+  .then(function(res) {
+    if (timer) clearTimeout(timer);
+    if (!res.ok) {
+      throw new Error("HTTP_" + res.status);
+    }
+    return res.text();
+  })
+  .then(function(text) {
+    var result = null;
+    try {
+      result = JSON.parse(text);
+    } catch (e) {
+      throw new Error("INVALID_JSON_RESPONSE");
+    }
+    if (!result || result.status !== "success") {
+      throw new Error((result && result.message) ? result.message : "บันทึกไม่สำเร็จจ้า");
+    }
+    return result;
+  })
+  .catch(function(err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
+function sendOrderToKitchenFirebase(batchObj) {
+  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) {
+    return Promise.resolve(true);
+  }
+  if (batchObj.firebaseSent) {
+    return Promise.resolve(true);
+  }
+  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = controller ? setTimeout(function() { controller.abort(); }, 15000) : null;
+
+  return fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(batchObj.batchId) + ".json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      batchId: batchObj.batchId,
+      deviceId: batchObj.deviceId || getOrCreateDeviceId(),
+      orderDate: batchObj.orderDate || getTodayDateKey(),
+      createdAt: batchObj.createdAt || Date.now(),
+      time: batchObj.time || "",
+      customer: batchObj.customer,
+      telegramEnabled: (typeof batchObj.telegramEnabled === "boolean") ? batchObj.telegramEnabled : Boolean(adminConfig.telegramEnabled),
+      items: batchObj.items
+    }),
+    keepalive: true,
+    signal: controller ? controller.signal : undefined
+  }).then(function(res) {
+    if (timer) clearTimeout(timer);
+    if (!res.ok) throw new Error("firebase_put_failed_" + res.status);
+    updatePendingQueueItem(batchObj.batchId, function(item) {
+      item.firebaseSent = true;
+    });
+    return true;
+  }).catch(function(err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
+function flushPendingOrders(forceRetryNow) {
+  if (isFlushingQueue) return;
+  var queue = getPendingQueue();
+  if (queue.length === 0) return;
+
+  if (!acquireQueueFlushLock()) {
+    scheduleNextQueueRetry();
+    return;
+  }
+
+  var now = Date.now();
+  var nextIndex = -1;
+  for (var i = 0; i < queue.length; i++) {
+    var nextRetryAt = Number(queue[i].nextRetryAt) || 0;
+    if (forceRetryNow || nextRetryAt <= now) {
+      nextIndex = i;
+      break;
+    }
+  }
+
+  if (nextIndex === -1) {
+    releaseQueueFlushLock();
+    scheduleNextQueueRetry();
+    return;
+  }
+
+  var currentBatch = queue[nextIndex];
+  isFlushingQueue = true;
+  updateBatchSyncStatus(currentBatch.batchId, "sending");
+  updatePendingQueueItem(currentBatch.batchId, function(item) {
+    item.lastAttemptAt = Date.now();
+  });
+
+  var firebasePromise = sendOrderToKitchenFirebase(currentBatch);
+  var scriptPromise = currentBatch.scriptSent
+    ? Promise.resolve(true)
+    : sendPayloadWithTimeout({
+        batchId: currentBatch.batchId,
+        deviceId: currentBatch.deviceId || getOrCreateDeviceId(),
+        orderDate: currentBatch.orderDate || getTodayDateKey(),
+        customer: currentBatch.customer,
+        telegramEnabled: (typeof currentBatch.telegramEnabled === "boolean") ? currentBatch.telegramEnabled : Boolean(adminConfig.telegramEnabled),
+        items: currentBatch.items
+      }, 25000).then(function() {
+        updatePendingQueueItem(currentBatch.batchId, function(item) {
+          item.scriptSent = true;
+        });
+        return true;
+      });
+
+  Promise.allSettled([firebasePromise, scriptPromise])
+    .then(function(results) {
+      var fbOk = results[0].status === "fulfilled";
+      var scriptOk = results[1].status === "fulfilled";
+
+      if (fbOk && scriptOk) {
+        var latestQueue = getPendingQueue().filter(function(b) {
+          return b.batchId !== currentBatch.batchId;
+        });
+        savePendingQueue(latestQueue);
+        updateBatchSyncStatus(currentBatch.batchId, "done");
+      } else {
+        updatePendingQueueItem(currentBatch.batchId, function(item) {
+          var nextAttempts = (item.attempts || 0) + 1;
+          var backoffMs = Math.min(300000, 5000 * Math.pow(2, Math.min(nextAttempts - 1, 6)));
+          item.attempts = nextAttempts;
+          item.lastAttemptAt = Date.now();
+          item.nextRetryAt = Date.now() + backoffMs;
+        });
+        updateBatchSyncStatus(currentBatch.batchId, "error");
+      }
+
+      isFlushingQueue = false;
+      releaseQueueFlushLock();
+
+      var remainingQueue = getPendingQueue();
+      if (remainingQueue.length > 0) {
+        var checkNow = Date.now();
+        var hasReadyOther = remainingQueue.some(function(b) {
+          return b.batchId !== currentBatch.batchId && (Number(b.nextRetryAt) || 0) <= checkNow;
+        });
+        if (hasReadyOther) {
+          flushPendingOrders(false);
+        } else {
+          scheduleNextQueueRetry();
+        }
+      }
+    })
+    .catch(function() {
+      isFlushingQueue = false;
+      releaseQueueFlushLock();
+      updateBatchSyncStatus(currentBatch.batchId, "error");
+      scheduleNextQueueRetry();
+    });
+}
+
+window.addEventListener("online", function() {
+  flushPendingOrders(true);
+});
+
+// ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ ====================
+function openConfirmOrderModal() {
+  hideAllInlineNotices();
+  if (getEffectiveShopClosed()) {
+    showThaiAlert((adminConfig.closedReason || "").trim() || DEFAULT_CLOSED_REASON);
+    return;
+  }
+
+  if (cartItems.length === 0) {
+    showInlineNotice('cartInlineNotice', 'กรุณาเพิ่มรายการอาหารลงตะกร้าก่อนส่งจ้า', 'cartBox');
+    return;
+  }
+
+  var customer = getFinalCustomerLabel();
+  if (!customer) {
+    if (isCartFocusMode) {
+      exitCartFocusView();
+    }
+    if (selectedMenuObj) {
+      deselectMenuToInitial(false, false);
+    }
+    var errMsg = adminConfig.hideCustomerInput
+      ? 'กรุณาพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า'
+      : 'กรุณาเลือกโต๊ะ หรือพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า';
+    showInlineNotice('customerInlineNotice', errMsg, 'customerSection');
+    return;
+  }
+
+  if (containsProfanity(customer)) {
+    customCustomerName = "";
+    var cInput = document.getElementById('customerNameInput');
+    if (cInput) cInput.value = "";
+    saveCustomerState();
+    updateCustomerUI();
+    if (isCartFocusMode) {
+      exitCartFocusView();
+    }
+    if (selectedMenuObj) {
+      deselectMenuToInitial(false, false);
+    }
+    showInlineNotice('customerInlineNotice', 'ไม่อนุญาตให้ใช้คำไม่สุภาพในชื่อผู้สั่งจ้า', 'customerSection');
+    return;
+  }
+
+  var reviewStep = document.getElementById('confirmReviewStep');
+  var successStep = document.getElementById('confirmSuccessStep');
+  if (reviewStep) reviewStep.style.display = 'block';
+  if (successStep) successStep.style.display = 'none';
+
+  var badgeEl = document.getElementById('confirmCustomerBadge');
+  if (badgeEl) badgeEl.style.display = 'none';
+
+  var summaryEl = document.getElementById('confirmSummaryText');
+  if (summaryEl) {
+    summaryEl.innerText = "ยืนยันส่งออเดอร์เข้าครัวเลยไหม?";
+  }
+
+  document.getElementById('confirmOrderModal').style.display = 'flex';
+}
+
+function closeConfirmOrderModal() {
+  document.getElementById('confirmOrderModal').style.display = 'none';
+  var reviewStep = document.getElementById('confirmReviewStep');
+  var successStep = document.getElementById('confirmSuccessStep');
+  if (reviewStep) reviewStep.style.display = 'block';
+  if (successStep) successStep.style.display = 'none';
+}
+
+function confirmAndSubmitOrder() {
+  if (isSubmittingOrder) return;
+  if (getEffectiveShopClosed() || cartItems.length === 0) return;
+  var customer = getFinalCustomerLabel();
+  if (!customer) return;
+
+  isSubmittingOrder = true;
+
+  var now = new Date();
+  var createdAtMs = now.getTime();
+  var timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0') + " น.";
+  var todayKey = getTodayDateKey();
+  var itemsToSend = cartItems.slice();
+  var sentTotalItems = getTotalItems(itemsToSend);
+  var batchId = "ord_" + createdAtMs + "_" + Math.floor(Math.random() * 10000);
+  var isTelegramOn = Boolean(adminConfig.telegramEnabled);
+  var deviceId = getOrCreateDeviceId();
+
+  // อย่าเขียนทับคิวเก่าถ้าอ่านข้อมูลไม่ได้
+  var queue = readPendingQueue();
+  if (queue === null) {
+    isSubmittingOrder = false;
+    closeConfirmOrderModal();
+    showThaiAlert("อ่านคิวออเดอร์เดิมไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาลองอีกครั้งหรือแจ้งพนักงานจ้า");
+    return;
+  }
+  queue.push({
+    batchId: batchId,
+    deviceId: deviceId,
+    orderDate: todayKey,
+    createdAt: createdAtMs,
+    time: timeStr,
+    customer: customer,
+    telegramEnabled: isTelegramOn,
+    items: itemsToSend,
+    firebaseSent: false,
+    scriptSent: false,
+    attempts: 0,
+    lastAttemptAt: 0,
+    nextRetryAt: 0
+  });
+  if (!savePendingQueue(queue)) {
+    isSubmittingOrder = false;
+    closeConfirmOrderModal();
+    showThaiAlert("บันทึกออเดอร์ในเครื่องไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาตรวจสอบพื้นที่ว่างหรือสิทธิ์จัดเก็บข้อมูล แล้วลองอีกครั้งจ้า");
+    return;
+  }
+
+  setTimeout(function() { isSubmittingOrder = false; }, 1200);
+
+  playOrderSentChime();
+
+  for (var i = 0; i < itemsToSend.length; i++) {
+    var displayTitle = itemsToSend[i].menuLabel || itemsToSend[i].menu;
+    var sig = itemsToSend[i].signature || (displayTitle + "||" + itemsToSend[i].note);
+    var unitWord = getItemUnitWord(itemsToSend[i]);
+
+    orderedItems.push({
+      batchId: batchId,
+      signature: sig,
+      syncStatus: "sending",
+      orderDate: todayKey,
+      customer: customer,
+      cat: itemsToSend[i].cat,
+      options: itemsToSend[i].options,
+      unitWord: unitWord,
+      menuLabel: displayTitle,
+      menu: displayTitle,
+      qty: itemsToSend[i].qty || 1,
+      note: itemsToSend[i].note,
+      time: timeStr
+    });
+  }
+
+  cartItems = [];
+  editingCartIndex = -1;
+  persistCart();
+  persistAllHistory();
+
+  resetFormInputs();
+  renderCart();
+
+  var reviewStep = document.getElementById('confirmReviewStep');
+  var successStep = document.getElementById('confirmSuccessStep');
+  var successMsg = document.getElementById('confirmSuccessMsg');
+  if (successMsg) {
+    successMsg.innerText = "ส่งออเดอร์ " + sentTotalItems + " รายการ เข้าครัวแล้วจ้า";
+  }
+  if (reviewStep) reviewStep.style.display = 'none';
+  if (successStep) successStep.style.display = 'block';
+
+  flushPendingOrders(true);
+}
+
+// ==================== ล็อกพื้นหลังอัตโนมัติเมื่อเปิดป๊อปอัป (กันเลื่อนทะลุบน iOS/iPadOS) ====================
+var lockedScrollY = 0;
+
+function syncBodyScrollLock() {
+  var modalIds = ['thaiModal', 'confirmOrderModal', 'adminLoginModal', 'adminPanelModal'];
+  var hasOpenModal = false;
+
+  for (var i = 0; i < modalIds.length; i++) {
+    var el = document.getElementById(modalIds[i]);
+    if (el && el.style.display === 'flex') {
+      hasOpenModal = true;
+      break;
+    }
+  }
+
+  if (hasOpenModal) {
+    if (!document.body.classList.contains('modal-open')) {
+      lockedScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+      document.body.style.top = '-' + lockedScrollY + 'px';
+      document.body.classList.add('modal-open');
+    }
+  } else {
+    if (document.body.classList.contains('modal-open')) {
+      document.body.classList.remove('modal-open');
+      document.body.style.top = '';
+      window.scrollTo(0, lockedScrollY);
+    }
+  }
+}
+
+['thaiModal', 'confirmOrderModal', 'adminLoginModal', 'adminPanelModal'].forEach(function(id) {
+  var target = document.getElementById(id);
+  if (!target || typeof MutationObserver === 'undefined') return;
+  var observer = new MutationObserver(syncBodyScrollLock);
+  observer.observe(target, { attributes: true, attributeFilter: ['style'] });
+});
+
+// ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ (ยกเว้นช่องกรอกข้อความ)
+document.addEventListener("contextmenu", function(ev) {
+  if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
+    return;
+  }
+  ev.preventDefault();
+}, { passive: false });
