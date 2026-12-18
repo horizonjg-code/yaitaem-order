@@ -10,9 +10,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="images/apple-touch-icon.png">
   <title>ร้านยายแต้ม</title>
-  <link rel="manifest" href="manifest.json?v=109">
+  <link rel="manifest" href="manifest.json?v=110">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=109">
+  <link rel="stylesheet" href="style.css?v=110">
 </head>
 <body>
   <!-- ชั้นเคลือบจอเริ่มต้น แตะ 1 ครั้งเพื่อเปิดเสียงและเข้าเมนู -->
@@ -468,6 +468,20 @@
           </div>
         </div>
 
+        <!-- 3.5 เปิด/ปิด โชว์รูปภาพเมนูอาหาร -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">แสดงรูปภาพเมนูอาหาร</div>
+              <div class="sub-hint" id="adminShowImagesHint">เปิดอยู่ (แสดงรูปเมนูหน้าร้านและตะกร้า)</div>
+            </div>
+            <label class="admin-switch" aria-label="แสดงรูปภาพเมนูอาหาร">
+              <input type="checkbox" id="adminShowImagesSwitch" checked onchange="onAdminShowImagesSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
         <!-- 4. สถานะอาหาร (เชื่อมต่อจอครัว) -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
@@ -536,7 +550,7 @@
     </div>
   </div>
 
-  <script src="menu-data.js?v=109"></script>
-  <script src="app.js?v=109"></script>
+  <script src="menu-data.js?v=110"></script>
+  <script src="app.js?v=110"></script>
 </body>
 </html>
