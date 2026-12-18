@@ -8,6 +8,7 @@ var adminConfig = {
   hideCustomerInput: true,
   telegramEnabled: true,
   appTheme: "green",
+  showMenuImages: true,
   password: "admin",
   patternCode: "123568",
   disabledMenus: {},
@@ -23,6 +24,7 @@ var draftAdminState = {
   hideCustomerInput: true,
   telegramEnabled: true,
   appTheme: "green",
+  showMenuImages: true,
   kaicheekOverride: null
 };
 
@@ -892,6 +894,44 @@ function scrollElementToCenter(targetId) {
   }, 45);
 }
 
+// ==================== เวลาไทย (Asia/Bangkok) ====================
+function getBangkokDateInfo() {
+  try {
+    var now = new Date();
+    var parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Bangkok",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short"
+    }).formatToParts(now);
+
+    var y = "", m = "", d = "", wd = "";
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].type === "year") y = parts[i].value;
+      if (parts[i].type === "month") m = parts[i].value;
+      if (parts[i].type === "day") d = parts[i].value;
+      if (parts[i].type === "weekday") wd = parts[i].value;
+    }
+    var dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    if (y && m && d && typeof dowMap[wd] === "number") {
+      return { dateKey: y + "-" + m + "-" + d, dow: dowMap[wd] };
+    }
+  } catch (e) {}
+
+  var fallback = new Date();
+  return {
+    dateKey: fallback.getFullYear() + "-" +
+      (fallback.getMonth() + 1).toString().padStart(2, "0") + "-" +
+      fallback.getDate().toString().padStart(2, "0"),
+    dow: fallback.getDay()
+  };
+}
+
+function getTodayDateKey() {
+  return getBangkokDateInfo().dateKey;
+}
+
 function isKaicheekActiveToday() {
   var kaicheekMenu = null;
   for (var i = 0; i < MENU_LIST.length; i++) {
@@ -906,7 +946,7 @@ function isKaicheekActiveToday() {
   if (adminConfig.kaicheekOverride === false) return false;
 
   if (Array.isArray(kaicheekMenu.allowedDays) && kaicheekMenu.allowedDays.length > 0) {
-    var todayDow = new Date().getDay();
+    var todayDow = getBangkokDateInfo().dow;
     return kaicheekMenu.allowedDays.indexOf(todayDow) !== -1;
   }
   return true;
@@ -1078,6 +1118,30 @@ function selectAdminAppTheme(themeKey) {
   markAdminSettingsDirty();
 }
 
+// ==================== สวิตช์เปิด/ปิด แสดงรูปภาพเมนูอาหาร ====================
+function applyShowMenuImagesUI(isShown) {
+  document.body.classList.toggle("hide-menu-images", !Boolean(isShown));
+}
+
+function updateAdminShowImagesSwitchUI() {
+  var sw = document.getElementById('adminShowImagesSwitch');
+  var hint = document.getElementById('adminShowImagesHint');
+  var isShown = draftAdminState.showMenuImages !== false;
+  if (sw) sw.checked = isShown;
+  if (hint) {
+    hint.innerText = isShown
+      ? "เปิดอยู่ (แสดงรูปเมนูหน้าร้านและตะกร้า)"
+      : "ปิดอยู่ (ซ่อนรูปเมนูอาหาร แสดงเฉพาะชื่อเมนู)";
+  }
+}
+
+function onAdminShowImagesSwitchChange(isChecked) {
+  draftAdminState.showMenuImages = Boolean(isChecked);
+  applyShowMenuImagesUI(draftAdminState.showMenuImages);
+  updateAdminShowImagesSwitchUI();
+  markAdminSettingsDirty();
+}
+
 // ==================== ตรวจสอบพารามิเตอร์ QR Code (?table=1..6) ====================
 function parseQrParamsFromUrl() {
   try {
@@ -1211,6 +1275,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
     hideCustomerInput: adminConfig.hideCustomerInput,
     telegramEnabled: adminConfig.telegramEnabled,
     appTheme: adminConfig.appTheme,
+    showMenuImages: adminConfig.showMenuImages,
     disabledMenus: adminConfig.disabledMenus,
     disabledDishVariants: adminConfig.disabledDishVariants,
     disabledIngredients: adminConfig.disabledIngredients,
@@ -1225,6 +1290,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
   adminConfig.hideCustomerInput = (typeof parsed.hideCustomerInput === "boolean") ? parsed.hideCustomerInput : true;
   adminConfig.telegramEnabled = (typeof parsed.telegramEnabled === "boolean") ? parsed.telegramEnabled : true;
   adminConfig.appTheme = STORE_THEME_META[parsed.appTheme] ? parsed.appTheme : (adminConfig.appTheme || "green");
+  adminConfig.showMenuImages = (typeof parsed.showMenuImages === "boolean") ? parsed.showMenuImages : true;
   if (parsed.password) adminConfig.password = String(parsed.password);
   if (parsed.patternCode) adminConfig.patternCode = String(parsed.patternCode);
   adminConfig.disabledMenus = parsed.disabledMenus || {};
@@ -1244,6 +1310,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
     hideCustomerInput: adminConfig.hideCustomerInput,
     telegramEnabled: adminConfig.telegramEnabled,
     appTheme: adminConfig.appTheme,
+    showMenuImages: adminConfig.showMenuImages,
     disabledMenus: adminConfig.disabledMenus,
     disabledDishVariants: adminConfig.disabledDishVariants,
     disabledIngredients: adminConfig.disabledIngredients,
@@ -1252,6 +1319,7 @@ function applyAdminConfigObject(parsed, shouldRefreshUI) {
 
   if (shouldRefreshUI && prevSerialized !== nextSerialized) {
     applyStoreTheme(adminConfig.appTheme);
+    applyShowMenuImagesUI(adminConfig.showMenuImages !== false);
     renderMenuGrid();
     if (selectedMenuObj) {
       if (!isMenuAvailableToday(selectedMenuObj)) {
@@ -1297,6 +1365,7 @@ function syncAdminConfigToFirebase() {
       hideCustomerInput: Boolean(adminConfig.hideCustomerInput),
       telegramEnabled: Boolean(adminConfig.telegramEnabled),
       appTheme: adminConfig.appTheme || "green",
+      showMenuImages: adminConfig.showMenuImages !== false,
       disabledMenus: adminConfig.disabledMenus || {},
       disabledDishVariants: adminConfig.disabledDishVariants || {},
       disabledIngredients: adminConfig.disabledIngredients || {},
@@ -2127,6 +2196,7 @@ function openAdminPanelModal() {
   draftAdminState.hideCustomerInput = Boolean(adminConfig.hideCustomerInput);
   draftAdminState.telegramEnabled = (typeof adminConfig.telegramEnabled === "boolean") ? adminConfig.telegramEnabled : true;
   draftAdminState.appTheme = STORE_THEME_META[adminConfig.appTheme] ? adminConfig.appTheme : "green";
+  draftAdminState.showMenuImages = adminConfig.showMenuImages !== false;
   draftAdminState.kaicheekOverride = adminConfig.kaicheekOverride;
 
   updateAdminShopSwitchUI();
@@ -2134,6 +2204,7 @@ function openAdminPanelModal() {
   updateAdminQrLockSwitchUI();
   updateAdminTelegramSwitchUI();
   updateAdminThemeSelectorUI(draftAdminState.appTheme);
+  updateAdminShowImagesSwitchUI();
   if (typeof checkKitchenFirebaseStatus === "function") {
     checkKitchenFirebaseStatus();
   } else {
@@ -2153,7 +2224,7 @@ function openAdminPanelModal() {
 
   var verBadge = document.getElementById('customerAppVersionBadge');
   if (verBadge) {
-    verBadge.innerText = typeof APP_VERSION !== "undefined" ? APP_VERSION : "YT-1216-1606-F";
+    verBadge.innerText = typeof APP_VERSION !== "undefined" ? APP_VERSION : "YT-1217-1351-M";
   }
 
   var currentReason = (adminConfig.closedReason || "").trim();
@@ -2311,6 +2382,7 @@ function openAdminPanelModal() {
 
 function closeAdminPanelModal() {
   applyStoreTheme(adminConfig.appTheme || "green");
+  applyShowMenuImagesUI(adminConfig.showMenuImages !== false);
   document.getElementById('adminPanelModal').style.display = 'none';
 }
 
@@ -2330,6 +2402,7 @@ function saveAdminSettings() {
   adminConfig.hideCustomerInput = Boolean(draftAdminState.hideCustomerInput);
   adminConfig.telegramEnabled = Boolean(draftAdminState.telegramEnabled);
   adminConfig.appTheme = STORE_THEME_META[draftAdminState.appTheme] ? draftAdminState.appTheme : "green";
+  adminConfig.showMenuImages = Boolean(draftAdminState.showMenuImages);
   adminConfig.kaicheekOverride = draftAdminState.kaicheekOverride;
   adminConfig.updatedAt = Date.now();
 
@@ -2378,6 +2451,7 @@ function saveAdminSettings() {
   }
 
   applyStoreTheme(adminConfig.appTheme);
+  applyShowMenuImagesUI(adminConfig.showMenuImages);
   saveAdminConfigToStorage();
 
   var saveBtn = document.getElementById('btnSaveAdminSettings');
@@ -2430,7 +2504,7 @@ function getDefaultKaicheekTodayFlag() {
     }
   }
   if (kaicheekMenu && Array.isArray(kaicheekMenu.allowedDays) && kaicheekMenu.allowedDays.length > 0) {
-    return kaicheekMenu.allowedDays.indexOf(new Date().getDay()) !== -1;
+    return kaicheekMenu.allowedDays.indexOf(getBangkokDateInfo().dow) !== -1;
   }
   return true;
 }
@@ -2726,7 +2800,7 @@ function isMenuAvailableToday(menuObj) {
   if (!Array.isArray(menuObj.allowedDays) || menuObj.allowedDays.length === 0) {
     return true;
   }
-  var todayDow = new Date().getDay();
+  var todayDow = getBangkokDateInfo().dow;
   return menuObj.allowedDays.indexOf(todayDow) !== -1;
 }
 
@@ -3184,14 +3258,6 @@ function restartPromoAutoPlay() {
   startPromoAutoPlay();
 }
 
-function getTodayDateKey() {
-  var d = new Date();
-  var y = d.getFullYear();
-  var m = (d.getMonth() + 1).toString().padStart(2, '0');
-  var day = d.getDate().toString().padStart(2, '0');
-  return y + "-" + m + "-" + day;
-}
-
 function setCookieFallback(key, value) {
   try {
     var expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
@@ -3580,8 +3646,10 @@ function updateDynamicMenuPreview() {
     fitSingleLineText(titleEl, 17, 11.5);
   }
 
-  var candidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
-  setPreviewImageWithFallback(candidates, displayTitle);
+  if (adminConfig.showMenuImages !== false) {
+    var candidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
+    setPreviewImageWithFallback(candidates, displayTitle);
+  }
 }
 
 function updateIngredientLockStates() {
@@ -4040,25 +4108,27 @@ function renderMenuGrid() {
       card.appendChild(lastBadge);
     }
 
-    var thumb = document.createElement('div');
-    thumb.className = 'menu-thumb';
+    if (adminConfig.showMenuImages !== false) {
+      var thumb = document.createElement('div');
+      thumb.className = 'menu-thumb';
 
-    var img = document.createElement('img');
-    img.src = item.defaultImg;
-    img.alt = item.name;
-    img.onerror = (function(menuName, container) {
-      return function() {
-        container.innerHTML = "<span class='menu-fallback-text'>" + escapeHtml(menuName) + "</span>";
-      };
-    })(item.name, thumb);
+      var img = document.createElement('img');
+      img.src = item.defaultImg;
+      img.alt = item.name;
+      img.onerror = (function(menuName, container) {
+        return function() {
+          container.innerHTML = "<span class='menu-fallback-text'>" + escapeHtml(menuName) + "</span>";
+        };
+      })(item.name, thumb);
 
-    thumb.appendChild(img);
+      thumb.appendChild(img);
+      card.appendChild(thumb);
+    }
 
     var label = document.createElement('div');
     label.className = 'menu-card-name';
     label.innerText = item.name;
 
-    card.appendChild(thumb);
     card.appendChild(label);
     grid.appendChild(card);
     fitSingleLineText(label, 14.5, 11);
@@ -4293,1105 +4363,4 @@ function editCartItem(index, ev) {
 
   if (Array.isArray(opts.ingredientIds)) {
     for (var g = 0; g < opts.ingredientIds.length; g++) {
-      var ingChk = document.querySelector('input[name="ingredientChoice"][value="' + opts.ingredientIds[g] + '"]');
-      if (ingChk && !ingChk.disabled) ingChk.checked = true;
-    }
-    updateIngredientLockStates();
-  }
-
-  if (opts.noodleType) {
-    var noodleRadio = document.querySelector('input[name="noodleType"][value="' + opts.noodleType + '"]');
-    if (noodleRadio) noodleRadio.checked = true;
-  }
-
-  if (opts.spicy) {
-    var spicyRadio = document.querySelector('input[name="spicy"][value="' + opts.spicy + '"]');
-    if (spicyRadio) spicyRadio.checked = true;
-  }
-
-  if (Array.isArray(opts.kapraoVegs)) {
-    for (var v = 0; v < opts.kapraoVegs.length; v++) {
-      var vegChk = document.querySelector('input[name="kapraoVeg"][value="' + opts.kapraoVegs[v] + '"]');
-      if (vegChk) vegChk.checked = true;
-    }
-  }
-
-  if (Array.isArray(opts.addons)) {
-    for (var a = 0; a < opts.addons.length; a++) {
-      var addonChk = document.querySelector('input[name="addon"][value="' + opts.addons[a] + '"]');
-      if (addonChk) addonChk.checked = true;
-    }
-  }
-
-  var oType = opts.orderType || (item.menuLabel && item.menuLabel.indexOf("กลับบ้าน") !== -1 ? "กลับบ้าน" : "ทานที่ร้าน");
-  var orderRadio = document.querySelector('input[name="orderType"][value="' + oType + '"]');
-  if (orderRadio) {
-    orderRadio.checked = true;
-    updateTakeawayPackVisibility();
-    renderTakeawayOptions();
-  }
-
-  if (opts.packType) {
-    var packRadio = document.querySelector('input[name="takeawayPack"][value="' + opts.packType + '"]');
-    if (packRadio) packRadio.checked = true;
-  }
-
-  if (opts.portionSize) {
-    var sizeRadio = document.querySelector('input[name="portionSize"][value="' + opts.portionSize + '"]');
-    if (sizeRadio) sizeRadio.checked = true;
-  }
-
-  if (Array.isArray(opts.takeawayExtras)) {
-    for (var t = 0; t < opts.takeawayExtras.length; t++) {
-      var tkChk = document.querySelector('input[name="takeawayExtra"][value="' + opts.takeawayExtras[t] + '"]');
-      if (tkChk) tkChk.checked = true;
-    }
-  }
-
-  document.getElementById('note').value = (item.note && item.note !== "-") ? item.note : "";
-  currentQty = item.qty || 1;
-  updateFormQtyUI();
-
-  updateDynamicMenuPreview();
-  renderCart();
-}
-
-function removeCartItem(index, ev) {
-  if (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-  }
-  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-  if (!cartItems[index]) return;
-  if (editingCartIndex === index) {
-    deselectMenuToInitial(false, false);
-  } else if (editingCartIndex > index) {
-    editingCartIndex -= 1;
-  }
-  cartItems.splice(index, 1);
-  persistCart();
-  renderMenuGrid();
-  renderCart();
-  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
-}
-
-function clearAllCartItems(ev) {
-  if (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-  }
-  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-  cartItems = [];
-  editingCartIndex = -1;
-  persistCart();
-  renderMenuGrid();
-  renderCart();
-  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
-}
-
-function updateCartItemQty(index, delta, ev) {
-  if (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-  }
-  if (!cartItems[index]) return;
-  var keepScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-
-  var currentItemQty = cartItems[index].qty || 1;
-  var nextQty = currentItemQty + delta;
-
-  if (nextQty < 1) {
-    return;
-  }
-
-  cartItems[index].qty = nextQty;
-  if (editingCartIndex === index && selectedMenuObj) {
-    currentQty = nextQty;
-    updateFormQtyUI();
-  }
-
-  persistCart();
-  renderCart();
-  renderMenuGrid();
-
-  window.scrollTo({ top: keepScrollY, behavior: 'auto' });
-  requestAnimationFrame(function() {
-    window.scrollTo({ top: keepScrollY, behavior: 'auto' });
-  });
-}
-
-function initApp() {
-  isCartFocusMode = false;
-  hasScrolledDownOnce = false;
-  allowUnlockDockOnScroll = false;
-  document.body.classList.remove("cart-focus-mode", "customizing-menu");
-  var cartBox = document.getElementById('cartBox');
-  if (cartBox) cartBox.style.display = 'none';
-  var focusBar = document.getElementById('cartFocusBar');
-  if (focusBar) focusBar.style.display = 'none';
-
-  loadAdminConfig();
-  applyStoreTheme(adminConfig.appTheme || "green");
-  updateStoreSoundUI();
-  setupWelcomeTapOverlay();
-  setupPullToRefresh();
-  setupDockAutoHideOnScroll();
-  initPromoCarousel();
-  loadCustomerState();
-
-  loadPersistedCart();
-  loadAllHistory();
-  renderCart();
-
-  renderMenuGrid();
-  applyShopClosedUI();
-  flushPendingOrders(true);
-
-  syncAdminConfigFromServer();
-  startAdminConfigPolling();
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initApp);
-} else {
-  initApp();
-}
-
-document.addEventListener("visibilitychange", function() {
-  if (!document.hidden) {
-    resetPullRefreshVisualAndState();
-    if (!userMutedStoreSound) {
-      ensureStoreAudioContextAwake(function(ctx) {
-        if (ctx && ctx.state !== 'running') {
-          try {
-            if (sharedAudioCtx && typeof sharedAudioCtx.close === 'function') {
-              sharedAudioCtx.close().catch(function() {});
-            }
-          } catch (e) {}
-          sharedAudioCtx = null;
-          ensureStoreAudioContextAwake(null);
-        }
-      });
-    }
-    syncAdminConfigFromFirebase();
-    applyShopClosedUI();
-    flushPendingOrders(true);
-    renderMenuGrid();
-    renderCart();
-    if (!selectedMenuObj && !getEffectiveShopClosed() && !isCartFocusMode) startPromoAutoPlay();
-  } else {
-    stopPromoAutoPlay();
-  }
-});
-
-function resetFormInputs() {
-  deselectMenuToInitial(false, true);
-}
-
-function buildDishCoreLabel(params) {
-  var parts = [params.composedMenuName];
-  if (params.noodleType && params.menuId !== "suki") {
-    parts.push("(" + params.noodleType + ")");
-  }
-  if (params.kapraoVegs.length > 0) parts.push(params.kapraoVegs.join(" "));
-  if (params.hasSpicy) parts.push(params.spicy);
-  if (params.addons.length > 0) parts.push("+ " + params.addons.join(" + "));
-  if (params.packType) parts.push("(" + params.packType + ")");
-  if (params.hasSize) parts.push("(" + params.portionSize + ")");
-  return parts.join(" ");
-}
-
-function buildOrderTypeSuffix(params) {
-  var suffix = params.orderType || "";
-  if (params.takeawayExtras && params.takeawayExtras.length > 0) {
-    suffix += " (" + params.takeawayExtras.join(", ") + ")";
-  }
-  return suffix;
-}
-
-function buildMenuBaseLabel(params) {
-  var core = buildDishCoreLabel(params);
-  var suffix = buildOrderTypeSuffix(params);
-  return core + " · " + suffix;
-}
-
-function buildDetailBaseLabel(params) {
-  var detailParts = [params.orderType];
-  if (params.packType) detailParts.push(params.packType);
-  detailParts.push(params.portionSize);
-  if (params.ingredientLabels.length > 0) detailParts.push(params.ingredientLabels.join(" + "));
-  if (params.noodleType) detailParts.push(params.noodleType);
-  if (params.kapraoVegs.length > 0) detailParts.push(params.kapraoVegs.join(", "));
-  if (params.hasSpicy) detailParts.push(params.spicy);
-  if (params.addons.length > 0) detailParts.push(params.addons.join(", "));
-  if (params.takeawayExtras.length > 0) detailParts.push(params.takeawayExtras.join(", "));
-  return detailParts.join(" | ");
-}
-
-function addToCart() {
-  hideAllInlineNotices();
-  if (!selectedMenuObj) {
-    showInlineNotice('menuBrowserNotice', 'กรุณาเลือกเมนูอาหารก่อนจ้า', 'menuSectionAnchor');
-    return;
-  }
-
-  if (!isMenuAvailableToday(selectedMenuObj)) {
-    deselectMenuToInitial(true, true);
-    return;
-  }
-
-  var visibleIngs = getVisibleIngredients(selectedMenuObj);
-  var selectedIngs = getSelectedIngredientsList(selectedMenuObj);
-  var mainSelectedIngs = selectedIngs.filter(function(x) { return !x.isExtraSide; });
-  if (visibleIngs.length > 0 && selectedMenuObj.maxMix !== 0 && !selectedMenuObj.optionalIngredient) {
-    if (mainSelectedIngs.length === 0) {
-      showInlineNotice('ingredientInlineNotice', 'กรุณาเลือกวัตถุดิบก่อนจ้า', 'ingredientSection');
-      return;
-    }
-  }
-
-  var noodleType = "";
-  if (selectedMenuObj.hasNoodle) {
-    var noodleEl = document.querySelector('input[name="noodleType"]:checked');
-    if (!noodleEl) {
-      var promptLabel = selectedMenuObj.noodleTitle || "เลือกเส้น";
-      showInlineNotice('noodleInlineNotice', 'กรุณา' + promptLabel + 'ก่อนจ้า', 'noodleTypeSection');
-      return;
-    }
-    noodleType = noodleEl.value;
-  }
-
-  var hasSize = selectedMenuObj.hasSize !== false;
-  var sizeEl = document.querySelector('input[name="portionSize"]:checked');
-  if (hasSize && !sizeEl) {
-    showInlineNotice('sizeInlineNotice', 'กรุณาเลือกขนาด (ธรรมดา / พิเศษ) ก่อนจ้า', 'sizeSection');
-    return;
-  }
-  var portionSize = (hasSize && sizeEl) ? sizeEl.value : "ธรรมดา";
-
-  var orderTypeEl = document.querySelector('input[name="orderType"]:checked');
-  if (!orderTypeEl) {
-    showInlineNotice('orderTypeInlineNotice', 'กรุณาเลือกรูปแบบการสั่ง\n(ทานที่ร้าน / กลับบ้าน) ก่อนจ้า', 'orderTypeSection');
-    return;
-  }
-  var orderType = orderTypeEl.value;
-
-  var packType = "";
-  if (selectedMenuObj.canAsDish && orderType === "กลับบ้าน") {
-    var packEl = document.querySelector('input[name="takeawayPack"]:checked');
-    if (!packEl) {
-      showInlineNotice('takeawayPackInlineNotice', 'กรุณาเลือก ใส่กล่องราดข้าว หรือ สั่งเป็นกับข้าว ก่อนจ้า', 'takeawayPackWrap');
-      return;
-    }
-    packType = packEl.value;
-  }
-
-  var noteInputEl = document.getElementById('note');
-  if (sanitizeProfanityInput(noteInputEl, 'noteInlineNotice', 'noteSection', 'หมายเหตุ')) {
-    return;
-  }
-
-  var composedMenuName = computeComposedDishName(selectedMenuObj, selectedIngs);
-  var imgCandidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
-  var primaryImg = currentPreviewImgUrl || (imgCandidates.length > 0 ? imgCandidates[0] : selectedMenuObj.defaultImg);
-
-  var kapraoVegs = [];
-  if (selectedMenuObj.isKaprao) {
-    var vegEls = document.querySelectorAll('input[name="kapraoVeg"]:checked');
-    for (var v = 0; v < vegEls.length; v++) {
-      kapraoVegs.push(vegEls[v].value);
-    }
-  }
-
-  var hasSpicy = Boolean(selectedMenuObj.spicy);
-  var spicyEl = document.querySelector('input[name="spicy"]:checked');
-  var spicy = spicyEl ? spicyEl.value : "เผ็ดปกติ";
-
-  var addonEls = document.querySelectorAll('input[name="addon"]:checked');
-  var addons = [];
-  for (var i = 0; i < addonEls.length; i++) {
-    addons.push(addonEls[i].value);
-  }
-
-  var takeawayEls = document.querySelectorAll('input[name="takeawayExtra"]:checked');
-  var takeawayExtras = [];
-  for (var t = 0; t < takeawayEls.length; t++) {
-    takeawayExtras.push(takeawayEls[t].value);
-  }
-
-  var itemParams = {
-    menuId: selectedMenuObj.id,
-    composedMenuName: composedMenuName,
-    ingredientIds: selectedIngs.map(function(x) { return x.id; }),
-    ingredientLabels: selectedIngs.map(function(x) { return x.label; }),
-    noodleType: noodleType,
-    kapraoVegs: kapraoVegs,
-    hasSpicy: hasSpicy,
-    spicy: spicy,
-    addons: addons,
-    packType: packType,
-    hasSize: hasSize,
-    portionSize: portionSize,
-    orderType: orderType,
-    takeawayExtras: takeawayExtras,
-    previewImg: primaryImg
-  };
-
-  var dishCoreLabel = buildDishCoreLabel(itemParams);
-  var orderTypeSuffix = buildOrderTypeSuffix(itemParams);
-  var menuLabel = buildMenuBaseLabel(itemParams);
-  var detailLabel = buildDetailBaseLabel(itemParams);
-  var rawNote = noteInputEl.value.trim();
-  if (rawNote.length > 60) {
-    rawNote = rawNote.slice(0, 60);
-    noteInputEl.value = rawNote;
-  }
-  var noteText = rawNote || "-";
-  var itemSignature = menuLabel + "||" + noteText;
-
-  var newItemObj = {
-    signature: itemSignature,
-    baseMenu: composedMenuName,
-    dishCoreLabel: dishCoreLabel,
-    orderTypeSuffix: orderTypeSuffix,
-    cat: selectedMenuObj.cat,
-    cook: selectedMenuObj.cook || "cook2",
-    qty: currentQty,
-    detail: detailLabel,
-    menuLabel: menuLabel,
-    menu: menuLabel,
-    note: noteText,
-    previewImg: primaryImg,
-    options: itemParams
-  };
-  newItemObj.unitWord = getItemUnitWord(newItemObj);
-
-  var wasEditing = editingCartIndex !== -1;
-
-  if (wasEditing && cartItems[editingCartIndex]) {
-    var duplicateIdx = -1;
-    for (var d = 0; d < cartItems.length; d++) {
-      if (d === editingCartIndex) continue;
-      var dSig = cartItems[d].signature || ((cartItems[d].menuLabel || cartItems[d].menu) + "||" + cartItems[d].note);
-      if (dSig === itemSignature) {
-        duplicateIdx = d;
-        break;
-      }
-    }
-
-    if (duplicateIdx !== -1) {
-      cartItems[duplicateIdx].qty = (cartItems[duplicateIdx].qty || 1) + currentQty;
-      cartItems[duplicateIdx].previewImg = primaryImg;
-      cartItems.splice(editingCartIndex, 1);
-    } else {
-      cartItems[editingCartIndex] = newItemObj;
-    }
-    editingCartIndex = -1;
-    updateEditModeUI();
-  } else {
-    var existingIndex = -1;
-    for (var c = 0; c < cartItems.length; c++) {
-      var existingSig = cartItems[c].signature || ((cartItems[c].menuLabel || cartItems[c].menu) + "||" + cartItems[c].note);
-      if (existingSig === itemSignature) {
-        existingIndex = c;
-        break;
-      }
-    }
-
-    if (existingIndex !== -1) {
-      cartItems[existingIndex].qty = (cartItems[existingIndex].qty || 1) + currentQty;
-      cartItems[existingIndex].dishCoreLabel = dishCoreLabel;
-      cartItems[existingIndex].orderTypeSuffix = orderTypeSuffix;
-      cartItems[existingIndex].menuLabel = menuLabel;
-      cartItems[existingIndex].menu = menuLabel;
-      cartItems[existingIndex].detail = detailLabel;
-      cartItems[existingIndex].signature = itemSignature;
-      cartItems[existingIndex].previewImg = primaryImg;
-      cartItems[existingIndex].options = itemParams;
-      cartItems[existingIndex].unitWord = getItemUnitWord(cartItems[existingIndex]);
-    } else {
-      cartItems.push(newItemObj);
-    }
-  }
-
-  persistCart();
-  deselectMenuToInitial(true, false);
-}
-
-function getTotalItems(list) {
-  var total = 0;
-  for (var i = 0; i < list.length; i++) {
-    total += (list[i].qty || 1);
-  }
-  return total;
-}
-
-function resolveCartItemImage(item) {
-  if (item.previewImg) return item.previewImg;
-  if (item.options && item.options.previewImg) return item.options.previewImg;
-  var targetObj = null;
-  if (item.options && item.options.menuId) {
-    for (var m = 0; m < MENU_LIST.length; m++) {
-      if (MENU_LIST[m].id === item.options.menuId) {
-        targetObj = MENU_LIST[m];
-        break;
-      }
-    }
-  }
-  if (!targetObj) {
-    targetObj = findMenuByName(item.baseMenu || item.menu);
-  }
-  return targetObj ? targetObj.defaultImg : "";
-}
-
-function renderCartSentHistory() {
-  var secEl = document.getElementById('cartSentHistorySection');
-  var listEl = document.getElementById('cartSentHistoryList');
-  if (!secEl || !listEl) return;
-
-  var todayKey = getTodayDateKey();
-  var todaySent = orderedItems.filter(function(it) {
-    return (it.orderDate || todayKey) === todayKey;
-  });
-
-  if (todaySent.length === 0) {
-    secEl.style.display = 'none';
-    listEl.innerHTML = '';
-    return;
-  }
-
-  secEl.style.display = 'block';
-  listEl.innerHTML = '';
-  for (var i = 0; i < todaySent.length; i++) {
-    var it = todaySent[i];
-    var qtyNum = it.qty || 1;
-    var unitWord = getItemUnitWord(it);
-    var fullTitle = String(it.menuLabel || it.menu || "");
-
-    var dishPart = fullTitle;
-    var suffixPart = "";
-    var splitIdx = fullTitle.lastIndexOf(" · ");
-    if (splitIdx !== -1) {
-      dishPart = fullTitle.substring(0, splitIdx).trim();
-      suffixPart = fullTitle.substring(splitIdx + 3).trim();
-    }
-
-    var rightTopText = suffixPart
-      ? ("· " + escapeHtml(suffixPart) + " " + qtyNum + " " + escapeHtml(unitWord))
-      : ("· " + qtyNum + " " + escapeHtml(unitWord));
-
-    var safeBatchId = escapeHtml(it.batchId || "");
-    var statusBadge = it.syncStatus === "error"
-      ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + safeBatchId + "\")'>ส่งไม่สำเร็จ (แตะลองใหม่)</span>"
-      : (it.syncStatus === "sending"
-        ? "<span class='sync-status sending'>กำลังส่ง...</span>"
-        : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>");
-
-    var custText = it.customer || "";
-    var timeText = it.time || "";
-    var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
-    var hasNote = it.note && String(it.note).trim() !== "" && String(it.note).trim() !== "-";
-    var noteHTML = hasNote ? "<div class='cart-sent-note-line'>หมายเหตุ: " + escapeHtml(it.note) + "</div>" : "";
-
-    var row = document.createElement('div');
-    row.className = 'cart-sent-item';
-    row.innerHTML =
-      "<div class='cart-sent-top-row'>" +
-        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + escapeHtml(dishPart) + "</div>" +
-        "<div class='cart-sent-type-right'>" + rightTopText + "</div>" +
-      "</div>" +
-      "<div class='cart-sent-meta-row'>" +
-        "<span class='cart-sent-cust-time'>" + escapeHtml(custAndTime) + "</span>" +
-        statusBadge +
-      "</div>" +
-      noteHTML;
-    listEl.appendChild(row);
-  }
-}
-
-function renderCart() {
-  var cartBox = document.getElementById('cartBox');
-  var floatingDock = document.getElementById('floatingCartDock');
-  var floatingCountEl = document.getElementById('floatingCartCount');
-  var clearCartBtn = document.getElementById('btnClearCart');
-  var submitBtn = document.getElementById('submitBtn');
-  var listEl = document.getElementById('cartList');
-
-  if (!cartBox) return;
-
-  if (getEffectiveShopClosed()) {
-    cartBox.style.display = 'none';
-    if (floatingDock) floatingDock.style.display = 'none';
-    return;
-  }
-
-  var totalItems = getTotalItems(cartItems);
-
-  if (floatingDock && floatingCountEl) {
-    floatingCountEl.innerText = String(totalItems);
-    floatingCountEl.classList.toggle('is-hidden', totalItems <= 0);
-    floatingDock.style.display = (selectedMenuObj || isCartFocusMode) ? 'none' : 'flex';
-    if (!hasScrolledDownOnce) {
-      floatingDock.classList.add('is-dock-hidden');
-    }
-  }
-
-  if (selectedMenuObj || !isCartFocusMode) {
-    cartBox.style.display = 'none';
-    return;
-  }
-
-  cartBox.style.display = 'block';
-
-  if (cartItems.length === 0) {
-    document.getElementById('cartCount').innerText = "0";
-    if (clearCartBtn) clearCartBtn.style.display = 'none';
-    if (submitBtn) submitBtn.style.display = 'none';
-    listEl.innerHTML = "<div class='cart-empty-state'>ยังไม่มีรายการ</div>";
-    renderCartSentHistory();
-    return;
-  }
-
-  document.getElementById('cartCount').innerText = totalItems;
-  if (clearCartBtn) clearCartBtn.style.display = 'inline-block';
-  if (submitBtn) {
-    submitBtn.style.display = 'block';
-    submitBtn.innerText = "ส่งออเดอร์เข้าครัว";
-  }
-
-  listEl.innerHTML = "";
-  for (var i = 0; i < cartItems.length; i++) {
-    var item = cartItems[i];
-    var qtyNum = item.qty || 1;
-    var unitWord = getItemUnitWord(item);
-    var displayTitle = item.menuLabel || item.menu;
-    var hasNote = item.note && item.note.trim() !== "" && item.note.trim() !== "-";
-    var noteHTML = hasNote ? "<div class='cart-item-note'>หมายเหตุ: " + escapeHtml(item.note) + "</div>" : "";
-    var minusDisabledAttr = qtyNum <= 1 ? " disabled" : "";
-    var thumbSrc = resolveCartItemImage(item);
-    var shortAlt = escapeHtml((item.baseMenu || displayTitle).replace(/'/g, ""));
-
-    var div = document.createElement('div');
-    div.className = 'cart-item' + (editingCartIndex === i ? ' is-editing' : '');
-
-    var thumbHTML = thumbSrc
-      ? "<img src='" + escapeHtml(thumbSrc) + "' alt='" + shortAlt + "' data-fallback='" + shortAlt + "' onerror=\"var s=document.createElement('span');s.className='cart-item-thumb-fallback';s.textContent=this.getAttribute('data-fallback')||'';this.parentNode.replaceChildren(s);\">"
-      : "<span class='cart-item-thumb-fallback'>" + shortAlt + "</span>";
-
-    div.innerHTML =
-      "<div class='cart-item-top'>" +
-        "<div class='cart-item-thumb'>" + thumbHTML + "</div>" +
-        "<div class='cart-item-info'>" +
-          "<strong>" + (i + 1) + ". " + escapeHtml(displayTitle) + "</strong> <span class='cart-qty-inline'>" + qtyNum + " " + escapeHtml(unitWord) + "</span>" +
-          noteHTML +
-        "</div>" +
-      "</div>" +
-      "<div class='cart-item-footer'>" +
-        "<div class='cart-item-actions'>" +
-          "<button type='button' class='btn-edit-cart' onclick='editCartItem(" + i + ", event)'>แก้ไข</button>" +
-          "<button type='button' class='btn-delete-cart' onclick='removeCartItem(" + i + ", event)'>ลบ</button>" +
-        "</div>" +
-        "<div class='cart-qty-controls'>" +
-          "<button type='button' class='btn-cart-qty' onclick='updateCartItemQty(" + i + ", -1, event)' aria-label='ลดจำนวน'" + minusDisabledAttr + ">−</button>" +
-          "<span class='cart-qty-num'>" + qtyNum + "</span>" +
-          "<button type='button' class='btn-cart-qty plus' onclick='updateCartItemQty(" + i + ", 1, event)' aria-label='เพิ่มจำนวน'>+</button>" +
-        "</div>" +
-      "</div>";
-    listEl.appendChild(div);
-  }
-
-  renderCartSentHistory();
-}
-
-function readPendingQueue() {
-  try {
-    var raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-    if (raw === null) return [];
-    var parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function getPendingQueue() {
-  return readPendingQueue() || [];
-}
-
-function savePendingQueue(queue) {
-  try {
-    localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-function updatePendingQueueItem(batchId, patchFn) {
-  var q = getPendingQueue();
-  var changed = false;
-  for (var i = 0; i < q.length; i++) {
-    if (q[i].batchId === batchId) {
-      patchFn(q[i]);
-      changed = true;
-      break;
-    }
-  }
-  if (changed) {
-    savePendingQueue(q);
-  }
-}
-
-function acquireQueueFlushLock() {
-  try {
-    var now = Date.now();
-    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
-    if (raw) {
-      var lockObj = JSON.parse(raw);
-      if (lockObj && lockObj.owner !== TAB_INSTANCE_ID && (now - (lockObj.ts || 0)) < QUEUE_LOCK_TTL_MS) {
-        return false;
-      }
-    }
-    localStorage.setItem(QUEUE_LOCK_KEY, JSON.stringify({ owner: TAB_INSTANCE_ID, ts: now }));
-    return true;
-  } catch (e) {
-    return true;
-  }
-}
-
-function releaseQueueFlushLock() {
-  try {
-    var raw = localStorage.getItem(QUEUE_LOCK_KEY);
-    if (!raw) return;
-    var lockObj = JSON.parse(raw);
-    if (!lockObj || lockObj.owner === TAB_INSTANCE_ID) {
-      localStorage.removeItem(QUEUE_LOCK_KEY);
-    }
-  } catch (e) {}
-}
-
-function scheduleNextQueueRetry() {
-  if (queueRetryTimer) {
-    clearTimeout(queueRetryTimer);
-    queueRetryTimer = null;
-  }
-  var q = getPendingQueue();
-  if (q.length === 0) return;
-
-  var now = Date.now();
-  var soonestAt = null;
-  for (var i = 0; i < q.length; i++) {
-    var targetAt = Number(q[i].nextRetryAt) || 0;
-    if (soonestAt === null || targetAt < soonestAt) {
-      soonestAt = targetAt;
-    }
-  }
-  var delayMs = Math.max(1500, (soonestAt || now) - now);
-  queueRetryTimer = setTimeout(function() {
-    queueRetryTimer = null;
-    flushPendingOrders(false);
-  }, Math.min(delayMs, 300000));
-}
-
-function updateBatchSyncStatus(batchId, status) {
-  var changed = false;
-  for (var i = 0; i < orderedItems.length; i++) {
-    if (orderedItems[i].batchId === batchId) {
-      orderedItems[i].syncStatus = status;
-      changed = true;
-    }
-  }
-  if (changed) {
-    persistAllHistory();
-    renderCartSentHistory();
-  }
-}
-
-function retryFailedBatch(batchId) {
-  updatePendingQueueItem(batchId, function(item) {
-    item.nextRetryAt = 0;
-  });
-  updateBatchSyncStatus(batchId, "sending");
-  flushPendingOrders(true);
-}
-
-function sendPayloadWithTimeout(payload, timeoutMs) {
-  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  var timer = controller ? setTimeout(function() { controller.abort(); }, timeoutMs) : null;
-
-  return fetch(SCRIPT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(payload),
-    keepalive: true,
-    signal: controller ? controller.signal : undefined
-  })
-  .then(function(res) {
-    if (timer) clearTimeout(timer);
-    if (!res.ok) {
-      throw new Error("HTTP_" + res.status);
-    }
-    return res.text();
-  })
-  .then(function(text) {
-    var result = null;
-    try {
-      result = JSON.parse(text);
-    } catch (e) {
-      throw new Error("INVALID_JSON_RESPONSE");
-    }
-    if (!result || result.status !== "success") {
-      throw new Error((result && result.message) ? result.message : "บันทึกไม่สำเร็จจ้า");
-    }
-    return result;
-  })
-  .catch(function(err) {
-    if (timer) clearTimeout(timer);
-    throw err;
-  });
-}
-
-function sendOrderToKitchenFirebase(batchObj) {
-  if (typeof FIREBASE_DB_URL === "undefined" || FIREBASE_DB_URL.indexOf("http") !== 0) {
-    return Promise.resolve(true);
-  }
-  if (batchObj.firebaseSent) {
-    return Promise.resolve(true);
-  }
-  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  var timer = controller ? setTimeout(function() { controller.abort(); }, 15000) : null;
-
-  return fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(batchObj.batchId) + ".json", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      batchId: batchObj.batchId,
-      deviceId: batchObj.deviceId || getOrCreateDeviceId(),
-      orderDate: batchObj.orderDate || getTodayDateKey(),
-      createdAt: batchObj.createdAt || Date.now(),
-      time: batchObj.time || "",
-      customer: batchObj.customer,
-      telegramEnabled: (typeof batchObj.telegramEnabled === "boolean") ? batchObj.telegramEnabled : Boolean(adminConfig.telegramEnabled),
-      items: batchObj.items
-    }),
-    keepalive: true,
-    signal: controller ? controller.signal : undefined
-  }).then(function(res) {
-    if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error("firebase_put_failed_" + res.status);
-    updatePendingQueueItem(batchObj.batchId, function(item) {
-      item.firebaseSent = true;
-    });
-    return true;
-  }).catch(function(err) {
-    if (timer) clearTimeout(timer);
-    throw err;
-  });
-}
-
-function flushPendingOrders(forceRetryNow) {
-  if (isFlushingQueue) return;
-  var queue = getPendingQueue();
-  if (queue.length === 0) return;
-
-  if (!acquireQueueFlushLock()) {
-    scheduleNextQueueRetry();
-    return;
-  }
-
-  var now = Date.now();
-  var nextIndex = -1;
-  for (var i = 0; i < queue.length; i++) {
-    var nextRetryAt = Number(queue[i].nextRetryAt) || 0;
-    if (forceRetryNow || nextRetryAt <= now) {
-      nextIndex = i;
-      break;
-    }
-  }
-
-  if (nextIndex === -1) {
-    releaseQueueFlushLock();
-    scheduleNextQueueRetry();
-    return;
-  }
-
-  var currentBatch = queue[nextIndex];
-  isFlushingQueue = true;
-  updateBatchSyncStatus(currentBatch.batchId, "sending");
-  updatePendingQueueItem(currentBatch.batchId, function(item) {
-    item.lastAttemptAt = Date.now();
-  });
-
-  var firebasePromise = sendOrderToKitchenFirebase(currentBatch);
-  var scriptPromise = currentBatch.scriptSent
-    ? Promise.resolve(true)
-    : sendPayloadWithTimeout({
-        batchId: currentBatch.batchId,
-        deviceId: currentBatch.deviceId || getOrCreateDeviceId(),
-        orderDate: currentBatch.orderDate || getTodayDateKey(),
-        customer: currentBatch.customer,
-        telegramEnabled: (typeof currentBatch.telegramEnabled === "boolean") ? currentBatch.telegramEnabled : Boolean(adminConfig.telegramEnabled),
-        items: currentBatch.items
-      }, 25000).then(function() {
-        updatePendingQueueItem(currentBatch.batchId, function(item) {
-          item.scriptSent = true;
-        });
-        return true;
-      });
-
-  Promise.allSettled([firebasePromise, scriptPromise])
-    .then(function(results) {
-      var fbOk = results[0].status === "fulfilled";
-      var scriptOk = results[1].status === "fulfilled";
-
-      if (fbOk && scriptOk) {
-        var latestQueue = getPendingQueue().filter(function(b) {
-          return b.batchId !== currentBatch.batchId;
-        });
-        savePendingQueue(latestQueue);
-        updateBatchSyncStatus(currentBatch.batchId, "done");
-      } else {
-        updatePendingQueueItem(currentBatch.batchId, function(item) {
-          var nextAttempts = (item.attempts || 0) + 1;
-          var backoffMs = Math.min(300000, 5000 * Math.pow(2, Math.min(nextAttempts - 1, 6)));
-          item.attempts = nextAttempts;
-          item.lastAttemptAt = Date.now();
-          item.nextRetryAt = Date.now() + backoffMs;
-        });
-        updateBatchSyncStatus(currentBatch.batchId, "error");
-      }
-
-      isFlushingQueue = false;
-      releaseQueueFlushLock();
-
-      var remainingQueue = getPendingQueue();
-      if (remainingQueue.length > 0) {
-        var checkNow = Date.now();
-        var hasReadyOther = remainingQueue.some(function(b) {
-          return b.batchId !== currentBatch.batchId && (Number(b.nextRetryAt) || 0) <= checkNow;
-        });
-        if (hasReadyOther) {
-          flushPendingOrders(false);
-        } else {
-          scheduleNextQueueRetry();
-        }
-      }
-    })
-    .catch(function() {
-      isFlushingQueue = false;
-      releaseQueueFlushLock();
-      updateBatchSyncStatus(currentBatch.batchId, "error");
-      scheduleNextQueueRetry();
-    });
-}
-
-window.addEventListener("online", function() {
-  flushPendingOrders(true);
-});
-
-// ==================== ขั้นตอนยืนยันก่อนส่งเข้าครัวแบบกระชับ ====================
-function openConfirmOrderModal() {
-  hideAllInlineNotices();
-  if (getEffectiveShopClosed()) {
-    showThaiAlert((adminConfig.closedReason || "").trim() || DEFAULT_CLOSED_REASON);
-    return;
-  }
-
-  if (cartItems.length === 0) {
-    showInlineNotice('cartInlineNotice', 'กรุณาเพิ่มรายการอาหารลงตะกร้าก่อนส่งจ้า', 'cartBox');
-    return;
-  }
-
-  var customer = getFinalCustomerLabel();
-  if (!customer) {
-    if (isCartFocusMode) {
-      exitCartFocusView();
-    }
-    if (selectedMenuObj) {
-      deselectMenuToInitial(false, false);
-    }
-    var errMsg = adminConfig.hideCustomerInput
-      ? 'กรุณาพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า'
-      : 'กรุณาเลือกโต๊ะ หรือพิมพ์ชื่อผู้สั่งก่อนส่งออเดอร์จ้า';
-    showInlineNotice('customerInlineNotice', errMsg, 'customerSection');
-    return;
-  }
-
-  if (containsProfanity(customer)) {
-    customCustomerName = "";
-    var cInput = document.getElementById('customerNameInput');
-    if (cInput) cInput.value = "";
-    saveCustomerState();
-    updateCustomerUI();
-    if (isCartFocusMode) {
-      exitCartFocusView();
-    }
-    if (selectedMenuObj) {
-      deselectMenuToInitial(false, false);
-    }
-    showInlineNotice('customerInlineNotice', 'ไม่อนุญาตให้ใช้คำไม่สุภาพในชื่อผู้สั่งจ้า', 'customerSection');
-    return;
-  }
-
-  var reviewStep = document.getElementById('confirmReviewStep');
-  var successStep = document.getElementById('confirmSuccessStep');
-  if (reviewStep) reviewStep.style.display = 'block';
-  if (successStep) successStep.style.display = 'none';
-
-  var badgeEl = document.getElementById('confirmCustomerBadge');
-  if (badgeEl) badgeEl.style.display = 'none';
-
-  var summaryEl = document.getElementById('confirmSummaryText');
-  if (summaryEl) {
-    summaryEl.innerText = "ยืนยันส่งออเดอร์เข้าครัวเลยไหม?";
-  }
-
-  document.getElementById('confirmOrderModal').style.display = 'flex';
-}
-
-function closeConfirmOrderModal() {
-  document.getElementById('confirmOrderModal').style.display = 'none';
-  var reviewStep = document.getElementById('confirmReviewStep');
-  var successStep = document.getElementById('confirmSuccessStep');
-  if (reviewStep) reviewStep.style.display = 'block';
-  if (successStep) successStep.style.display = 'none';
-}
-
-function confirmAndSubmitOrder() {
-  if (isSubmittingOrder) return;
-  if (getEffectiveShopClosed() || cartItems.length === 0) return;
-  var customer = getFinalCustomerLabel();
-  if (!customer) return;
-
-  isSubmittingOrder = true;
-
-  var now = new Date();
-  var createdAtMs = now.getTime();
-  var timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0') + " น.";
-  var todayKey = getTodayDateKey();
-  var itemsToSend = cartItems.slice();
-  var sentTotalItems = getTotalItems(itemsToSend);
-  var batchId = "ord_" + createdAtMs + "_" + Math.floor(Math.random() * 10000);
-  var isTelegramOn = Boolean(adminConfig.telegramEnabled);
-  var deviceId = getOrCreateDeviceId();
-
-  // อย่าเขียนทับคิวเก่าถ้าอ่านข้อมูลไม่ได้
-  var queue = readPendingQueue();
-  if (queue === null) {
-    isSubmittingOrder = false;
-    closeConfirmOrderModal();
-    showThaiAlert("อ่านคิวออเดอร์เดิมไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาลองอีกครั้งหรือแจ้งพนักงานจ้า");
-    return;
-  }
-  queue.push({
-    batchId: batchId,
-    deviceId: deviceId,
-    orderDate: todayKey,
-    createdAt: createdAtMs,
-    time: timeStr,
-    customer: customer,
-    telegramEnabled: isTelegramOn,
-    items: itemsToSend,
-    firebaseSent: false,
-    scriptSent: false,
-    attempts: 0,
-    lastAttemptAt: 0,
-    nextRetryAt: 0
-  });
-  if (!savePendingQueue(queue)) {
-    isSubmittingOrder = false;
-    closeConfirmOrderModal();
-    showThaiAlert("บันทึกออเดอร์ในเครื่องไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาตรวจสอบพื้นที่ว่างหรือสิทธิ์จัดเก็บข้อมูล แล้วลองอีกครั้งจ้า");
-    return;
-  }
-
-  setTimeout(function() { isSubmittingOrder = false; }, 1200);
-
-  playOrderSentChime();
-
-  for (var i = 0; i < itemsToSend.length; i++) {
-    var displayTitle = itemsToSend[i].menuLabel || itemsToSend[i].menu;
-    var sig = itemsToSend[i].signature || (displayTitle + "||" + itemsToSend[i].note);
-    var unitWord = getItemUnitWord(itemsToSend[i]);
-
-    orderedItems.push({
-      batchId: batchId,
-      signature: sig,
-      syncStatus: "sending",
-      orderDate: todayKey,
-      customer: customer,
-      cat: itemsToSend[i].cat,
-      options: itemsToSend[i].options,
-      unitWord: unitWord,
-      menuLabel: displayTitle,
-      menu: displayTitle,
-      qty: itemsToSend[i].qty || 1,
-      note: itemsToSend[i].note,
-      time: timeStr
-    });
-  }
-
-  cartItems = [];
-  editingCartIndex = -1;
-  persistCart();
-  persistAllHistory();
-
-  resetFormInputs();
-  renderCart();
-
-  var reviewStep = document.getElementById('confirmReviewStep');
-  var successStep = document.getElementById('confirmSuccessStep');
-  var successMsg = document.getElementById('confirmSuccessMsg');
-  if (successMsg) {
-    successMsg.innerText = "ส่งออเดอร์ " + sentTotalItems + " รายการ เข้าครัวแล้วจ้า";
-  }
-  if (reviewStep) reviewStep.style.display = 'none';
-  if (successStep) successStep.style.display = 'block';
-
-  flushPendingOrders(true);
-}
-
-// ==================== ล็อกพื้นหลังอัตโนมัติเมื่อเปิดป๊อปอัป (กันเลื่อนทะลุบน iOS/iPadOS) ====================
-var lockedScrollY = 0;
-
-function syncBodyScrollLock() {
-  var modalIds = ['thaiModal', 'confirmOrderModal', 'adminLoginModal', 'adminPanelModal'];
-  var hasOpenModal = false;
-
-  for (var i = 0; i < modalIds.length; i++) {
-    var el = document.getElementById(modalIds[i]);
-    if (el && el.style.display === 'flex') {
-      hasOpenModal = true;
-      break;
-    }
-  }
-
-  if (hasOpenModal) {
-    if (!document.body.classList.contains('modal-open')) {
-      lockedScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-      document.body.style.top = '-' + lockedScrollY + 'px';
-      document.body.classList.add('modal-open');
-    }
-  } else {
-    if (document.body.classList.contains('modal-open')) {
-      document.body.classList.remove('modal-open');
-      document.body.style.top = '';
-      window.scrollTo(0, lockedScrollY);
-    }
-  }
-}
-
-['thaiModal', 'confirmOrderModal', 'adminLoginModal', 'adminPanelModal'].forEach(function(id) {
-  var target = document.getElementById(id);
-  if (!target || typeof MutationObserver === 'undefined') return;
-  var observer = new MutationObserver(syncBodyScrollLock);
-  observer.observe(target, { attributes: true, attributeFilter: ['style'] });
-});
-
-// ปิดเมนูคลิกขวา / เมนูกดค้างของเบราว์เซอร์ Android ทั้งหน้าจอ (ยกเว้นช่องกรอกข้อความ)
-document.addEventListener("contextmenu", function(ev) {
-  if (ev && ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) {
-    return;
-  }
-  ev.preventDefault();
-}, { passive: false });
+      var ingChk = document.querySelector('input[name="ingredientChoice"][value="' + opts.ingredientIds
