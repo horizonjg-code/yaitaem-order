@@ -2517,3 +2517,25 @@ input[type="text"].note-compact::placeholder {
   text-align: center;
   word-break: break-all;
 }
+
+/* ==================== โหมดซ่อนเฉพาะรูปภาพเมนูอาหาร ==================== */
+body.hide-menu-images .menu-thumb,
+body.hide-menu-images #selectedPreviewThumb,
+body.hide-menu-images .cart-item-thumb {
+  display: none !important;
+}
+
+body.hide-menu-images .menu-card {
+  justify-content: center;
+  min-height: 62px;
+  padding-top: 18px;
+}
+
+body.hide-menu-images .menu-card-name {
+  min-height: auto;
+  padding: 6px 8px 10px 8px;
+}
+
+body.hide-menu-images .selected-preview-header {
+  gap: 0;
+}
