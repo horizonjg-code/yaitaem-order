@@ -4890,20 +4890,28 @@ function renderCart() {
   renderCartSentHistory();
 }
 
-function getPendingQueue() {
+function readPendingQueue() {
   try {
     var raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-    var parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (raw === null) return [];
+    var parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
   } catch (e) {
-    return [];
+    return null;
   }
+}
+
+function getPendingQueue() {
+  return readPendingQueue() || [];
 }
 
 function savePendingQueue(queue) {
   try {
     localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function updatePendingQueueItem(batchId, patchFn) {
@@ -5243,9 +5251,6 @@ function confirmAndSubmitOrder() {
   if (!customer) return;
 
   isSubmittingOrder = true;
-  setTimeout(function() { isSubmittingOrder = false; }, 1200);
-
-  playOrderSentChime();
 
   var now = new Date();
   var createdAtMs = now.getTime();
@@ -5256,6 +5261,40 @@ function confirmAndSubmitOrder() {
   var batchId = "ord_" + createdAtMs + "_" + Math.floor(Math.random() * 10000);
   var isTelegramOn = Boolean(adminConfig.telegramEnabled);
   var deviceId = getOrCreateDeviceId();
+
+  // อย่าเขียนทับคิวเก่าถ้าอ่านข้อมูลไม่ได้
+  var queue = readPendingQueue();
+  if (queue === null) {
+    isSubmittingOrder = false;
+    closeConfirmOrderModal();
+    showThaiAlert("อ่านคิวออเดอร์เดิมไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาลองอีกครั้งหรือแจ้งพนักงานจ้า");
+    return;
+  }
+  queue.push({
+    batchId: batchId,
+    deviceId: deviceId,
+    orderDate: todayKey,
+    createdAt: createdAtMs,
+    time: timeStr,
+    customer: customer,
+    telegramEnabled: isTelegramOn,
+    items: itemsToSend,
+    firebaseSent: false,
+    scriptSent: false,
+    attempts: 0,
+    lastAttemptAt: 0,
+    nextRetryAt: 0
+  });
+  if (!savePendingQueue(queue)) {
+    isSubmittingOrder = false;
+    closeConfirmOrderModal();
+    showThaiAlert("บันทึกออเดอร์ในเครื่องไม่ได้ จึงยังไม่ได้ส่งออเดอร์นี้ รายการยังอยู่ในตะกร้า กรุณาตรวจสอบพื้นที่ว่างหรือสิทธิ์จัดเก็บข้อมูล แล้วลองอีกครั้งจ้า");
+    return;
+  }
+
+  setTimeout(function() { isSubmittingOrder = false; }, 1200);
+
+  playOrderSentChime();
 
   for (var i = 0; i < itemsToSend.length; i++) {
     var displayTitle = itemsToSend[i].menuLabel || itemsToSend[i].menu;
@@ -5296,24 +5335,6 @@ function confirmAndSubmitOrder() {
       });
     }
   }
-
-  var queue = getPendingQueue();
-  queue.push({
-    batchId: batchId,
-    deviceId: deviceId,
-    orderDate: todayKey,
-    createdAt: createdAtMs,
-    time: timeStr,
-    customer: customer,
-    telegramEnabled: isTelegramOn,
-    items: itemsToSend,
-    firebaseSent: false,
-    scriptSent: false,
-    attempts: 0,
-    lastAttemptAt: 0,
-    nextRetryAt: 0
-  });
-  savePendingQueue(queue);
 
   cartItems = [];
   editingCartIndex = -1;
