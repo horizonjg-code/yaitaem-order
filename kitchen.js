@@ -1214,7 +1214,7 @@ function setupPullToRefresh() {
     if (ptrTopAnchorY === null) return;
     var dy = curY - ptrTopAnchorY;
 
-    if (scrollTop <= 2 && dy > 6) {
+    if (scrollTop <= 2 && dy > 18) {
       if (ev.cancelable) {
         ev.preventDefault();
       }
@@ -1223,7 +1223,7 @@ function setupPullToRefresh() {
       cancelRevertDishHold(false);
       showBottomDockNow();
 
-      var rawPull = dy - 6;
+      var rawPull = dy - 18;
       var progress = Math.min(1, rawPull / PTR_TRIGGER_PULL_PX);
       var elasticHeight = Math.round(progress * 58 + Math.max(0, rawPull - PTR_TRIGGER_PULL_PX) * 0.22);
       elasticHeight = Math.min(76, elasticHeight);
