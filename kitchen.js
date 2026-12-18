@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 17, 17, 24, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 19, 0, 50, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -158,6 +158,8 @@ var THAI_COMPOUND_WORDS_RAW = [
   "เส้นหมี่ขาว",
   "บะหมี่หยก",
   "เส้นบะหมี่",
+  "เส้นมาม่า",
+  "เส้นวุ้นเส้น",
   "ต้มเลือดหมู",
   "เส้นใหญ่",
   "เส้นเล็ก",
@@ -198,6 +200,10 @@ var THAI_COMPOUND_WORDS_RAW = [
   "สุกี้",
   "คะน้า",
   // เนื้อสัตว์และวัตถุดิบ
+  "ไข่ดาวไม่สุก",
+  "ไข่ดาวสุก",
+  "ไข่ดาวกรอบ",
+  "ไข่ดาวเยิ้ม",
   "ไข่เยี่ยวม้า",
   "ลูกชิ้นหมู",
   "ลูกชิ้นปลา",
@@ -237,6 +243,7 @@ var THAI_COMPOUND_WORDS_RAW = [
   "ไม่ใส่ผัก",
   "เพิ่มข้าว",
   "เพิ่มเส้น",
+  "เผ็ดปกติ",
   "เผ็ดน้อย",
   "เผ็ดกลาง",
   "เผ็ดมาก",
@@ -279,14 +286,17 @@ function formatThaiDishTitle(rawTitle) {
   var text = String(rawTitle || "");
   if (!text) return "";
 
-  var parts = text.split(/(\s+)/);
+  // ผูกเครื่องหมาย + ติดกับคำถัดไปเสมอด้วย non-breaking space (\u00A0)
+  text = text.replace(/\s*\+\s*/g, " +\u00A0").trim();
+
+  var parts = text.split(/( +)/);
   var htmlPieces = [];
 
   for (var i = 0; i < parts.length; i++) {
     var token = parts[i];
     if (!token) continue;
 
-    if (/^\s+$/.test(token)) {
+    if (/^ +$/.test(token)) {
       htmlPieces.push(" ");
       continue;
     }
@@ -302,7 +312,13 @@ function formatThaiDishTitle(rawTitle) {
         builtToken.push(escapeHtml(st));
       }
     }
-    htmlPieces.push(builtToken.join("<wbr>"));
+
+    // ถ้าขึ้นต้นด้วย +\u00A0 ให้ห่อทั้งก้อนไว้ด้วย thai-word-chunk กันถูกตัดบรรทัดแยก
+    if (token.indexOf("+\u00A0") === 0) {
+      htmlPieces.push('<span class="thai-word-chunk">' + builtToken.join("") + '</span>');
+    } else {
+      htmlPieces.push(builtToken.join("<wbr>"));
+    }
   }
 
   return htmlPieces.join("");
@@ -1337,7 +1353,6 @@ function setKitchenFontScale(scaleVal) {
   applyKitchenFontScale(kitchenFontScale);
   updateFontScaleUI();
 }
-
 // ==================== จัดการเปิดจอค้างไว้ ====================
 function updateKeepAwakeUI() {
   var btns = document.querySelectorAll("#keepAwakeOptions .btn-awake-opt");
