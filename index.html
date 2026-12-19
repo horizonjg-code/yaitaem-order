@@ -260,7 +260,7 @@
       <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="deselectMenuToInitial(true, false)">ยกเลิกการแก้ไข</button>
     </div>
 
-    <!-- ตะกร้าสินค้า (มินิมอล + ประวัติที่ส่งสำเร็จแล้วในหน้าเดียวกัน) -->
+    <!-- ตะกร้าสินค้า (มินิมอล + ประวัติรายการที่ส่งในหน้าเดียวกัน) -->
     <div id="cartBox" class="cart-box" style="display: none;">
       <div class="cart-title">
         <span>รายการ (<span id="cartCount">0</span>)</span>
@@ -272,9 +272,9 @@
       <div id="cartInlineNotice" class="inline-notice" style="margin-bottom: 6px;"></div>
       <button type="button" id="submitBtn" class="btn-submit" onclick="openConfirmOrderModal()" style="display: none;">ส่งออเดอร์เข้าครัว</button>
 
-      <!-- ประวัติที่ส่งสำเร็จแล้วในหน้าตะกร้า -->
+      <!-- ประวัติรายการที่ส่งในหน้าตะกร้า -->
       <div id="cartSentHistorySection" class="cart-sent-history" style="display: none;">
-        <div class="cart-sent-title">ส่งสำเร็จแล้ว</div>
+        <div class="cart-sent-title">ประวัติรายการที่ส่ง</div>
         <div id="cartSentHistoryList"></div>
       </div>
     </div>
@@ -551,6 +551,6 @@
   </div>
 
   <script src="menu-data.js?v=110"></script>
-  <script src="app.js?v=110"></script>
+  <script src="app.js?v=112"></script>
 </body>
 </html>
