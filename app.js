@@ -803,14 +803,14 @@ function getItemUnitWord(item) {
 
   if (orderType === "กลับบ้าน") {
     if (packType === "สั่งเป็นกับข้าว") return "ถุง";
-    if (menuId === "radna" || menuId === "rice") return "ถุง";
+    if (menuId === "radna" || menuId === "rice" || menuId === "khaotom") return "ถุง";
     if (cat === "noodle") return "ถุง";
     return "กล่อง";
   }
 
   if (item.unitWord) return item.unitWord;
 
-  if (cat === "noodle" && menuId !== "rice") {
+  if ((cat === "noodle" && menuId !== "rice") || menuId === "khaotom") {
     return "ชาม";
   }
   return "จาน";
@@ -825,15 +825,15 @@ function getMenuFormUnitWord(menuObj) {
 
   if (orderType === "กลับบ้าน") {
     if (packType === "สั่งเป็นกับข้าว") return "ถุง";
-    if (menuObj.id === "radna" || menuObj.id === "rice") return "ถุง";
+    if (menuObj.id === "radna" || menuObj.id === "rice" || menuObj.id === "khaotom") return "ถุง";
     if (menuObj.cat === "noodle") return "ถุง";
     return "กล่อง";
   }
   if (orderType === "ทานที่ร้าน") {
-    if (menuObj.cat === "noodle" && menuObj.id !== "rice") return "ชาม";
+    if ((menuObj.cat === "noodle" && menuObj.id !== "rice") || menuObj.id === "khaotom") return "ชาม";
     return "จาน";
   }
-  return (menuObj.cat === "noodle" && menuObj.id !== "rice") ? "ชาม" : "จาน";
+  return ((menuObj.cat === "noodle" && menuObj.id !== "rice") || menuObj.id === "khaotom") ? "ชาม" : "จาน";
 }
 
 function updateFormQtyUnitLabel() {
