@@ -4295,8 +4295,6 @@ function openMenuCustomization(targetObj, isEditMode) {
     var defaultOrderType = "";
     if (qrScanMode === "table") {
       defaultOrderType = "ทานที่ร้าน";
-    } else if (adminConfig.hideCustomerInput) {
-      defaultOrderType = "กลับบ้าน";
     }
     if (defaultOrderType) {
       var autoRadio = document.querySelector('input[name="orderType"][value="' + defaultOrderType + '"]');
