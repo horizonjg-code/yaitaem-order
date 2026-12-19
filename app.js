@@ -3319,7 +3319,27 @@ function loadPersistedCart() {
   } catch (e) {}
 }
 
+function getHistoryCutoffDateKey(daysToKeep) {
+  var todayParts = getTodayDateKey().split("-");
+  var d = new Date(Date.UTC(
+    parseInt(todayParts[0], 10),
+    parseInt(todayParts[1], 10) - 1,
+    parseInt(todayParts[2], 10)
+  ));
+  // เก็บ 7 วัน (วันนี้ + ย้อนหลัง 6 วัน)
+  d.setUTCDate(d.getUTCDate() - Math.max(0, daysToKeep - 1));
+  var y = d.getUTCFullYear();
+  var m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  var day = String(d.getUTCDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
 function persistAllHistory() {
+  var cutoffDate = getHistoryCutoffDateKey(7);
+  var today = getTodayDateKey();
+  orderedItems = orderedItems.filter(function(item) {
+    return (item.orderDate || today) >= cutoffDate;
+  });
   try {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify({
       items: orderedItems
@@ -3329,22 +3349,31 @@ function persistAllHistory() {
 
 function loadAllHistory() {
   var today = getTodayDateKey();
+  var cutoffDate = getHistoryCutoffDateKey(7);
   try {
     var raw = localStorage.getItem(HISTORY_STORAGE_KEY);
     if (!raw) return;
     var parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.items)) {
       var fallbackDate = parsed.date || today;
+      var filtered = [];
       for (var i = 0; i < parsed.items.length; i++) {
-        if (!parsed.items[i].orderDate) {
-          parsed.items[i].orderDate = fallbackDate;
+        var it = parsed.items[i];
+        if (!it.orderDate) {
+          it.orderDate = fallbackDate;
+        }
+        if (it.orderDate >= cutoffDate) {
+          filtered.push(it);
         }
       }
-      orderedItems = parsed.items;
+      var removedOld = filtered.length !== parsed.items.length;
+      orderedItems = filtered;
+      if (removedOld) {
+        persistAllHistory();
+      }
     }
   } catch (e) {}
 }
-
 function showThaiAlert(message, onClose) {
   document.getElementById('thaiModalMsg').innerText = message;
   modalCallback = onClose || null;
@@ -4813,17 +4842,91 @@ function resolveCartItemImage(item) {
   return targetObj ? targetObj.defaultImg : "";
 }
 
+var expandedHistoryDates = {};
+
+function formatThaiHistoryDate(dateKey) {
+  var parts = String(dateKey || "").split("-");
+  if (parts.length !== 3) return dateKey;
+  var y = parseInt(parts[0], 10);
+  var m = parseInt(parts[1], 10);
+  var d = parseInt(parts[2], 10);
+  var thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12) return dateKey;
+  return d + " " + thaiMonths[m - 1] + " " + (y + 543);
+}
+
+function toggleHistoryDateGroup(dateKey) {
+  expandedHistoryDates[dateKey] = !expandedHistoryDates[dateKey];
+  renderCartSentHistory();
+}
+
+function buildCartSentItemNode(it, indexNum) {
+  var qtyNum = it.qty || 1;
+  var unitWord = getItemUnitWord(it);
+  var fullTitle = String(it.menuLabel || it.menu || "");
+
+  var dishPart = fullTitle;
+  var suffixPart = "";
+  var splitIdx = fullTitle.lastIndexOf(" · ");
+  if (splitIdx !== -1) {
+    dishPart = fullTitle.substring(0, splitIdx).trim();
+    suffixPart = fullTitle.substring(splitIdx + 3).trim();
+  }
+
+  var rightTopText = suffixPart
+    ? ("· " + escapeHtml(suffixPart) + " " + qtyNum + " " + escapeHtml(unitWord))
+    : ("· " + qtyNum + " " + escapeHtml(unitWord));
+
+  var safeBatchId = escapeHtml(it.batchId || "");
+  var statusBadge = it.syncStatus === "error"
+    ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + safeBatchId + "\")'>ส่งไม่สำเร็จ (แตะลองใหม่)</span>"
+    : (it.syncStatus === "sending"
+      ? "<span class='sync-status sending'>กำลังส่ง...</span>"
+      : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>");
+
+  var custText = it.customer || "";
+  var timeText = it.time || "";
+  var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
+  var hasNote = it.note && String(it.note).trim() !== "" && String(it.note).trim() !== "-";
+  var noteHTML = hasNote ? "<div class='cart-sent-note-line'>หมายเหตุ: " + escapeHtml(it.note) + "</div>" : "";
+
+  var row = document.createElement('div');
+  row.className = 'cart-sent-item';
+  row.innerHTML =
+    "<div class='cart-sent-top-row'>" +
+      "<div class='cart-sent-dish-text'>" + indexNum + ". " + escapeHtml(dishPart) + "</div>" +
+      "<div class='cart-sent-type-right'>" + rightTopText + "</div>" +
+    "</div>" +
+    "<div class='cart-sent-meta-row'>" +
+      "<span class='cart-sent-cust-time'>" + escapeHtml(custAndTime) + "</span>" +
+      statusBadge +
+    "</div>" +
+    noteHTML;
+  return row;
+}
+
 function renderCartSentHistory() {
   var secEl = document.getElementById('cartSentHistorySection');
   var listEl = document.getElementById('cartSentHistoryList');
   if (!secEl || !listEl) return;
 
   var todayKey = getTodayDateKey();
-  var todaySent = orderedItems.filter(function(it) {
-    return (it.orderDate || todayKey) === todayKey;
+  var cutoffDate = getHistoryCutoffDateKey(7);
+  var groupedByDate = {};
+
+  for (var i = 0; i < orderedItems.length; i++) {
+    var it = orderedItems[i];
+    var dKey = it.orderDate || todayKey;
+    if (dKey < cutoffDate) continue;
+    if (!groupedByDate[dKey]) groupedByDate[dKey] = [];
+    groupedByDate[dKey].push(it);
+  }
+
+  var dateKeys = Object.keys(groupedByDate).sort(function(a, b) {
+    return b.localeCompare(a);
   });
 
-  if (todaySent.length === 0) {
+  if (dateKeys.length === 0) {
     secEl.style.display = 'none';
     listEl.innerHTML = '';
     return;
@@ -4831,50 +4934,44 @@ function renderCartSentHistory() {
 
   secEl.style.display = 'block';
   listEl.innerHTML = '';
-  for (var i = 0; i < todaySent.length; i++) {
-    var it = todaySent[i];
-    var qtyNum = it.qty || 1;
-    var unitWord = getItemUnitWord(it);
-    var fullTitle = String(it.menuLabel || it.menu || "");
 
-    var dishPart = fullTitle;
-    var suffixPart = "";
-    var splitIdx = fullTitle.lastIndexOf(" · ");
-    if (splitIdx !== -1) {
-      dishPart = fullTitle.substring(0, splitIdx).trim();
-      suffixPart = fullTitle.substring(splitIdx + 3).trim();
+  for (var d = 0; d < dateKeys.length; d++) {
+    var key = dateKeys[d];
+    var itemsForDay = groupedByDate[key];
+    var isToday = (key === todayKey);
+
+    if (isToday) {
+      for (var t = 0; t < itemsForDay.length; t++) {
+        listEl.appendChild(buildCartSentItemNode(itemsForDay[t], t + 1));
+      }
+    } else {
+      var isExpanded = Boolean(expandedHistoryDates[key]);
+      var wrap = document.createElement('div');
+      wrap.className = 'cart-history-day-group';
+
+      var headerBtn = document.createElement('button');
+      headerBtn.type = 'button';
+      headerBtn.className = 'cart-history-day-toggle' + (isExpanded ? ' is-open' : '');
+      headerBtn.setAttribute('data-date', key);
+      headerBtn.onclick = (function(targetKey) {
+        return function() { toggleHistoryDateGroup(targetKey); };
+      })(key);
+      headerBtn.innerHTML =
+        "<span>" + escapeHtml(formatThaiHistoryDate(key)) + " (" + itemsForDay.length + " รายการ)</span>" +
+        "<span class='cart-history-day-arrow'>" + (isExpanded ? "▲" : "▼") + "</span>";
+      wrap.appendChild(headerBtn);
+
+      if (isExpanded) {
+        var body = document.createElement('div');
+        body.className = 'cart-history-day-body';
+        for (var p = 0; p < itemsForDay.length; p++) {
+          body.appendChild(buildCartSentItemNode(itemsForDay[p], p + 1));
+        }
+        wrap.appendChild(body);
+      }
+
+      listEl.appendChild(wrap);
     }
-
-    var rightTopText = suffixPart
-      ? ("· " + escapeHtml(suffixPart) + " " + qtyNum + " " + escapeHtml(unitWord))
-      : ("· " + qtyNum + " " + escapeHtml(unitWord));
-
-    var safeBatchId = escapeHtml(it.batchId || "");
-    var statusBadge = it.syncStatus === "error"
-      ? "<span class='sync-status error' onclick='retryFailedBatch(\"" + safeBatchId + "\")'>ส่งไม่สำเร็จ (แตะลองใหม่)</span>"
-      : (it.syncStatus === "sending"
-        ? "<span class='sync-status sending'>กำลังส่ง...</span>"
-        : "<span class='sync-status done'>ส่งสำเร็จแล้ว</span>");
-
-    var custText = it.customer || "";
-    var timeText = it.time || "";
-    var custAndTime = (custText && timeText) ? (custText + " · " + timeText) : (custText || timeText);
-    var hasNote = it.note && String(it.note).trim() !== "" && String(it.note).trim() !== "-";
-    var noteHTML = hasNote ? "<div class='cart-sent-note-line'>หมายเหตุ: " + escapeHtml(it.note) + "</div>" : "";
-
-    var row = document.createElement('div');
-    row.className = 'cart-sent-item';
-    row.innerHTML =
-      "<div class='cart-sent-top-row'>" +
-        "<div class='cart-sent-dish-text'>" + (i + 1) + ". " + escapeHtml(dishPart) + "</div>" +
-        "<div class='cart-sent-type-right'>" + rightTopText + "</div>" +
-      "</div>" +
-      "<div class='cart-sent-meta-row'>" +
-        "<span class='cart-sent-cust-time'>" + escapeHtml(custAndTime) + "</span>" +
-        statusBadge +
-      "</div>" +
-      noteHTML;
-    listEl.appendChild(row);
   }
 }
 
