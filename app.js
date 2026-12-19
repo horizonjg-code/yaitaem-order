@@ -5079,6 +5079,12 @@ function updateBatchSyncStatus(batchId, status) {
 }
 
 function retryFailedBatch(batchId) {
+  var q = getPendingQueue();
+  var found = q.some(function(item) { return item.batchId === batchId; });
+  if (!found) {
+    showThaiAlert("ไม่พบข้อมูลออเดอร์นี้ในคิวสำหรับส่งซ้ำแล้วครับ");
+    return;
+  }
   updatePendingQueueItem(batchId, function(item) {
     item.nextRetryAt = 0;
   });
@@ -5094,7 +5100,6 @@ function sendPayloadWithTimeout(payload, timeoutMs) {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload),
-    keepalive: true,
     signal: controller ? controller.signal : undefined
   })
   .then(function(res) {
@@ -5222,6 +5227,11 @@ function flushPendingOrders(forceRetryNow) {
         savePendingQueue(latestQueue);
         updateBatchSyncStatus(currentBatch.batchId, "done");
       } else {
+        var debugMsg = "";
+        if (!fbOk) debugMsg += "จอครัว(Firebase): " + (results[0].reason ? results[0].reason.message : "fail") + "\n";
+        if (!scriptOk) debugMsg += "ชีต(Script): " + (results[1].reason ? results[1].reason.message : "fail");
+        if (debugMsg) showThaiAlert(debugMsg);
+
         updatePendingQueueItem(currentBatch.batchId, function(item) {
           var nextAttempts = (item.attempts || 0) + 1;
           var backoffMs = Math.min(300000, 5000 * Math.pow(2, Math.min(nextAttempts - 1, 6)));
