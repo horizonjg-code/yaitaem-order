@@ -5206,7 +5206,7 @@ function flushPendingOrders(forceRetryNow) {
         customer: currentBatch.customer,
         telegramEnabled: (typeof currentBatch.telegramEnabled === "boolean") ? currentBatch.telegramEnabled : Boolean(adminConfig.telegramEnabled),
         items: currentBatch.items
-      }, 25000).then(function() {
+      }, 60000).then(function() {
         updatePendingQueueItem(currentBatch.batchId, function(item) {
           item.scriptSent = true;
         });
