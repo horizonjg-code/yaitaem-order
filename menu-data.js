@@ -16,8 +16,8 @@ var KITCHEN_SCREEN_URL = "./kitchen.html";
 var PROMO_BANNERS = [
   { src: "images/promo-banner-1.jpeg", targetMenu: "" },
   { src: "images/promo-banner-2.jpeg", targetMenu: "ก๋วยเตี๋ยวไก่ฉีกมะระ" },
-  { src: "images/promo-banner-3.jpeg", targetMenu: "ผัดไทย" }
-  { src: "images/promo-banner-4.jpeg", targetMenu: "" },
+  { src: "images/promo-banner-3.jpeg", targetMenu: "ผัดไทย" },
+  { src: "images/promo-banner-4.jpeg", targetMenu: "" }
 ];
 
 var QUEUE_STORAGE_KEY = "yaytaem_pending_orders_v1";
