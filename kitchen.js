@@ -191,6 +191,7 @@ var THAI_COMPOUND_WORDS_RAW = [
   "ผัดขี้เมา",
   "ข้าวผัด",
   "ข้าวเปล่า",
+  "ข้าวต้ม",
   "ผัดไทย",
   "ราดหน้า",
   "กะเพรา",
@@ -2274,7 +2275,8 @@ var RICE_ZONE_MENU_IDS = {
   "padseeew": true,
   "radna": true,
   "padthai": true,
-  "suki": true
+  "suki": true,
+  "khaotom": true
 };
 
 function detectDishCategory(item) {
@@ -2292,7 +2294,7 @@ function detectDishCategory(item) {
   }
 
   var title = (item.menuLabel || item.menu || item.baseMenu || "").toLowerCase();
-  if (/ราดหน้า|ผัดซีอิ๊ว|ผัดไทย|สุกี้/.test(title)) {
+  if (/ราดหน้า|ผัดซีอิ๊ว|ผัดไทย|สุกี้|ข้าวต้ม/.test(title)) {
     return "rice";
   }
   if (/ก๋วยเตี๋ยว|เกี๊ยว|เกาเหลา|ต้มเลือดหมู|บะหมี่แห้งหมูกรอบ|ข้าวเปล่า/.test(title)) {
@@ -2615,6 +2617,9 @@ function getDisplayUnitWord(item) {
 
   if (orderType === "กลับบ้าน") {
     if (menuId === "radna" || rawTitle.indexOf("ราดหน้า") === 0) {
+      return "ถุง";
+    }
+    if (menuId === "khaotom" || rawTitle.indexOf("ข้าวต้ม") === 0) {
       return "ถุง";
     }
     if (menuId === "rice" || menuId === "plainrice" || menuId === "steamedrice" || /ข้าวเปล่า/.test(rawTitle)) {
