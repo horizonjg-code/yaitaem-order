@@ -555,7 +555,8 @@ var MENU_LIST = [
       { id: "kai", label: "ไก่", img: "images/khaotom-kai.jpeg" },
       { id: "kung", label: "กุ้ง", group: "seafood", img: "images/khaotom-kung.jpeg" },
       { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/khaotom-muk.jpeg" },
-      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/khaotom-talay.jpeg" }
+      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/khaotom-talay.jpeg" },
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moosap", "kung", "muk"], img: "images/khaotom-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวต้มทะเล", img: "images/khaotom-talay.jpeg" }
