@@ -5225,10 +5225,6 @@ function flushPendingOrders(forceRetryNow) {
         savePendingQueue(latestQueue);
         updateBatchSyncStatus(currentBatch.batchId, "done");
       } else {
-        var debugMsg = "";
-        if (!fbOk) debugMsg += "จอครัว(Firebase): " + (results[0].reason ? results[0].reason.message : "fail") + "\n";
-        if (!scriptOk) debugMsg += "ชีต(Script): " + (results[1].reason ? results[1].reason.message : "fail");
-        if (debugMsg) showThaiAlert(debugMsg);
 
         updatePendingQueueItem(currentBatch.batchId, function(item) {
           var nextAttempts = (item.attempts || 0) + 1;
