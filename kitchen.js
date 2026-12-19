@@ -255,7 +255,10 @@ var THAI_COMPOUND_WORDS_RAW = [
   "ทานที่ร้าน",
   "กลับบ้าน",
   "กับข้าว",
-  "ราดข้าว"
+  "ราดข้าว",
+  "ไม่ใส่ถั่วฝักยาว",
+  "ใส่ถั่วฝักยาว",
+  "ถั่วฝักยาว",
 ];
 
 var THAI_COMPOUND_WORDS_SORTED = (function(list) {
