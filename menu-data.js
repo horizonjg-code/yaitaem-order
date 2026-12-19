@@ -373,6 +373,34 @@ var MENU_LIST = [
       { ids: ["moo", "muk"], label: "{BASE}รวมมิตร", img: "images/suki-dry-ruammit.jpeg" }
     ]
   },
+  {
+    id: "khaotom",
+    name: "ข้าวต้ม",
+    cat: "rice",
+    cook: "cook2",
+    isKaprao: false,
+    hasNoodle: false,
+    canAsDish: false,
+    toppingType: "none",
+    condimentType: "noodle_only",
+    spicy: false,
+    hasSize: true,
+    maxMix: 2,
+    ingredientTitle: "เลือกวัตถุดิบ",
+    namePattern: "prefix",
+    imgPrefix: "khaotom",
+    defaultImg: "images/khaotom-moosap.jpeg",
+    ingredients: [
+      { id: "moosap", label: "หมูสับ", img: "images/khaotom-moosap.jpeg" },
+      { id: "kai", label: "ไก่", img: "images/khaotom-kai.jpeg" },
+      { id: "kung", label: "กุ้ง", group: "seafood", img: "images/khaotom-kung.jpeg" },
+      { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/khaotom-muk.jpeg" },
+      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/khaotom-talay.jpeg" }
+    ],
+    specialCombos: [
+      { ids: ["kung", "muk"], label: "ข้าวต้มทะเล", img: "images/khaotom-talay.jpeg" }
+    ]
+  },
 
   // ================= หมวดก๋วยเตี๋ยว (แม่ครัว 1) =================
   {
