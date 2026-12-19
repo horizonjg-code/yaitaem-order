@@ -69,16 +69,15 @@ messaging.onBackgroundMessage(function(payload) {
 
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
     var hasKitchenClient = false;
-    var hasActiveForegroundPage = false;
+    var isTrulyFocused = false;
 
     for (var i = 0; i < clientList.length; i++) {
       var client = clientList[i];
       if (!client.url || client.url.indexOf("kitchen.html") === -1) continue;
       hasKitchenClient = true;
 
-      var isFocusedOrVisible = (client.visibilityState === "visible") || Boolean(client.focused);
-      if (isFocusedOrVisible) {
-        hasActiveForegroundPage = true;
+      if (Boolean(client.focused)) {
+        isTrulyFocused = true;
         client.postMessage({
           type: "PLAY_KITCHEN_CHIME",
           batchId: batchId,
@@ -93,8 +92,8 @@ messaging.onBackgroundMessage(function(payload) {
       lastKnownAppState.isSpeakingOrChiming = false;
     }
 
-    // ถ้าหน้าจอครัวเปิดค้างอยู่จริงในขณะนี้ ให้หน้าหลักจัดการเสียงและรายการเอง ไม่เด้งแบนเนอร์ซ้อน
-    if (hasActiveForegroundPage) {
+    // ข้ามแบนเนอร์เฉพาะตอนที่หน้าจอครัวถูกเปิดโฟกัสอยู่จริง ๆ เท่านั้น
+    if (isTrulyFocused) {
       return Promise.resolve();
     }
 
@@ -102,8 +101,8 @@ messaging.onBackgroundMessage(function(payload) {
 
     return self.registration.showNotification(title, {
       body: body,
-      icon: "./images/kitchen-icon.png",
-      badge: "./images/kitchen-icon.png",
+      icon: "./images/kitchen-icon-192.png",
+      badge: "./images/kitchen-icon-192.png",
       tag: notifTag,
       renotify: true,
       requireInteraction: true,
