@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 17, 13, 51, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 20, 14, 55, 0));
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkvyDA_DmR77QLnwnXOC7-gEKd02AUkTiyqyTHqf3v7lS-rwPawmgYTsE-WQ8h77ygVQ/exec";
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var KITCHEN_SCREEN_URL = "./kitchen.html";
@@ -33,7 +33,7 @@ var DEFAULT_CLOSED_REASON = "ขออภัยในความไม่สะ
 var MASTER_INGREDIENTS = [
   { key: "moo", label: "หมูชิ้น", ingIds: ["moo"] },
   { key: "moosap", label: "หมูสับ", ingIds: ["moosap"] },
-  { key: "mookrob", label: "หมูกรอบ", ingIds: ["mookrob"], menuIds: ["noodle-dry-mookrob"] },
+  { key: "mookrob", label: "หมูกรอบ", ingIds: ["mookrob"] },
   { key: "tab", label: "ตับ", ingIds: ["tab"] },
   { key: "kai", label: "ไก่", ingIds: ["kai"] },
   { key: "kaicheek", label: "ไก่ฉีก", isKaicheekToggle: true },
@@ -388,7 +388,7 @@ var MENU_LIST = [
   },
   {
     id: "noodle-tomyum",
-    name: "ก๋วยเตี๋ยวต้มยำหมู",
+    name: "ก๋วยเตี๋ยวต้มยำ",
     cat: "noodle",
     cook: "cook1",
     isKaprao: false,
@@ -397,10 +397,18 @@ var MENU_LIST = [
     canAsDish: false,
     toppingType: "none",
     condimentType: "noodle_only",
-    spicy: true,
+    spicy: false,
     hasSize: true,
-    maxMix: 0,
-    defaultImg: "images/noodle-tomyum-moo.jpeg"
+    maxMix: 1,
+    ingredientTitle: "เลือกประเภท",
+    namePattern: "full_label",
+    defaultImg: "images/noodle-tomyum-moo.jpeg",
+    ingredients: [
+      { id: "normal", label: "ปกติ", fullLabel: "ก๋วยเตี๋ยวต้มยำ", img: "images/noodle-tomyum-moo.jpeg" },
+      { id: "dry", label: "แห้ง", fullLabel: "ก๋วยเตี๋ยวต้มยำแห้ง", img: "images/noodle-tomyum-moo.jpeg" },
+      { id: "mookrob", label: "หมูกรอบ", fullLabel: "ก๋วยเตี๋ยวต้มยำหมูกรอบ", img: "images/noodle-dry-mookrob.jpeg" },
+      { id: "dry-mookrob", label: "แห้ง หมูกรอบ", fullLabel: "ก๋วยเตี๋ยวต้มยำแห้งหมูกรอบ", includes: ["mookrob"], img: "images/noodle-dry-mookrob.jpeg" }
+    ]
   },
   {
     id: "noodle-pork",
@@ -461,21 +469,6 @@ var MENU_LIST = [
       { id: "soup", label: "เกี๊ยวน้ำหมู", fullLabel: "เกี๊ยวน้ำหมู", img: "images/wonton-soup-moo.jpeg" },
       { id: "dry", label: "เกี๊ยวแห้งหมู", fullLabel: "เกี๊ยวแห้งหมู", img: "images/wonton-dry-moo.jpeg" }
     ]
-  },
-  {
-    id: "noodle-dry-mookrob",
-    name: "บะหมี่แห้งหมูกรอบ",
-    cat: "noodle",
-    cook: "cook1",
-    isKaprao: false,
-    hasNoodle: false,
-    canAsDish: false,
-    toppingType: "none",
-    condimentType: "noodle_only",
-    spicy: false,
-    hasSize: true,
-    maxMix: 0,
-    defaultImg: "images/noodle-dry-mookrob.jpeg"
   },
   {
     id: "kaolao",
