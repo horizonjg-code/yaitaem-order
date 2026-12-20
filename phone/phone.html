@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="รับออเดอร์-ร้านยายแต้ม">
 
-  <link rel="icon" type="image/png" href="../images/apple-touch-icon.png">
-  <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="../images/apple-touch-icon.png?v=2">
+  <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=2">
   <link rel="stylesheet" href="./phone.css">
 </head>
 <body>
@@ -50,14 +50,12 @@
     <div class="pos-workspace">
       <!-- ฝั่งซ้าย: แท็บหมวด + ปุ่มเมนู -->
       <div class="pos-left-col" id="posMenuCol">
-        <!-- แท็บสลับหมวดสำหรับหน้าจอมือถือ -->
         <div class="mobile-cat-tabs" id="mobileCatTabs">
           <button type="button" class="m-cat-btn active" data-cat="all" onclick="setMenuCategory('all', this)">ทั้งหมด</button>
           <button type="button" class="m-cat-btn" data-cat="rice" onclick="setMenuCategory('rice', this)">ข้าว</button>
           <button type="button" class="m-cat-btn" data-cat="noodle" onclick="setMenuCategory('noodle', this)">ก๋วยเตี๋ยว</button>
         </div>
 
-        <!-- โซนเมนู 2 หมวด -->
         <div class="zones-stack" id="menuZonesContainer">
           <!-- หมวดข้าว (หัวส้ม) -->
           <div class="kds-zone-panel zone-rice" id="riceZonePanel">
@@ -79,15 +77,21 @@
         </div>
       </div>
 
-      <!-- ฝั่งขวา: บิลสายปัจจุบัน + โต๊ะ/ชื่อลูกค้า + ประวัติสายที่ส่งแล้ว -->
+      <!-- ฝั่งขวา: หน้าตะกร้า + โต๊ะ/ชื่อลูกค้า + ประวัติสายที่ส่งแล้ว -->
       <div class="pos-right-col" id="posBillCol">
+        <!-- แถบหัวข้อหน้าตะกร้า (แสดงเมื่อกดเปิดจากปุ่มเหลืองบนมือถือ) -->
+        <div class="cart-focus-topbar">
+          <button type="button" class="btn-back-menu-pill" onclick="switchMobileTab('menu')">← เลือกเมนู</button>
+          <span class="cart-focus-title">ตะกร้า</span>
+          <span class="cart-focus-spacer"></span>
+        </div>
+
         <div class="kds-panel bill-panel">
           <div class="bill-panel-header">
             <div class="bill-title-group">
-              <span class="bill-panel-title">บิลสายนี้</span>
-              <span class="bill-count-pill" id="billTotalBadge">0 รายการ</span>
+              <span class="bill-panel-title">รายการ (<span id="billTotalBadge">0</span>)</span>
             </div>
-            <button type="button" id="btnClearBill" class="btn-clear-bill" onclick="clearCurrentBill()" style="display: none;">ล้างบิล</button>
+            <button type="button" id="btnClearBill" class="btn-clear-bill" onclick="clearCurrentBill()" style="display: none;">ล้างทั้งหมด</button>
           </div>
 
           <div id="billItemsContainer" class="bill-items-list">
@@ -148,36 +152,17 @@
     </div>
   </div>
 
-  <!-- แถบเมนูลอยด้านล่างสำหรับจอมือถือ -->
-  <div class="fb-floating-dock-wrap mobile-only-dock">
-    <div class="fb-floating-pill-bar">
-      <div id="phoneNavPillBg" class="fb-nav-active-pill-bg"></div>
-
-      <button type="button" class="fb-nav-pill active" data-tab="menu" onclick="switchMobileTab('menu')">
-        <span class="fb-nav-icon-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-          </svg>
-        </span>
-        <span class="fb-nav-label">เลือกเมนู</span>
-      </button>
-
-      <button type="button" class="fb-nav-pill" data-tab="bill" onclick="switchMobileTab('bill')">
-        <span class="fb-nav-icon-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="8" y1="13" x2="16" y2="13"></line>
-            <line x1="8" y1="17" x2="13" y2="17"></line>
-          </svg>
-          <span id="mobileBillBadge" class="fb-nav-badge-red is-hidden">0</span>
-        </span>
-        <span class="fb-nav-label">บิลสายนี้</span>
-      </button>
-    </div>
+  <!-- ปุ่มเหลืองลอยด้านล่าง (ไอคอนโทรศัพท์) -->
+  <div id="phoneYellowDock" class="yellow-floating-dock mobile-only-dock">
+    <button type="button" class="yellow-phone-fab" onclick="switchMobileTab('bill')" aria-label="เปิดตะกร้า">
+      <span class="yellow-fab-icon-wrap">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+        </svg>
+        <span id="mobileBillBadge" class="fb-nav-badge-red is-hidden">0</span>
+      </span>
+      <span class="yellow-fab-label">ตะกร้า</span>
+    </button>
   </div>
 
   <!-- ป๊อปอัปปรุงเมนูกลางจอ -->
@@ -191,19 +176,16 @@
         <button type="button" class="btn-close-modal" onclick="closeDishModal()">ยกเลิก</button>
       </div>
 
-      <!-- วัตถุดิบ -->
       <div id="modalIngSection" class="settings-section-box" style="display: none;">
         <div class="opt-section-title" id="modalIngLabel">เลือกวัตถุดิบ</div>
         <div id="modalIngChips" class="opt-chip-grid"></div>
       </div>
 
-      <!-- เส้น -->
       <div id="modalNoodleSection" class="settings-section-box" style="display: none;">
         <div class="opt-section-title" id="modalNoodleLabel">เลือกเส้น</div>
         <div id="modalNoodleChips" class="opt-chip-grid"></div>
       </div>
 
-      <!-- ความเผ็ด & ผักกะเพรา -->
       <div id="modalFlavorSection" class="settings-section-box" style="display: none;">
         <div id="modalSpicySub" style="display: none;">
           <div class="opt-section-title">ระดับความเผ็ด</div>
@@ -215,13 +197,11 @@
         </div>
       </div>
 
-      <!-- ท็อปปิ้งไข่ -->
       <div id="modalToppingSection" class="settings-section-box" style="display: none;">
         <div class="opt-section-title">เพิ่มไข่ / ท็อปปิ้ง</div>
         <div id="modalToppingChips" class="opt-chip-grid cols-3"></div>
       </div>
 
-      <!-- ขนาด + รูปแบบการสั่ง -->
       <div class="settings-section-box">
         <div id="modalSizeWrap">
           <div class="opt-section-title">ขนาด</div>
@@ -248,7 +228,6 @@
         </div>
       </div>
 
-      <!-- หมายเหตุด่วน + ช่องพิมพ์ + จำนวน -->
       <div class="settings-section-box">
         <div class="opt-section-title">คำสั่งด่วน</div>
         <div class="quick-notes-wrap">
