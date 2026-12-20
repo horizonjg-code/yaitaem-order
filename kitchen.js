@@ -255,7 +255,7 @@ var THAI_COMPOUND_WORDS_RAW = [
   "ราดข้าว",
   "ไม่ใส่ถั่วฝักยาว",
   "ใส่ถั่วฝักยาว",
-  "ถั่วฝักยาว",
+  "ถั่วฝักยาว"
 ];
 
 var THAI_COMPOUND_WORDS_SORTED = (function(list) {
@@ -2555,6 +2555,7 @@ function getCustomerPaletteMapForToday(ordersList) {
 
 function areEntriesInSameTimedRun(entryA, entryB) {
   if (!entryA || !entryB || !entryA.order || !entryB.order) return false;
+  if (entryA.isPaperBill || entryB.isPaperBill) return false;
   var custA = String(entryA.order.customer || "ไม่ระบุโต๊ะ").trim().toLowerCase();
   var custB = String(entryB.order.customer || "ไม่ระบุโต๊ะ").trim().toLowerCase();
   if (custA !== custB) return false;
@@ -2675,13 +2676,23 @@ function buildZoneSpeechPhrases(zoneType) {
 
   for (var i = 0; i < fifoOrders.length; i++) {
     var ord = fifoOrders[i];
-    if (!ord || ord.status === "done" || ord.isPaperBill || ord._dateKey !== todayKey) continue;
+    if (!ord || ord.status === "done" || ord._dateKey !== todayKey) continue;
+
+    if (ord.isPaperBill) {
+      var paperZone = ord.zone === "noodle" ? "noodle" : "rice";
+      if (paperZone === zoneType) {
+        zoneEntries.push({ order: ord, item: null, isPaperBill: true });
+        totalZoneQty += 1;
+      }
+      continue;
+    }
+
     var items = Array.isArray(ord.items) ? ord.items : [];
     for (var j = 0; j < items.length; j++) {
       if (Boolean(items[j].done)) continue;
       var cat = detectDishCategory(items[j]);
       if (cat === zoneType) {
-        zoneEntries.push({ order: ord, item: items[j] });
+        zoneEntries.push({ order: ord, item: items[j], isPaperBill: false });
         totalZoneQty += Number(items[j].qty) || 1;
       }
     }
@@ -2699,6 +2710,10 @@ function buildZoneSpeechPhrases(zoneType) {
     var runs = groupAdjacentTimedRuns(zoneEntries, null);
     for (var r = 0; r < runs.length; r++) {
       var run = runs[r];
+      if (run.entries.length === 1 && run.entries[0].isPaperBill) {
+        itemTexts.push(run.entries[0].order.customer || "บิลกระดาษ");
+        continue;
+      }
       var runDishTexts = [];
       for (var d = 0; d < run.entries.length; d++) {
         var subEnt = run.entries[d];
@@ -2718,6 +2733,10 @@ function buildZoneSpeechPhrases(zoneType) {
   } else {
     for (var k = 0; k < zoneEntries.length; k++) {
       var ent = zoneEntries[k];
+      if (ent.isPaperBill) {
+        itemTexts.push(ent.order.customer || "บิลกระดาษ");
+        continue;
+      }
       var title = formatSpeechDishTitle(ent.item);
       var qty = ent.item.qty || 1;
       var unit = getDisplayUnitWord(ent.item);
@@ -2806,7 +2825,7 @@ function addPaperBillFromZone(zoneType, ev) {
   var newOrder = {
     customer: "บิลกระดาษ " + letter,
     isPaperBill: true,
-    zone: zoneType || "",
+    zone: zoneType || "rice",
     status: "pending",
     orderDate: todayKey,
     time: timeLabel,
@@ -3273,6 +3292,36 @@ function startCompleteDishHold(rowEl, orderKey, itemIndex, ev) {
   }, DISH_HOLD_START_DELAY_MS);
 }
 
+function startCompletePaperBillHold(rowEl, orderKey, ev) {
+  if (!rowEl) return;
+  cancelCompleteDishHold(false);
+  didJustCompleteDishHold = false;
+  dishTapMoved = false;
+  if (ev) {
+    dishTapStartX = ev.clientX || 0;
+    dishTapStartY = ev.clientY || 0;
+  }
+
+  activeDishCompleteRow = rowEl;
+  if (ev && ev.pointerId !== undefined) {
+    activeDishCompletePointerId = ev.pointerId;
+  }
+
+  activeDishDelayTimer = setTimeout(function() {
+    activeDishDelayTimer = null;
+    if (!activeDishCompleteRow) return;
+
+    void activeDishCompleteRow.offsetWidth;
+    activeDishCompleteRow.classList.add("is-holding-complete");
+
+    activeDishCompleteTimer = setTimeout(function() {
+      didJustCompleteDishHold = true;
+      cancelCompleteDishHold(true);
+      markOrderStatus(orderKey, "done");
+    }, DISH_HOLD_FILL_MS);
+  }, DISH_HOLD_START_DELAY_MS);
+}
+
 function checkCompleteDishMove(rowEl, ev) {
   if (ev && (Math.abs(ev.clientX - dishTapStartX) > 10 || Math.abs(ev.clientY - dishTapStartY) > 10)) {
     dishTapMoved = true;
@@ -3515,13 +3564,58 @@ function createKdsZoneDishRow(entry, batchableMap, isFirstActiveQueue, isInsideG
   return row;
 }
 
+function createKdsZonePaperBillRow(entry, isFirstActiveQueue) {
+  var ord = entry.order;
+  var row = document.createElement("div");
+  row.setAttribute("data-order-key", ord._key);
+  row.className = "kds-dish-row" + (isFirstActiveQueue ? " is-current-focus" : "");
+
+  row.onpointerdown = function(ev) {
+    startCompletePaperBillHold(row, ord._key, ev);
+  };
+  row.onpointermove = function(ev) {
+    checkCompleteDishMove(row, ev);
+  };
+  row.onpointerup = function() {
+    cancelCompleteDishHold(false);
+  };
+  row.onpointercancel = function() {
+    cancelCompleteDishHold(false);
+  };
+
+  var focusTagHTML = isFirstActiveQueue ? '<span class="current-focus-tag">ปัจจุบัน</span>' : '';
+  var timeHTML = ord._timeLabel ? '<span class="kds-time-sub">' + escapeHtml(ord._timeLabel) + '</span>' : '';
+
+  row.innerHTML =
+    '<span class="dish-complete-fill"></span>' +
+    '<div class="kds-origin-meta">' +
+      '<div class="kds-origin-top">' +
+        timeHTML +
+      '</div>' +
+      focusTagHTML +
+    '</div>' +
+    '<div class="kds-dish-info">' +
+      '<div class="kds-dish-title-block">' +
+        '<div class="kds-dish-title-line">' +
+          '<span class="kds-dish-title">' + escapeHtml(ord.customer || "บิลกระดาษ") + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  return row;
+}
+
 function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, customerPaletteMap) {
   var panel = document.createElement("div");
   panel.className = "kds-zone-panel " + (zoneType === "noodle" ? "zone-noodle" : "zone-rice");
 
   var remainingQtyTotal = 0;
   for (var c = 0; c < entriesList.length; c++) {
-    if (!Boolean(entriesList[c].item.done)) {
+    if (entriesList[c].isPaperBill) {
+      if (entriesList[c].order.status !== "done") {
+        remainingQtyTotal += 1;
+      }
+    } else if (!Boolean(entriesList[c].item.done)) {
       remainingQtyTotal += Number(entriesList[c].item.qty) || 1;
     }
   }
@@ -3575,9 +3669,15 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
       var run = runs[r];
       if (run.entries.length === 1) {
         var singleEnt = run.entries[0];
-        var isFirstSingle = !highlightedFirst && !Boolean(singleEnt.item.done);
-        if (isFirstSingle) highlightedFirst = true;
-        bodyEl.appendChild(createKdsZoneDishRow(singleEnt, batchableMap, isFirstSingle, false));
+        if (singleEnt.isPaperBill) {
+          var isFirstPaper = !highlightedFirst && singleEnt.order.status !== "done";
+          if (isFirstPaper) highlightedFirst = true;
+          bodyEl.appendChild(createKdsZonePaperBillRow(singleEnt, isFirstPaper));
+        } else {
+          var isFirstSingle = !highlightedFirst && !Boolean(singleEnt.item.done);
+          if (isFirstSingle) highlightedFirst = true;
+          bodyEl.appendChild(createKdsZoneDishRow(singleEnt, batchableMap, isFirstSingle, false));
+        }
       } else {
         var bundleEl = document.createElement("div");
         bundleEl.className = "kds-grouped-bundle";
@@ -3839,12 +3939,22 @@ function renderOrders() {
 
   var rawRiceEntries = [];
   var rawNoodleEntries = [];
-  var paperBills = [];
 
   for (var k = 0; k < fifoActiveList.length; k++) {
     var actOrd = fifoActiveList[k];
     if (actOrd.isPaperBill) {
-      paperBills.push(actOrd);
+      var paperZone = actOrd.zone === "noodle" ? "noodle" : "rice";
+      var paperEntryObj = {
+        order: actOrd,
+        item: null,
+        itemIndex: -1,
+        isPaperBill: true
+      };
+      if (paperZone === "noodle") {
+        rawNoodleEntries.push(paperEntryObj);
+      } else {
+        rawRiceEntries.push(paperEntryObj);
+      }
       continue;
     }
     var items = Array.isArray(actOrd.items) ? actOrd.items : [];
@@ -3855,7 +3965,8 @@ function renderOrders() {
       var entryObj = {
         order: actOrd,
         item: items[m],
-        itemIndex: m
+        itemIndex: m,
+        isPaperBill: false
       };
       if (cat === "noodle") {
         rawNoodleEntries.push(entryObj);
@@ -3872,15 +3983,6 @@ function renderOrders() {
   if (showRiceZone) {
     var riceBatchMap = computeTopBatchableRiceKeys(rawRiceEntries);
     activePageEl.appendChild(createKdsZonePanel("rice", "ข้าว", rawRiceEntries, riceBatchMap, customerPaletteMap));
-  }
-
-  if (paperBills.length > 0) {
-    var paperStrip = document.createElement("div");
-    paperStrip.className = "paper-bills-strip";
-    for (var p = 0; p < paperBills.length; p++) {
-      paperStrip.appendChild(createPaperBillCardElement(paperBills[p]));
-    }
-    activePageEl.appendChild(paperStrip);
   }
 
   billingPageEl.innerHTML = "";
