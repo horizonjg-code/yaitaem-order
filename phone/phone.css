@@ -51,17 +51,18 @@ body.modal-open {
   margin: 0 auto;
 }
 
-/* Topbar: ชื่อ + ปุ่มลำโพง + ปุ่มตั้งค่า */
+/* Topbar ไร้กรอบ แบบเดียวกับหน้าหลัก */
 .topbar {
   position: relative;
-  background: var(--surface);
-  border-radius: var(--kds-radius);
-  border: 1.5px solid var(--border);
-  padding: 13px 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 4px 10px 4px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .brand-row {
@@ -93,10 +94,15 @@ h1 {
   flex-shrink: 0;
 }
 
+.live-dot-only.is-offline {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px #fee2e2;
+}
+
 .corner-icons-group {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 2px;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
@@ -165,6 +171,48 @@ h1 {
   border: 1.5px solid var(--border);
   padding: 13px 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+/* กล่องโต๊ะ 1-6 + ชื่อลูกค้าในส่วนบิล */
+.customer-inline-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px solid #e2e8f0;
+}
+
+.phone-table-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.phone-table-btn {
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 6px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.phone-table-btn:active {
+  transform: scale(0.97);
+}
+
+.phone-table-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-dark);
+  color: #047a35;
+}
+
+.phone-table-btn.is-dimmed {
+  opacity: 0.45;
 }
 
 /* คำนำหน้า + ช่องพิมพ์ชื่อที่มีปุ่มล้างอยู่ด้านใน */
@@ -373,10 +421,16 @@ h1 {
   background: var(--noodle-head);
 }
 
-.tile-badge.is-day-off {
+.tile-badge.is-day-off,
+.tile-badge.is-out {
   background: #94a3b8;
+  color: #ffffff;
 }
 
+.tile-badge.is-special {
+  background: #eab308;
+  color: #14171c;
+}
 /* ฝั่งขวา: บิลสายนี้ */
 .bill-panel {
   position: sticky;
@@ -518,6 +572,12 @@ h1 {
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
+}
+
+.btn-bill-mini.is-edit {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
 }
 
 .btn-bill-mini.is-del {
@@ -740,6 +800,24 @@ h1 {
   background: var(--accent-soft);
   border-color: var(--accent-dark);
   color: #047a35;
+}
+
+.pos-opt-chip:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.chip-out-tag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #94a3b8;
+  color: #ffffff;
+  text-decoration: none;
 }
 
 .quick-notes-wrap {
