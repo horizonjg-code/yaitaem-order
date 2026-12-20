@@ -328,19 +328,6 @@ function onPhoneCustomerInput() {
   }
 }
 
-function applyPrefix(prefix) {
-  selectedPhoneTable = "";
-  updatePhoneTableUI();
-  var inp = document.getElementById("customerInput");
-  if (!inp) return;
-  var cur = inp.value.trim();
-  if (!cur) inp.value = prefix;
-  else if (cur.indexOf(prefix) !== 0) inp.value = prefix + cur;
-  var errBox = document.getElementById("customerErrorBox");
-  if (errBox) errBox.style.display = "none";
-  inp.focus();
-}
-
 function clearCustomerField() {
   selectedPhoneTable = "";
   updatePhoneTableUI();
@@ -368,16 +355,14 @@ function setMenuCategory(catKey, btnEl) {
 function switchMobileTab(tabKey) {
   var menuCol = document.getElementById("posMenuCol");
   var billCol = document.getElementById("posBillCol");
-  var pillBg = document.getElementById("phoneNavPillBg");
-  document.querySelectorAll(".fb-nav-pill").forEach(function(b) {
-    b.classList.toggle("active", b.getAttribute("data-tab") === tabKey);
-  });
-  if (pillBg) {
-    pillBg.style.transform = tabKey === "bill" ? "translate3d(calc(100% + 5px), 0, 0)" : "translate3d(0%, 0, 0)";
-  }
+  var dockEl = document.getElementById("phoneYellowDock");
+
   if (menuCol && billCol) {
     menuCol.classList.toggle("is-mobile-hidden", tabKey !== "menu");
     billCol.classList.toggle("is-mobile-hidden", tabKey !== "bill");
+  }
+  if (dockEl) {
+    dockEl.classList.toggle("is-hidden", tabKey === "bill");
   }
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -959,7 +944,7 @@ function renderBill() {
   var sendBtn = document.getElementById("btnSubmitOrder");
 
   var total = billItems.reduce(function(acc, x) { return acc + (x.qty || 1); }, 0);
-  if (badgeEl) badgeEl.innerText = total + " รายการ";
+  if (badgeEl) badgeEl.innerText = String(total);
   if (mobBadge) {
     mobBadge.innerText = String(total);
     mobBadge.classList.toggle("is-hidden", total <= 0);
@@ -974,19 +959,25 @@ function renderBill() {
 
   listEl.innerHTML = "";
   billItems.forEach(function(it, idx) {
-    var row = document.createElement("div");
-    row.className = "bill-row-card " + (it.cat === "noodle" ? "is-noodle" : "is-rice");
+    var qty = it.qty || 1;
+    var unit = it.unitWord || "รายการ";
+    var minusDisabled = qty <= 1 ? " disabled" : "";
     var noteHtml = (it.note && it.note !== "-") ? '<div class="bill-row-note">หมายเหตุ: ' + escapeHtml(it.note) + '</div>' : "";
+
+    var row = document.createElement("div");
+    row.className = "bill-row-card";
     row.innerHTML =
-      '<div class="bill-row-title">' + (idx + 1) + '. ' + escapeHtml(it.menuLabel) + '</div>' +
+      '<div class="bill-row-title">' + (idx + 1) + '. ' + escapeHtml(it.menuLabel) + ' <span class="bill-row-qty-inline">' + qty + ' ' + escapeHtml(unit) + '</span></div>' +
       noteHtml +
       '<div class="bill-row-bottom">' +
-        '<span class="bill-row-qty-tag">' + (it.qty || 1) + ' ' + escapeHtml(it.unitWord || "รายการ") + '</span>' +
-        '<div class="bill-row-controls">' +
+        '<div class="bill-row-actions-left">' +
           '<button type="button" class="btn-bill-mini is-edit" onclick="editBillItem(' + idx + ')">แก้ไข</button>' +
-          '<button type="button" class="btn-bill-mini" onclick="stepBillItem(' + idx + ', -1)">−</button>' +
-          '<button type="button" class="btn-bill-mini" onclick="stepBillItem(' + idx + ', 1)">+</button>' +
           '<button type="button" class="btn-bill-mini is-del" onclick="removeBillItem(' + idx + ')">ลบ</button>' +
+        '</div>' +
+        '<div class="bill-qty-pill">' +
+          '<button type="button" class="bill-qty-circle" onclick="stepBillItem(' + idx + ', -1)"' + minusDisabled + '>−</button>' +
+          '<span class="bill-qty-num">' + qty + '</span>' +
+          '<button type="button" class="bill-qty-circle plus" onclick="stepBillItem(' + idx + ', 1)">+</button>' +
         '</div>' +
       '</div>';
     listEl.appendChild(row);
