@@ -2331,6 +2331,7 @@ function parseDishDisplayParts(item) {
   var noodleType = String(opts.noodleType || "").trim();
   if (detectDishCategory(item) === "noodle" && noodleType) {
     titleNoParens = titleNoParens.replace(/^ก๋วยเตี๋ยว\s*/, "");
+    titleNoParens = titleNoParens.replace(/ต้มยำแห้ง/g, "แห้งต้มยำ");
     var escapedNoodle = noodleType.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     var noodleRegex = new RegExp("\\s*" + escapedNoodle + "\\s*");
     if (noodleRegex.test(titleNoParens)) {
