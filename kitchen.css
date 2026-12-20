@@ -174,26 +174,27 @@ body.modal-open {
   margin: 0 auto;
 }
 
-/* แถบหัวข้อด้านบน */
+/* แถบหัวข้อด้านบน (เอากรอบออกให้เหมือนหน้าเมนู) */
 .topbar {
   position: relative;
-  background: var(--surface);
-  border-radius: var(--kds-radius);
-  border: 1.5px solid var(--border);
-  padding: 15px 18px;
+  background: transparent;
+  border-radius: 0;
+  border: none;
+  padding: 4px 0;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  margin-bottom: 14px;
+  justify-content: center;
+  min-height: 36px;
+  margin-bottom: 12px;
 }
 
 .brand-row {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding-right: 88px;
+  padding: 0 72px;
 }
 
 h1 {
@@ -225,7 +226,7 @@ h1 {
 .corner-icons-group {
   position: absolute;
   top: 50%;
-  right: 12px;
+  right: 0;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
@@ -716,7 +717,6 @@ h1 {
   padding: 2px 9px;
   border-radius: 8px;
 }
-
 /* ==================== แถบเมนูด้านล่าง ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
@@ -1702,16 +1702,18 @@ h1 {
     font-size: 17px;
   }
   .topbar {
-    padding: 13px 12px;
+    padding: 2px 0;
+    min-height: 34px;
+    margin-bottom: 10px;
   }
   .brand-row {
-    padding-right: 76px;
+    padding: 0 68px;
   }
   h1 {
     font-size: 18px;
   }
   .corner-icons-group {
-    right: 10px;
+    right: 0;
     gap: 2px;
   }
   .btn-icon-plain {
