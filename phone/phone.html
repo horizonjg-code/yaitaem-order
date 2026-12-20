@@ -16,7 +16,7 @@
 </head>
 <body>
   <div class="container">
-    <!-- แถบหัวข้อด้านบน: ชื่อ + จุดสถานะ + ปุ่มลำโพง + ปุ่มตั้งค่า -->
+    <!-- แถบหัวข้อด้านบนไร้กรอบ: ชื่อ + จุดสถานะ + ปุ่มลำโพง + ปุ่มตั้งค่า -->
     <div class="topbar">
       <div class="corner-icons-group">
         <button type="button" id="soundToggleBtn" class="btn-icon-plain is-sound-on" onclick="togglePhoneSound()" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง">
@@ -42,35 +42,14 @@
 
       <div class="brand-row">
         <h1>รับออเดอร์-ร้านยายแต้ม</h1>
-        <span class="live-dot-only" title="พร้อมใช้งาน"></span>
+        <span id="phoneLiveDot" class="live-dot-only" title="กำลังเชื่อมต่อ..."></span>
       </div>
     </div>
 
     <!-- พื้นที่หลัก -->
     <div class="pos-workspace">
-      <!-- ฝั่งซ้าย: ชื่อลูกค้า + แท็บหมวด + ปุ่มเมนู -->
+      <!-- ฝั่งซ้าย: แท็บหมวด + ปุ่มเมนู -->
       <div class="pos-left-col" id="posMenuCol">
-        <!-- การ์ดชื่อลูกค้า -->
-        <div class="kds-panel customer-panel">
-          <div class="prefix-chips">
-            <button type="button" class="prefix-btn" onclick="applyPrefix('คุณ')">คุณ</button>
-            <button type="button" class="prefix-btn" onclick="applyPrefix('พี่')">พี่</button>
-            <button type="button" class="prefix-btn" onclick="applyPrefix('น้อง')">น้อง</button>
-          </div>
-
-          <div class="customer-input-box">
-            <input
-              type="text"
-              id="customerInput"
-              class="pos-input-lg"
-              placeholder="พิมพ์ชื่อลูกค้า / เบอร์โทร..."
-              autocomplete="off"
-            >
-            <button type="button" class="btn-clear-inside" onclick="clearCustomerField()">ล้าง</button>
-          </div>
-          <div id="customerErrorBox" class="inline-alert" style="display: none;"></div>
-        </div>
-
         <!-- แท็บสลับหมวดสำหรับหน้าจอมือถือ -->
         <div class="mobile-cat-tabs" id="mobileCatTabs">
           <button type="button" class="m-cat-btn active" data-cat="all" onclick="setMenuCategory('all', this)">ทั้งหมด</button>
@@ -100,7 +79,7 @@
         </div>
       </div>
 
-      <!-- ฝั่งขวา: บิลสายปัจจุบัน + ประวัติสายที่ส่งแล้ว -->
+      <!-- ฝั่งขวา: บิลสายปัจจุบัน + โต๊ะ/ชื่อลูกค้า + ประวัติสายที่ส่งแล้ว -->
       <div class="pos-right-col" id="posBillCol">
         <div class="kds-panel bill-panel">
           <div class="bill-panel-header">
@@ -113,6 +92,37 @@
 
           <div id="billItemsContainer" class="bill-items-list">
             <div class="empty-bill-box">แตะเลือกเมนูเพื่อเพิ่มลงบิล</div>
+          </div>
+
+          <!-- เลือกโต๊ะ 1-6 + ชื่อลูกค้า (ไม่บังคับกรอก) -->
+          <div class="customer-inline-box">
+            <div class="phone-table-grid" id="phoneTableGrid">
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 1" onclick="selectPhoneTable('โต๊ะ 1')">โต๊ะ 1</button>
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 2" onclick="selectPhoneTable('โต๊ะ 2')">โต๊ะ 2</button>
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 3" onclick="selectPhoneTable('โต๊ะ 3')">โต๊ะ 3</button>
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 4" onclick="selectPhoneTable('โต๊ะ 4')">โต๊ะ 4</button>
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 5" onclick="selectPhoneTable('โต๊ะ 5')">โต๊ะ 5</button>
+              <button type="button" class="phone-table-btn" data-table="โต๊ะ 6" onclick="selectPhoneTable('โต๊ะ 6')">โต๊ะ 6</button>
+            </div>
+
+            <div class="prefix-chips">
+              <button type="button" class="prefix-btn" onclick="applyPrefix('คุณ')">คุณ</button>
+              <button type="button" class="prefix-btn" onclick="applyPrefix('พี่')">พี่</button>
+              <button type="button" class="prefix-btn" onclick="applyPrefix('น้อง')">น้อง</button>
+            </div>
+
+            <div class="customer-input-box">
+              <input
+                type="text"
+                id="customerInput"
+                class="pos-input-lg"
+                placeholder="ชื่อลูกค้า (ไม่ใส่ = โทรตามเวลา)"
+                autocomplete="off"
+                oninput="onPhoneCustomerInput()"
+              >
+              <button type="button" class="btn-clear-inside" onclick="clearCustomerField()">ล้าง</button>
+            </div>
+            <div id="customerErrorBox" class="inline-alert" style="display: none;"></div>
           </div>
 
           <div id="submitErrorBox" class="inline-alert" style="display: none;"></div>
