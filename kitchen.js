@@ -72,6 +72,7 @@ var speechPhraseQueue = [];
 var speechPauseTimer = null;
 var isSpeakingQueueActive = false;
 var isClearingDoneOrders = false;
+var isAddingPaperBill = false;
 var lastSpeedPreviewAt = 0;
 
 var clearHoldTimer = null;
@@ -148,7 +149,6 @@ var kitchenFontScale = normalizeKitchenFontScale(localStorage.getItem("yt_kitche
 
 // ==================== พจนานุกรมคำประสมภาษาไทยสำหรับการตัดบรรทัด (เรียงจับคู่คำยาวที่สุดก่อน) ====================
 var THAI_COMPOUND_WORDS_RAW = [
-  // ก๋วยเตี๋ยวและน้ำซุป
   "ก๋วยเตี๋ยวต้มยำน้ำข้น",
   "ก๋วยเตี๋ยวต้มยำน้ำใส",
   "บะหมี่แห้งหมูกรอบ",
@@ -175,7 +175,6 @@ var THAI_COMPOUND_WORDS_RAW = [
   "เกี๊ยว",
   "แยกน้ำ",
   "ก๋วยเตี๋ยว",
-  // ชื่ออาหารหลัก
   "ข้าวผัดพริกเผา",
   "ข้าวผัดพริกแกง",
   "ข้าวกะเพรา",
@@ -200,7 +199,6 @@ var THAI_COMPOUND_WORDS_RAW = [
   "กระเทียม",
   "สุกี้",
   "คะน้า",
-  // เนื้อสัตว์และวัตถุดิบ
   "ไข่ดาวไม่สุก",
   "ไข่ดาวสุก",
   "ไข่ดาวกรอบ",
@@ -232,7 +230,6 @@ var THAI_COMPOUND_WORDS_RAW = [
   "ไข่เค็ม",
   "เต้าหู้",
   "ทะเล",
-  // รสชาติและรายละเอียดเพิ่มเติม
   "ไม่ใส่ผงชูรส",
   "ไม่ใส่กระเทียม",
   "ไม่ใส่ถั่วงอก",
@@ -290,7 +287,6 @@ function formatThaiDishTitle(rawTitle) {
   var text = String(rawTitle || "");
   if (!text) return "";
 
-  // ผูกเครื่องหมาย + ติดกับคำถัดไปเสมอด้วย non-breaking space (\u00A0)
   text = text.replace(/\s*\+\s*/g, " +\u00A0").trim();
 
   var parts = text.split(/( +)/);
@@ -317,7 +313,6 @@ function formatThaiDishTitle(rawTitle) {
       }
     }
 
-    // ถ้าขึ้นต้นด้วย +\u00A0 ให้ห่อทั้งก้อนไว้ด้วย thai-word-chunk กันถูกตัดบรรทัดแยก
     if (token.indexOf("+\u00A0") === 0) {
       htmlPieces.push('<span class="thai-word-chunk">' + builtToken.join("") + '</span>');
     } else {
@@ -1696,7 +1691,6 @@ function previewVoiceSetting(sampleText) {
     }, 60);
   } catch (e) {}
 }
-
 // ==================== ระบบเสียงระฆังและปลุก/คืนสภาพระบบเสียงให้พร้อมดังเสมอ ====================
 function getOrCreateAudioContext() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -2765,6 +2759,89 @@ function speakZoneItems(zoneType, ev) {
   speakNextPhraseInOrder();
 }
 
+// ==================== เพิ่มบิลกระดาษ (รันชื่อ A-Z ต่อเนื่อง) ====================
+function getNextPaperBillLetter(todayKey) {
+  var storageKey = "yt_kitchen_paper_seq_" + todayKey;
+  var storedSeq = Number(localStorage.getItem(storageKey));
+  var nextIndex = isNaN(storedSeq) || storedSeq < 0 ? 0 : storedSeq;
+
+  var latestPaper = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    var ord = allOrders[i];
+    if (!ord || !ord.isPaperBill || ord._dateKey !== todayKey) continue;
+    if (!latestPaper || (ord.createdAt || 0) > (latestPaper.createdAt || 0)) {
+      latestPaper = ord;
+    }
+  }
+
+  if (latestPaper && typeof latestPaper.customer === "string") {
+    var match = latestPaper.customer.match(/\b([A-Z])\s*$/);
+    if (match && match[1]) {
+      var lastCode = match[1].charCodeAt(0) - 65;
+      var fromLatest = (lastCode + 1) % 26;
+      if (isNaN(storedSeq) || storedSeq < 0) {
+        nextIndex = fromLatest;
+      }
+    }
+  }
+
+  var safeIndex = nextIndex % 26;
+  var letter = String.fromCharCode(65 + safeIndex);
+  localStorage.setItem(storageKey, String((safeIndex + 1) % 26));
+  return letter;
+}
+
+function addPaperBillFromZone(zoneType, ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  if (isAddingPaperBill) return;
+  isAddingPaperBill = true;
+
+  var now = new Date();
+  var nowMs = now.getTime();
+  var todayKey = getTodayDateKey();
+  var timeLabel = now.getHours().toString().padStart(2, "0") + ":" + now.getMinutes().toString().padStart(2, "0") + " น.";
+  var letter = getNextPaperBillLetter(todayKey);
+  var orderKey = "paper_" + nowMs + "_" + letter;
+
+  var newOrder = {
+    customer: "บิลกระดาษ " + letter,
+    isPaperBill: true,
+    zone: zoneType || "",
+    status: "pending",
+    orderDate: todayKey,
+    time: timeLabel,
+    createdAt: nowMs,
+    items: []
+  };
+
+  var localCopy = Object.assign({}, newOrder, {
+    _key: orderKey,
+    _dateKey: todayKey,
+    _timeLabel: timeLabel
+  });
+
+  knownBatchIds[orderKey] = true;
+  allOrders.unshift(localCopy);
+  playUiFeedbackTone("tab");
+  renderOrders();
+
+  pendingMutationCount++;
+  lastOrdersJsonStr = "";
+  fetch(FIREBASE_DB_URL + "/orders/" + encodeURIComponent(orderKey) + ".json", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(newOrder)
+  })
+    .then(function(res) {
+      if (!res.ok) throw new Error("paper_bill_put_failed");
+    })
+    .catch(function() {})
+    .finally(function() {
+      pendingMutationCount = Math.max(0, pendingMutationCount - 1);
+      isAddingPaperBill = false;
+    });
+}
+
 function speakNextPhraseInOrder() {
   if (speechPhraseQueue.length === 0) {
     processNextSpeechQueue();
@@ -3060,7 +3137,6 @@ function cancelHoldAction(isCompleted) {
   }
 }
 
-// แก้ไขจุดที่ล็อกนิ้วบน Android แล้ว (ลบ preventDefault และ setPointerCapture ออก)
 function startRevertDishHold(rowEl, orderKey, itemIndex, ev) {
   if (!rowEl) return;
   cancelRevertDishHold(false);
@@ -3459,6 +3535,17 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
       '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>' +
     '</svg>';
 
+  var plusSVG =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' +
+      '<line x1="12" y1="5" x2="12" y2="19"></line>' +
+      '<line x1="5" y1="12" x2="19" y2="12"></line>' +
+    '</svg>';
+
+  var addPaperBtnHTML =
+    '<button type="button" class="btn-zone-add-paper" onclick="addPaperBillFromZone(\'' + zoneType + '\', event)" title="เพิ่มบิลกระดาษ (A-Z)" aria-label="เพิ่มบิลกระดาษ">' +
+      plusSVG +
+    '</button>';
+
   var countSpeakBtnHTML = remainingQtyTotal > 0
     ? '<button type="button" class="btn-zone-count-speak' + (isSpeakingZone ? ' is-speaking' : '') + '" onclick="speakZoneItems(\'' + zoneType + '\', event)" title="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด" aria-label="แตะเพื่อฟังรายการ' + zoneTitle + 'ทั้งหมด">' +
         speakerWaveSVG +
@@ -3469,7 +3556,10 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
   panel.innerHTML =
     '<div class="kds-zone-header">' +
       '<span class="kds-zone-title">' + escapeHtml(zoneTitle) + '</span>' +
-      countSpeakBtnHTML +
+      '<div class="kds-zone-header-actions">' +
+        addPaperBtnHTML +
+        countSpeakBtnHTML +
+      '</div>' +
     '</div>' +
     '<div class="kds-zone-body"></div>';
 
