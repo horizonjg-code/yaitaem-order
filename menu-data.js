@@ -86,7 +86,7 @@ var MENU_LIST = [
         img: "images/kaprao-moosap-kaiyeowma.jpeg"
       },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/kaprao-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moosap", "kung", "muk"], img: "images/kaprao-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "tab", "kai", "kung", "muk"], img: "images/kaprao-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["moosap", "kaiyeowma"], label: "ข้าวกะเพราหมูสับไข่เยี่ยวม้า", img: "images/kaprao-moosap-kaiyeowma.jpeg" },
@@ -119,7 +119,7 @@ var MENU_LIST = [
       { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/prikgaeng-muk.jpeg" },
       { id: "pladuk", label: "ปลาดุก", img: "images/prikgaeng-pladuk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/prikgaeng-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/prikgaeng-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "tab", "kai", "kung", "muk"], img: "images/prikgaeng-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวผัดพริกแกงทะเล", img: "images/prikgaeng-talay.jpeg" }
@@ -149,7 +149,7 @@ var MENU_LIST = [
       { id: "kung", label: "กุ้ง", group: "seafood", img: "images/prikpao-kung.jpeg" },
       { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/prikpao-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/prikpao-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/prikpao-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung", "muk"], img: "images/prikpao-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวผัดพริกเผาทะเล", img: "images/prikpao-talay.jpeg" }
@@ -179,7 +179,7 @@ var MENU_LIST = [
       { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/khaopad-muk.jpeg" },
       { id: "naem", label: "แหนม", img: "images/khaopad-naem.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/khaopad-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/khaopad-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung", "muk"], img: "images/khaopad-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวผัดทะเล", img: "images/khaopad-talay.jpeg" }
@@ -210,7 +210,7 @@ var MENU_LIST = [
       { id: "kung", label: "กุ้ง", group: "seafood", img: "images/garlic-kung.jpeg" },
       { id: "muk", label: "หมึก", group: "seafood", img: "images/garlic-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/garlic-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/garlic-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "tab", "kai", "kung", "muk"], img: "images/garlic-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวทะเลทอดกระเทียม", img: "images/garlic-talay.jpeg" }
@@ -239,7 +239,7 @@ var MENU_LIST = [
       { id: "kai", label: "ไก่", img: "images/kana-kai.jpeg" },
       { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/kana-kung.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung"], img: "images/kana-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung"], img: "images/kana-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung"], img: "images/kana-ruammit.jpeg" }
     ]
   },
   {
@@ -281,7 +281,7 @@ var MENU_LIST = [
       { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/padseeew-kung.jpeg" },
       { id: "muk", label: "ปลาหมึก", group: "mix_all", img: "images/padseeew-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/padseeew-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/padseeew-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung", "muk"], img: "images/padseeew-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ผัดซีอิ๊วทะเล", img: "images/padseeew-talay.jpeg" },
@@ -557,7 +557,7 @@ var MENU_LIST = [
       { id: "kung", label: "กุ้ง", group: "seafood", img: "images/khaotom-kung.jpeg" },
       { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/khaotom-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/khaotom-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moosap", "kung", "muk"], img: "images/khaotom-ruammit.jpeg" }
+      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["kai", "kung", "muk"], img: "images/khaotom-ruammit.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวต้มทะเล", img: "images/khaotom-talay.jpeg" }
