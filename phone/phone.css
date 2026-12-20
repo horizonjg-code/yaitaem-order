@@ -215,31 +215,6 @@ h1 {
   opacity: 0.45;
 }
 
-/* คำนำหน้า + ช่องพิมพ์ชื่อที่มีปุ่มล้างอยู่ด้านใน */
-.prefix-chips {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin-bottom: 9px;
-}
-
-.prefix-btn {
-  background: var(--surface-alt);
-  border: 1.5px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 6px;
-  font-size: 16.5px;
-  font-weight: 800;
-  color: var(--text-primary);
-  cursor: pointer;
-  font-family: inherit;
-  text-align: center;
-}
-
-.prefix-btn:active {
-  background: #e2e8f0;
-}
-
 .customer-input-box {
   position: relative;
   display: flex;
@@ -431,10 +406,48 @@ h1 {
   background: #eab308;
   color: #14171c;
 }
-/* ฝั่งขวา: บิลสายนี้ */
+
+/* แถบหัวข้อหน้าตะกร้า ← เลือกเมนู | ตะกร้า */
+.cart-focus-topbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 6px 2px;
+}
+
+.btn-back-menu-pill {
+  background: #ffffff;
+  border: 1.5px solid #d5d9e0;
+  border-radius: 999px;
+  padding: 8px 15px;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #14171c;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn-back-menu-pill:active {
+  background: #f1f5f9;
+}
+
+.cart-focus-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #14171c;
+}
+
+.cart-focus-spacer {
+  width: 96px;
+}
+
+/* หน้าการ์ดรายการตะกร้า แบบคลีนเหมือนหน้าหลัก */
 .bill-panel {
   position: sticky;
   top: 12px;
+  border-radius: 20px;
+  border: 1.5px solid #e2e8f0;
+  padding: 16px;
 }
 
 .bill-panel-header {
@@ -443,8 +456,8 @@ h1 {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 10px;
-  margin-bottom: 10px;
-  border-bottom: 1.5px solid #e2e8f0;
+  margin-bottom: 4px;
+  border-bottom: none;
 }
 
 .bill-title-group {
@@ -459,15 +472,6 @@ h1 {
   color: var(--text-primary);
 }
 
-.bill-count-pill {
-  background: #334155;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 800;
-  padding: 3px 10px;
-  border-radius: 9px;
-}
-
 .history-sub-hint {
   font-size: 13.5px;
   font-weight: 600;
@@ -475,12 +479,12 @@ h1 {
 }
 
 .btn-clear-bill {
-  background: #fff2f0;
-  border: 1.5px solid #ffccc7;
+  background: #ffffff;
+  border: 1.5px solid #f5b5b5;
   color: #cf1322;
-  border-radius: 9px;
-  padding: 5px 11px;
-  font-size: 14px;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 14.5px;
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
@@ -499,35 +503,36 @@ h1 {
 .bill-items-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  max-height: 48vh;
-  overflow-y: auto;
+  gap: 0;
+  max-height: none;
 }
 
 .bill-row-card {
-  border-radius: var(--kds-sub-radius);
-  border: 1.5px solid var(--border);
-  border-left-width: 5px;
-  background: #ffffff;
-  padding: 11px 12px;
+  border: none;
+  border-left: none;
+  border-radius: 0;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 13px 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
+  background: transparent;
 }
 
-.bill-row-card.is-rice {
-  border-left-color: var(--rice-head);
-}
-
-.bill-row-card.is-noodle {
-  border-left-color: var(--noodle-head);
+.bill-row-card:last-child {
+  border-bottom: none;
 }
 
 .bill-row-title {
-  font-size: 17.5px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #14171c;
+}
+
+.bill-row-qty-inline {
   font-weight: 800;
-  color: var(--text-primary);
-  line-height: 1.35;
+  color: #14171c;
 }
 
 .bill-row-note {
@@ -543,58 +548,84 @@ h1 {
   gap: 8px;
 }
 
-.bill-row-qty-tag {
-  font-size: 16.5px;
-  font-weight: 800;
-}
-
-.bill-row-card.is-rice .bill-row-qty-tag {
-  color: var(--rice-head);
-}
-
-.bill-row-card.is-noodle .bill-row-qty-tag {
-  color: var(--noodle-head);
-}
-
-.bill-row-controls {
+.bill-row-actions-left {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .btn-bill-mini {
-  border: 1.5px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--text-primary);
-  border-radius: 8px;
-  padding: 5px 11px;
-  font-size: 15px;
+  border: none;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 14.5px;
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
 }
 
 .btn-bill-mini.is-edit {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: #eef0f3;
+  color: #14171c;
 }
 
 .btn-bill-mini.is-del {
-  background: #fff2f0;
-  border-color: #ffccc7;
-  color: #cf1322;
+  background: #ffecec;
+  color: #dc2626;
+}
+
+.bill-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #eef0f3;
+  border-radius: 999px;
+  padding: 4px 6px;
+}
+
+.bill-qty-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: #14171c;
+  font-size: 20px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.bill-qty-circle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.bill-qty-circle.plus {
+  background: #14532d;
+  color: #ffffff;
+}
+
+.bill-qty-num {
+  min-width: 20px;
+  text-align: center;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #14171c;
 }
 
 .btn-submit-kds {
   width: 100%;
   margin-top: 12px;
-  padding: 15px;
+  padding: 16px;
   border: none;
-  border-radius: var(--kds-sub-radius);
-  background: var(--accent-dark);
+  border-radius: 14px;
+  background: #14532d;
   color: #ffffff;
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
@@ -1000,12 +1031,12 @@ h1 {
   border-radius: 8px;
 }
 
-/* แถบลอยด้านล่างสำหรับมือถือ */
+/* ปุ่มเหลืองลอยด้านล่าง (ไอคอนโทรศัพท์) */
 .mobile-only-dock {
   display: none;
 }
 
-.fb-floating-dock-wrap {
+.yellow-floating-dock {
   position: fixed;
   left: 0;
   right: 0;
@@ -1013,73 +1044,56 @@ h1 {
   z-index: 900;
   align-items: center;
   justify-content: center;
-  padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px)) 12px;
+  padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)) 16px;
   pointer-events: none;
 }
 
-.fb-floating-pill-bar {
-  position: relative;
+.yellow-floating-dock.is-hidden {
+  display: none !important;
+}
+
+.yellow-phone-fab {
   pointer-events: auto;
-  width: 72%;
-  max-width: 420px;
-  min-width: 240px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 5px;
-  padding: 5px;
-  border-radius: 34px;
-  background: #ffffff;
-  border: 1px solid #d8dadf;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
-}
-
-.fb-nav-active-pill-bg {
-  position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc(50% - 7.5px);
-  border-radius: 28px;
-  background: #e7f3ff;
-  z-index: 1;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.fb-nav-pill {
-  position: relative;
-  z-index: 2;
+  width: 68%;
+  max-width: 320px;
+  min-width: 210px;
+  height: 62px;
+  border: none;
+  border-radius: 999px;
+  background: #ffcc29;
+  color: #14171c;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  height: 50px;
-  border: none;
-  border-radius: 28px;
-  background: transparent;
-  color: #1c1e21;
   cursor: pointer;
   font-family: inherit;
+  transition: transform 0.12s ease;
 }
 
-.fb-nav-pill.active {
-  color: #0866ff;
+.yellow-phone-fab:active {
+  transform: scale(0.96);
 }
 
-.fb-nav-icon-wrap {
+.yellow-fab-icon-wrap {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.fb-nav-label {
+.yellow-fab-label {
   font-size: 13px;
   font-weight: 800;
+  line-height: 1;
 }
 
 .fb-nav-badge-red {
   position: absolute;
-  top: -5px;
-  right: -15px;
+  top: -6px;
+  right: -14px;
   min-width: 19px;
   height: 19px;
   padding: 0 5px;
@@ -1100,7 +1114,7 @@ h1 {
 
 @media (max-width: 820px) {
   body {
-    padding: 10px 10px calc(88px + env(safe-area-inset-bottom, 0px)) 10px;
+    padding: 10px 10px calc(92px + env(safe-area-inset-bottom, 0px)) 10px;
   }
   .pos-workspace {
     grid-template-columns: 1fr;
@@ -1109,7 +1123,10 @@ h1 {
   .pos-left-col.is-mobile-hidden {
     display: none;
   }
-  .mobile-only-dock {
+  .cart-focus-topbar {
+    display: flex;
+  }
+  .yellow-floating-dock.mobile-only-dock {
     display: flex;
   }
   .menu-tile-grid {
