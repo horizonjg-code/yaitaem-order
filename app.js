@@ -979,7 +979,9 @@ function isIngredientOutOfStockForMenu(menuId, ing) {
   }
   if (Array.isArray(ing.includes) && ing.includes.length > 0) {
     for (var i = 0; i < ing.includes.length; i++) {
-      if (disabledIngs[ing.includes[i]] || isDishVariantDisabled(menuId, ing.includes[i])) {
+      var incId = ing.includes[i];
+      if (ing.id === "ruammit" && incId === "tab") continue;
+      if (disabledIngs[incId] || isDishVariantDisabled(menuId, incId)) {
         return true;
       }
     }
@@ -1017,7 +1019,9 @@ function hasAnyAvailableIngredientForMenu(menuObj, disabledIngMap, disabledVaria
     if (map[ing.id] || vMap[menuObj.id + ":" + ing.id]) isOut = true;
     if (Array.isArray(ing.includes)) {
       for (var k = 0; k < ing.includes.length; k++) {
-        if (map[ing.includes[k]] || vMap[menuObj.id + ":" + ing.includes[k]]) isOut = true;
+        var incId = ing.includes[k];
+        if (ing.id === "ruammit" && incId === "tab") continue;
+        if (map[incId] || vMap[menuObj.id + ":" + incId]) isOut = true;
       }
     }
     if (ing.requires && (map[ing.requires] || vMap[menuObj.id + ":" + ing.requires])) isOut = true;
@@ -2899,7 +2903,6 @@ function findMenuByName(name) {
   }
   return null;
 }
-
 // ==================== สไลด์แบนเนอร์ ====================
 var validBanners = [];
 var promoSlideIndex = 0;
