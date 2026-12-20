@@ -717,6 +717,7 @@ h1 {
   padding: 2px 9px;
   border-radius: 8px;
 }
+
 /* ==================== แถบเมนูด้านล่าง ==================== */
 .fb-floating-dock-wrap {
   position: fixed;
@@ -1021,6 +1022,34 @@ h1 {
 .btn-zone-count-speak.is-speaking {
   background: #ffffff;
   color: var(--text-primary);
+}
+
+.kds-zone-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-zone-add-paper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.22);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.btn-zone-add-paper:active {
+  transform: scale(0.93);
+  background: rgba(0, 0, 0, 0.34);
 }
 
 .kds-zone-body {
