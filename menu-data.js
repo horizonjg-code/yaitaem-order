@@ -209,8 +209,7 @@ var MENU_LIST = [
       { id: "kai", label: "ไก่", img: "images/garlic-kai.jpeg" },
       { id: "kung", label: "กุ้ง", group: "seafood", img: "images/garlic-kung.jpeg" },
       { id: "muk", label: "หมึก", group: "seafood", img: "images/garlic-muk.jpeg" },
-      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/garlic-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "tab", "kai", "kung", "muk"], img: "images/garlic-ruammit.jpeg" }
+      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/garlic-talay.jpeg" }
     ],
     specialCombos: [
       { ids: ["kung", "muk"], label: "ข้าวทะเลทอดกระเทียม", img: "images/garlic-talay.jpeg" }
@@ -302,22 +301,14 @@ var MENU_LIST = [
     condimentType: "noodle_only",
     spicy: false,
     hasSize: true,
-    maxMix: 2,
+    maxMix: 1,
     ingredientTitle: "เลือกวัตถุดิบ",
     namePattern: "prefix",
     imgPrefix: "radna",
     defaultImg: "images/radna-moo.jpeg",
     ingredients: [
-      { id: "moo", label: "หมู", group: "mix_all", img: "images/radna-moo.jpeg" },
-      { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/radna-kung.jpeg" },
-      { id: "muk", label: "ปลาหมึก", group: "mix_all", img: "images/radna-muk.jpeg" },
-      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/radna-talay.jpeg" },
-      { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/radna-ruammit.jpeg" }
-    ],
-    specialCombos: [
-      { ids: ["kung", "muk"], label: "ราดหน้าทะเล", img: "images/radna-talay.jpeg" },
-      { ids: ["moo", "kung"], label: "ราดหน้ารวมมิตร", img: "images/radna-ruammit.jpeg" },
-      { ids: ["moo", "muk"], label: "ราดหน้ารวมมิตร", img: "images/radna-ruammit.jpeg" }
+      { id: "moo", label: "หมู", img: "images/radna-moo.jpeg" },
+      { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/radna-talay.jpeg" }
     ]
   },
   {
