@@ -119,7 +119,7 @@ var DISH_HOLD_START_DELAY_MS = 240;
 var DISH_HOLD_FILL_MS = 550;
 var REVERT_HOLD_START_DELAY_MS = 240;
 var REVERT_HOLD_FILL_MS = 550;
-var SAME_CUSTOMER_GROUP_MAX_GAP_MS = 2 * 60 * 1000;
+var SAME_CUSTOMER_GROUP_MAX_GAP_MS = 5 * 60 * 1000;
 
 var storedVolRaw = localStorage.getItem("yt_kitchen_volume");
 var speechVolume = storedVolRaw !== null ? Number(storedVolRaw) : 1;
@@ -2578,29 +2578,56 @@ function areEntriesInSameTimedRun(entryA, entryB) {
 function groupAdjacentTimedRuns(entriesList, customerPaletteMap) {
   if (!Array.isArray(entriesList) || entriesList.length === 0) return [];
   var runs = [];
-  var i = 0;
+  var latestRunIndexByCust = {};
 
-  while (i < entriesList.length) {
-    var curCustName = (entriesList[i].order && entriesList[i].order.customer) || "ไม่ระบุโต๊ะ";
-    var curCustKey = String(curCustName).trim().toLowerCase();
-    var j = i + 1;
-    while (j < entriesList.length) {
-      if (!areEntriesInSameTimedRun(entriesList[j - 1], entriesList[j])) break;
-      j += 1;
+  for (var i = 0; i < entriesList.length; i++) {
+    var ent = entriesList[i];
+    if (!ent || !ent.order) continue;
+
+    // บิลกระดาษแยกแสดงเดี่ยวตามคิวเดิม ไม่นำไปรวมกับโต๊ะอื่น
+    if (ent.isPaperBill) {
+      runs.push({
+        customerName: ent.order.customer || "บิลกระดาษ",
+        timeLabel: ent.order._timeLabel || "",
+        palette: CUSTOMER_GROUP_PALETTES[0],
+        isPaperBill: true,
+        entries: [ent]
+      });
+      continue;
     }
 
-    var pal = (customerPaletteMap && customerPaletteMap[curCustKey])
-      ? customerPaletteMap[curCustKey]
-      : CUSTOMER_GROUP_PALETTES[0];
+    var curCustName = ent.order.customer || "ไม่ระบุโต๊ะ";
+    var curCustKey = String(curCustName).trim().toLowerCase();
+    var entTime = Number(ent.order.createdAt) || 0;
+    var existingIdx = latestRunIndexByCust[curCustKey];
+    var canMerge = false;
 
-    runs.push({
-      customerName: curCustName,
-      timeLabel: (entriesList[i].order && entriesList[i].order._timeLabel) || "",
-      palette: pal,
-      entries: entriesList.slice(i, j)
-    });
+    if (typeof existingIdx === "number" && runs[existingIdx] && !runs[existingIdx].isPaperBill) {
+      var prevRun = runs[existingIdx];
+      var lastEnt = prevRun.entries[prevRun.entries.length - 1];
+      canMerge = areEntriesInSameTimedRun(lastEnt, ent);
+    }
 
-    i = j;
+    if (canMerge) {
+      runs[existingIdx].entries.push(ent);
+      if (entTime > (runs[existingIdx].lastCreatedAt || 0)) {
+        runs[existingIdx].lastCreatedAt = entTime;
+      }
+    } else {
+      var pal = (customerPaletteMap && customerPaletteMap[curCustKey])
+        ? customerPaletteMap[curCustKey]
+        : CUSTOMER_GROUP_PALETTES[0];
+
+      runs.push({
+        customerName: curCustName,
+        timeLabel: ent.order._timeLabel || "",
+        palette: pal,
+        isPaperBill: false,
+        lastCreatedAt: entTime,
+        entries: [ent]
+      });
+      latestRunIndexByCust[curCustKey] = runs.length - 1;
+    }
   }
 
   return runs;
