@@ -1185,28 +1185,59 @@ function loadSentCalls() {
 }
 
 function renderSentCalls() {
+  var sec = document.getElementById("sentCallsSection");
   var box = document.getElementById("sentCallsContainer");
   if (!box) return;
+
   var today = getTodayStr();
   var list = sentCalls.filter(function(x) { return x.orderDate === today; });
 
   if (list.length === 0) {
-    box.innerHTML = '<div class="empty-bill-box">ยังไม่มีประวัติสายวันนี้</div>';
+    if (sec) sec.style.display = "none";
+    box.innerHTML = "";
     return;
   }
 
+  if (sec) sec.style.display = "block";
   box.innerHTML = "";
-  list.forEach(function(b, i) {
-    var row = document.createElement("div");
-    row.className = "sent-call-row";
-    row.onclick = function() { openRepeatModal(i); };
-    row.innerHTML =
-      '<div>' +
-        '<div class="sent-call-cust">' + escapeHtml(b.customer) + '</div>' +
-        '<div class="sent-call-sub">' + escapeHtml(b.time) + ' · ' + b.totalQty + ' รายการ</div>' +
-      '</div>' +
-      '<span class="btn-repeat-tag">ทวนออเดอร์</span>';
-    box.appendChild(row);
+
+  var itemNumber = 0;
+  list.forEach(function(b, billIdx) {
+    var items = Array.isArray(b.items) ? b.items : [];
+    items.forEach(function(it) {
+      itemNumber += 1;
+      var fullTitle = String(it.menuLabel || it.menu || "");
+      var dishPart = fullTitle;
+      var suffixPart = "";
+      var splitIdx = fullTitle.lastIndexOf(" · ");
+      if (splitIdx !== -1) {
+        dishPart = fullTitle.substring(0, splitIdx).trim();
+        suffixPart = fullTitle.substring(splitIdx + 3).trim();
+      }
+      var qtyNum = it.qty || 1;
+      var unitWord = it.unitWord || "รายการ";
+      var rightText = suffixPart
+        ? ("· " + suffixPart + " " + qtyNum + " " + unitWord)
+        : ("· " + qtyNum + " " + unitWord);
+      var noteHtml = (it.note && it.note !== "-")
+        ? '<div class="cart-sent-note-line">หมายเหตุ: ' + escapeHtml(it.note) + '</div>'
+        : "";
+
+      var row = document.createElement("div");
+      row.className = "cart-sent-item";
+      row.onclick = function() { openRepeatModal(billIdx); };
+      row.innerHTML =
+        '<div class="cart-sent-top-row">' +
+          '<div class="cart-sent-dish-text">' + itemNumber + '. ' + escapeHtml(dishPart) + '</div>' +
+          '<div class="cart-sent-type-right">' + escapeHtml(rightText) + '</div>' +
+        '</div>' +
+        '<div class="cart-sent-meta-row">' +
+          '<span class="cart-sent-cust-time">' + escapeHtml(b.customer) + ' · ' + escapeHtml(b.time) + '</span>' +
+          '<span class="sync-status done">ส่งสำเร็จแล้ว</span>' +
+        '</div>' +
+        noteHtml;
+      box.appendChild(row);
+    });
   });
 }
 
