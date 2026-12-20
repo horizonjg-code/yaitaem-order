@@ -77,9 +77,8 @@
         </div>
       </div>
 
-      <!-- ฝั่งขวา: หน้าตะกร้า + โต๊ะ/ชื่อลูกค้า + ประวัติสายที่ส่งแล้ว -->
+      <!-- ฝั่งขวา: หน้าตะกร้า + โต๊ะ/ชื่อลูกค้า + ประวัติรายการที่ส่ง -->
       <div class="pos-right-col" id="posBillCol">
-        <!-- แถบหัวข้อหน้าตะกร้า (แสดงเมื่อกดเปิดจากปุ่มเหลืองบนมือถือ) -->
         <div class="cart-focus-topbar">
           <button type="button" class="btn-back-menu-pill" onclick="switchMobileTab('menu')">← เลือกเมนู</button>
           <span class="cart-focus-title">ตะกร้า</span>
@@ -109,18 +108,12 @@
               <button type="button" class="phone-table-btn" data-table="โต๊ะ 6" onclick="selectPhoneTable('โต๊ะ 6')">โต๊ะ 6</button>
             </div>
 
-            <div class="prefix-chips">
-              <button type="button" class="prefix-btn" onclick="applyPrefix('คุณ')">คุณ</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('พี่')">พี่</button>
-              <button type="button" class="prefix-btn" onclick="applyPrefix('น้อง')">น้อง</button>
-            </div>
-
             <div class="customer-input-box">
               <input
                 type="text"
                 id="customerInput"
                 class="pos-input-lg"
-                placeholder="ชื่อลูกค้า (ไม่ใส่ = โทรตามเวลา)"
+                placeholder="ไม่กรอกชื่อ = อิงตามเวลาสั่ง"
                 autocomplete="off"
                 oninput="onPhoneCustomerInput()"
               >
@@ -136,28 +129,25 @@
           </button>
 
           <div id="submitSuccessBanner" class="submit-success-banner" style="display: none;"></div>
-        </div>
 
-        <!-- ประวัติสายที่ส่งแล้ววันนี้ -->
-        <div class="kds-panel history-panel">
-          <div class="bill-panel-header">
-            <span class="bill-panel-title">ส่งแล้ววันนี้</span>
-            <span class="history-sub-hint">แตะเพื่อทวน</span>
-          </div>
-          <div id="sentCallsContainer" class="sent-calls-list">
-            <div class="empty-bill-box">ยังไม่มีประวัติสายวันนี้</div>
+          <!-- ประวัติรายการที่ส่ง (อยู่ในการ์ดเดียวกับตะกร้า เหมือนหน้าหลัก) -->
+          <div id="sentCallsSection" class="cart-sent-history-wrap" style="display: none;">
+            <div class="cart-sent-history-title">ประวัติรายการที่ส่ง</div>
+            <div id="sentCallsContainer" class="cart-sent-history-list"></div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ปุ่มเหลืองลอยด้านล่าง (ไอคอนโทรศัพท์) -->
+  <!-- ปุ่มเหลืองลอยด้านล่าง (ไอคอนตะกร้า เหมือนหน้าหลัก) -->
   <div id="phoneYellowDock" class="yellow-floating-dock mobile-only-dock">
     <button type="button" class="yellow-phone-fab" onclick="switchMobileTab('bill')" aria-label="เปิดตะกร้า">
       <span class="yellow-fab-icon-wrap">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          <circle cx="9" cy="21" r="1"></circle>
+          <circle cx="20" cy="21" r="1"></circle>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
         </svg>
         <span id="mobileBillBadge" class="fb-nav-badge-red is-hidden">0</span>
       </span>
