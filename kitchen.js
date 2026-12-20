@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 19, 0, 50, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 20, 21, 45, 0));
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var FIREBASE_APP_CONFIG = {
   apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
@@ -169,6 +169,8 @@ var THAI_COMPOUND_WORDS_RAW = [
   "เย็นตาโฟ",
   "น้ำข้น",
   "น้ำใส",
+  "หมูน้ำตก",
+  "เนื้อน้ำตก",
   "น้ำตก",
   "ต้มยำ",
   "มาม่า",
@@ -2332,6 +2334,7 @@ function parseDishDisplayParts(item) {
   if (detectDishCategory(item) === "noodle" && noodleType) {
     titleNoParens = titleNoParens.replace(/^ก๋วยเตี๋ยว\s*/, "");
     titleNoParens = titleNoParens.replace(/ต้มยำแห้ง/g, "แห้งต้มยำ");
+    titleNoParens = titleNoParens.replace(/\s*\+\s*น้ำตก/g, "น้ำตก");
     var escapedNoodle = noodleType.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     var noodleRegex = new RegExp("\\s*" + escapedNoodle + "\\s*");
     if (noodleRegex.test(titleNoParens)) {
