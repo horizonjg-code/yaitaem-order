@@ -2327,6 +2327,19 @@ function parseDishDisplayParts(item) {
     .replace(/\s+/g, " ")
     .trim();
 
+  var opts = item.options || {};
+  var noodleType = String(opts.noodleType || "").trim();
+  if (detectDishCategory(item) === "noodle" && noodleType) {
+    titleNoParens = titleNoParens.replace(/^ก๋วยเตี๋ยว\s*/, "");
+    var escapedNoodle = noodleType.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    var noodleRegex = new RegExp("\\s*" + escapedNoodle + "\\s*");
+    if (noodleRegex.test(titleNoParens)) {
+      titleNoParens = (noodleType + " " + titleNoParens.replace(noodleRegex, " "))
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+  }
+
   return {
     title: titleNoParens,
     portionTag: portionTag
