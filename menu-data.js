@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 20, 21, 30, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 20, 21, 35, 0));
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkvyDA_DmR77QLnwnXOC7-gEKd02AUkTiyqyTHqf3v7lS-rwPawmgYTsE-WQ8h77ygVQ/exec";
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var KITCHEN_SCREEN_URL = "./kitchen.html";
@@ -425,11 +425,11 @@ var MENU_LIST = [
     hasSize: true,
     maxMix: 1,
     optionalIngredient: true,
-    ingredientTitle: "เพิ่มน้ำตก",
+    ingredientTitle: "",
     namePattern: "full_label",
     defaultImg: "images/noodle-clear-moo.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "+ น้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", isExtraSide: true, img: "images/noodle-namtok-moo.jpeg" }
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", isExtraSide: true, img: "images/noodle-namtok-moo.jpeg" }
     ]
   },
   {
@@ -447,11 +447,11 @@ var MENU_LIST = [
     hasSize: true,
     maxMix: 1,
     optionalIngredient: true,
-    ingredientTitle: "เพิ่มน้ำตก",
+    ingredientTitle: "",
     namePattern: "full_label",
     defaultImg: "images/noodle-beef-dark.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "+ น้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", isExtraSide: true, img: "images/noodle-beef-namtok.jpeg" }
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", isExtraSide: true, img: "images/noodle-beef-namtok.jpeg" }
     ]
   },
   {
