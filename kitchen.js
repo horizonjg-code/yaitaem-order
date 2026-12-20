@@ -2778,38 +2778,7 @@ function speakZoneItems(zoneType, ev) {
   speakNextPhraseInOrder();
 }
 
-// ==================== เพิ่มบิลกระดาษ (รันชื่อ A-Z ต่อเนื่อง) ====================
-function getNextPaperBillLetter(todayKey) {
-  var storageKey = "yt_kitchen_paper_seq_" + todayKey;
-  var storedSeq = Number(localStorage.getItem(storageKey));
-  var nextIndex = isNaN(storedSeq) || storedSeq < 0 ? 0 : storedSeq;
-
-  var latestPaper = null;
-  for (var i = 0; i < allOrders.length; i++) {
-    var ord = allOrders[i];
-    if (!ord || !ord.isPaperBill || ord._dateKey !== todayKey) continue;
-    if (!latestPaper || (ord.createdAt || 0) > (latestPaper.createdAt || 0)) {
-      latestPaper = ord;
-    }
-  }
-
-  if (latestPaper && typeof latestPaper.customer === "string") {
-    var match = latestPaper.customer.match(/\b([A-Z])\s*$/);
-    if (match && match[1]) {
-      var lastCode = match[1].charCodeAt(0) - 65;
-      var fromLatest = (lastCode + 1) % 26;
-      if (isNaN(storedSeq) || storedSeq < 0) {
-        nextIndex = fromLatest;
-      }
-    }
-  }
-
-  var safeIndex = nextIndex % 26;
-  var letter = String.fromCharCode(65 + safeIndex);
-  localStorage.setItem(storageKey, String((safeIndex + 1) % 26));
-  return letter;
-}
-
+// ==================== เพิ่มบิลกระดาษ ====================
 function addPaperBillFromZone(zoneType, ev) {
   if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
   if (isAddingPaperBill) return;
@@ -2819,11 +2788,10 @@ function addPaperBillFromZone(zoneType, ev) {
   var nowMs = now.getTime();
   var todayKey = getTodayDateKey();
   var timeLabel = now.getHours().toString().padStart(2, "0") + ":" + now.getMinutes().toString().padStart(2, "0") + " น.";
-  var letter = getNextPaperBillLetter(todayKey);
-  var orderKey = "paper_" + nowMs + "_" + letter;
+  var orderKey = "paper_" + nowMs + "_" + Math.random().toString(36).slice(2, 6);
 
   var newOrder = {
-    customer: "บิลกระดาษ " + letter,
+    customer: "บิลกระดาษ",
     isPaperBill: true,
     zone: zoneType || "rice",
     status: "pending",
@@ -3636,7 +3604,7 @@ function createKdsZonePanel(zoneType, zoneTitle, entriesList, batchableMap, cust
     '</svg>';
 
   var addPaperBtnHTML =
-    '<button type="button" class="btn-zone-add-paper" onclick="addPaperBillFromZone(\'' + zoneType + '\', event)" title="เพิ่มบิลกระดาษ (A-Z)" aria-label="เพิ่มบิลกระดาษ">' +
+    '<button type="button" class="btn-zone-add-paper" onclick="addPaperBillFromZone(\'' + zoneType + '\', event)" title="เพิ่มบิลกระดาษ" aria-label="เพิ่มบิลกระดาษ">' +
       plusSVG +
     '</button>';
 
