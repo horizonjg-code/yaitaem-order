@@ -429,7 +429,7 @@ var MENU_LIST = [
     namePattern: "full_label",
     defaultImg: "images/noodle-clear-moo.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", isExtraSide: true, img: "images/noodle-namtok-moo.jpeg" }
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", img: "images/noodle-namtok-moo.jpeg" }
     ]
   },
   {
@@ -451,7 +451,7 @@ var MENU_LIST = [
     namePattern: "full_label",
     defaultImg: "images/noodle-beef-dark.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", isExtraSide: true, img: "images/noodle-beef-namtok.jpeg" }
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", img: "images/noodle-beef-namtok.jpeg" }
     ]
   },
   {
