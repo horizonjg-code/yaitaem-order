@@ -2801,6 +2801,10 @@ function isMenuAvailableToday(menuObj) {
     return isKaicheekActiveToday();
   }
 
+  if (menuObj.hideWhenKaicheekActive && isKaicheekActiveToday()) {
+    return false;
+  }
+
   if (!Array.isArray(menuObj.allowedDays) || menuObj.allowedDays.length === 0) {
     return true;
   }
