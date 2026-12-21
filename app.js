@@ -3839,7 +3839,13 @@ function renderIngredientOptions(menuObj) {
     return;
   }
 
-  titleEl.innerText = menuObj.ingredientTitle || "เลือกวัตถุดิบ";
+  if (menuObj.ingredientTitle) {
+    titleEl.innerText = menuObj.ingredientTitle;
+    titleEl.style.display = "block";
+  } else {
+    titleEl.innerText = "";
+    titleEl.style.display = "none";
+  }
 
   container.innerHTML = "";
   container.classList.remove('ingredient-grid-2', 'ingredient-grid-3');
