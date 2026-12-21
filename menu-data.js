@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 21, 14, 43, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 21, 15, 17, 0));
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkvyDA_DmR77QLnwnXOC7-gEKd02AUkTiyqyTHqf3v7lS-rwPawmgYTsE-WQ8h77ygVQ/exec";
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var KITCHEN_SCREEN_URL = "./kitchen.html";
@@ -32,6 +32,8 @@ var DEFAULT_CLOSED_REASON = "ขออภัยในความไม่สะ
 
 var MASTER_INGREDIENTS = [
   { key: "moo", label: "หมูชิ้น", ingIds: ["moo"] },
+  { key: "moosod", label: "หมูสด", ingIds: ["moosod"] },
+  { key: "mootoon", label: "หมูตุ๋น", ingIds: ["mootoon"] },
   { key: "moosap", label: "หมูสับ", ingIds: ["moosap"] },
   { key: "mookrob", label: "หมูกรอบ", ingIds: ["mookrob"] },
   { key: "tab", label: "ตับ", ingIds: ["tab"] },
@@ -423,13 +425,18 @@ var MENU_LIST = [
     condimentType: "noodle_only",
     spicy: false,
     hasSize: true,
-    maxMix: 1,
+    maxMix: 2,
     optionalIngredient: true,
-    ingredientTitle: "",
-    namePattern: "full_label",
+    ingredientTitle: "เลือกวัตถุดิบ",
+    namePattern: "prefix",
     defaultImg: "images/noodle-clear-moo.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", img: "images/noodle-namtok-moo.jpeg" }
+      { id: "moosod", label: "หมูสด", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
+      { id: "mootoon", label: "หมูตุ๋น", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", isExtraSide: true, img: "images/noodle-namtok-moo.jpeg" }
+    ],
+    specialCombos: [
+      { ids: ["moosod", "mootoon"], label: "ก๋วยเตี๋ยวหมูสด + หมูตุ๋น", img: "images/noodle-clear-moo.jpeg" }
     ]
   },
   {
@@ -446,13 +453,18 @@ var MENU_LIST = [
     condimentType: "noodle_only",
     spicy: false,
     hasSize: true,
-    maxMix: 1,
+    maxMix: 2,
     optionalIngredient: true,
-    ingredientTitle: "",
-    namePattern: "full_label",
+    ingredientTitle: "เลือกวัตถุดิบ",
+    namePattern: "prefix",
     defaultImg: "images/noodle-beef-dark.jpeg",
     ingredients: [
-      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", img: "images/noodle-beef-namtok.jpeg" }
+      { id: "neuasod", label: "เนื้อสด", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
+      { id: "neuapuey", label: "เนื้อเปื่อย", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
+      { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", isExtraSide: true, img: "images/noodle-beef-namtok.jpeg" }
+    ],
+    specialCombos: [
+      { ids: ["neuasod", "neuapuey"], label: "ก๋วยเตี๋ยวเนื้อสด + เนื้อเปื่อย", img: "images/noodle-beef-dark.jpeg" }
     ]
   },
   {
@@ -593,10 +605,10 @@ var PROFANITY_WORDS = [
   "ควย", "เหี้ย", "สัส", "สัตว์", "เย็ด", "หี", "แตด", "กระหรี่",
   "ตอแหล", "ส้นตีน", "ระยำ", "จัญไร", "ชิบหาย", "ไอ้สัตว์", "ไอ้เหี้ย", "ไอ้ควย",
   "ควาย", "ควายเอ้ย", "ไอ้ควาย", "สถุน", "กวนตีน", "หน้าด้าน", "หน้าตัวเมีย",
-  "ขี้ข้า", "ขี้คุก", "สารเลว", "เลว", "เปรต", "นรก", "ฟาย",
+  "ขี้ข้า", "ขี้คุก", "สารเลว", "เปรต", "นรก",
   "อีตัว", "อีแก่", "อีบ้า", "อีเพี้ยน", "อีดอก", "ดอกทอง", "ตอปิโด", "ถ่อย",
-  "เห็บ", "หมัด", "ปลิง", "หมาหมู่", "ไอ้หมา", "อีหมา", "ขี้หมา",
-  "ค ว ย", "ค.ว.ย", "ควยย", "เหี้ยย", "สัสส", "สัด",
+  "หมาหมู่", "ไอ้หมา", "อีหมา", "ขี้หมา",
+  "ค ว ย", "ค.ว.ย", "ควยย", "เหี้ยย", "สัสส",
   "เยด", "เย็ดด", "หีี", "แตดด", "ตอแหง", "ส้นตรีน", "ตรีน", "ชิบผาย", "ฉิบหาย",
   "จังไร", "กวนตรีน", "ฟวย", "พ่อง", "แม่มึง", "พ่อมึง", "มึง",
   "fuck", "fucking", "fucker", "fck", "fuk", "shit", "bullshit", "bitch",
