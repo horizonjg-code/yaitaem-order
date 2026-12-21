@@ -434,6 +434,7 @@ var MENU_LIST = [
   },
   {
     id: "noodle-beef",
+    hideWhenKaicheekActive: true,
     name: "ก๋วยเตี๋ยวเนื้อ",
     cat: "noodle",
     cook: "cook1",
