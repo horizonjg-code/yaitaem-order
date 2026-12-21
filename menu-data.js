@@ -8,7 +8,7 @@ function buildVersionCodeFromDate(d) {
   return "YT-" + m + day + "-" + hh + mm + "-" + checkChar;
 }
 
-var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 21, 15, 17, 0));
+var APP_VERSION = buildVersionCodeFromDate(new Date(2026, 11, 21, 15, 54, 0));
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkvyDA_DmR77QLnwnXOC7-gEKd02AUkTiyqyTHqf3v7lS-rwPawmgYTsE-WQ8h77ygVQ/exec";
 var FIREBASE_DB_URL = "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app";
 var KITCHEN_SCREEN_URL = "./kitchen.html";
@@ -431,8 +431,8 @@ var MENU_LIST = [
     namePattern: "prefix",
     defaultImg: "images/noodle-clear-moo.jpeg",
     ingredients: [
-      { id: "moosod", label: "หมูสด", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
-      { id: "mootoon", label: "หมูตุ๋น", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
+      { id: "moosod", label: "หมูสด", fullLabel: "ก๋วยเตี๋ยวหมูสด", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
+      { id: "mootoon", label: "หมูตุ๋น", fullLabel: "ก๋วยเตี๋ยวหมูตุ๋น", group: "pork_type", img: "images/noodle-clear-moo.jpeg" },
       { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวหมูน้ำตก", isExtraSide: true, img: "images/noodle-namtok-moo.jpeg" }
     ],
     specialCombos: [
@@ -459,8 +459,8 @@ var MENU_LIST = [
     namePattern: "prefix",
     defaultImg: "images/noodle-beef-dark.jpeg",
     ingredients: [
-      { id: "neuasod", label: "เนื้อสด", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
-      { id: "neuapuey", label: "เนื้อเปื่อย", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
+      { id: "neuasod", label: "เนื้อสด", fullLabel: "ก๋วยเตี๋ยวเนื้อสด", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
+      { id: "neuapuey", label: "เนื้อเปื่อย", fullLabel: "ก๋วยเตี๋ยวเนื้อเปื่อย", group: "beef_type", hideWhenKaicheekActive: true, img: "images/noodle-beef-dark.jpeg" },
       { id: "namtok", label: "น้ำตก", chipLabel: "เพิ่มน้ำตก", fullLabel: "ก๋วยเตี๋ยวเนื้อน้ำตก", isExtraSide: true, img: "images/noodle-beef-namtok.jpeg" }
     ],
     specialCombos: [
