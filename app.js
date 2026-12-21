@@ -2228,7 +2228,7 @@ function openAdminPanelModal() {
 
   var verBadge = document.getElementById('customerAppVersionBadge');
   if (verBadge) {
-    verBadge.innerText = typeof APP_VERSION !== "undefined" ? APP_VERSION : "YT-1217-1351-M";
+    verBadge.innerText = typeof APP_VERSION !== "undefined" ? APP_VERSION : "YT-1221-1443-F";
   }
 
   var currentReason = (adminConfig.closedReason || "").trim();
