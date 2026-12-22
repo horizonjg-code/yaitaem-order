@@ -447,7 +447,50 @@
           </div>
         </div>
 
-        <!-- 3. ธีมสีของแอป -->
+        <!-- 3. เปิด/ปิด โชว์รูปภาพเมนูอาหาร -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">แสดงรูปภาพเมนูอาหาร</div>
+              <div class="sub-hint" id="adminShowImagesHint">เปิดอยู่ (แสดงรูปเมนูหน้าร้านและตะกร้า)</div>
+            </div>
+            <label class="admin-switch" aria-label="แสดงรูปภาพเมนูอาหาร">
+              <input type="checkbox" id="adminShowImagesSwitch" checked onchange="onAdminShowImagesSwitchChange(this.checked)">
+              <span class="admin-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 4. ทดสอบออเดอร์ -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div class="admin-sec-label" style="margin:0;">ทดสอบออเดอร์</div>
+            <button type="button" id="btnSendTestOrders" class="admin-test-btn" onclick="sendRandomTestOrdersToKitchen()">
+              สุ่ม
+            </button>
+          </div>
+          <div id="adminTestOrderFeedback" class="admin-test-feedback"></div>
+        </div>
+
+        <!-- 5. สถานะอาหาร (เชื่อมต่อจอครัว) -->
+        <div class="admin-card-sec">
+          <div class="admin-row-between">
+            <div>
+              <div class="admin-sec-label" style="margin-bottom:2px;">สถานะอาหาร · จอครัว</div>
+              <div class="sub-hint" id="adminKitchenConnHint"><span class="kitchen-status-dot" id="kitchenStatusDot"></span>เชื่อมต่อจอครัวเรียลไทม์แล้ว</div>
+            </div>
+            <button type="button" class="admin-kitchen-btn" onclick="openKitchenScreen()">
+              เปิดจอครัว
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5.5 ธีมสีของแอป -->
         <div class="admin-card-sec">
           <div class="admin-row-between">
             <div>
@@ -466,49 +509,6 @@
               </button>
             </div>
           </div>
-        </div>
-
-        <!-- 3.5 เปิด/ปิด โชว์รูปภาพเมนูอาหาร -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">แสดงรูปภาพเมนูอาหาร</div>
-              <div class="sub-hint" id="adminShowImagesHint">เปิดอยู่ (แสดงรูปเมนูหน้าร้านและตะกร้า)</div>
-            </div>
-            <label class="admin-switch" aria-label="แสดงรูปภาพเมนูอาหาร">
-              <input type="checkbox" id="adminShowImagesSwitch" checked onchange="onAdminShowImagesSwitchChange(this.checked)">
-              <span class="admin-switch-slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <!-- 4. สถานะอาหาร (เชื่อมต่อจอครัว) -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div>
-              <div class="admin-sec-label" style="margin-bottom:2px;">สถานะอาหาร · จอครัว</div>
-              <div class="sub-hint" id="adminKitchenConnHint"><span class="kitchen-status-dot" id="kitchenStatusDot"></span>เชื่อมต่อจอครัวเรียลไทม์แล้ว</div>
-            </div>
-            <button type="button" class="admin-kitchen-btn" onclick="openKitchenScreen()">
-              เปิดจอครัว
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- 5. ทดสอบออเดอร์ -->
-        <div class="admin-card-sec">
-          <div class="admin-row-between">
-            <div class="admin-sec-label" style="margin:0;">ทดสอบออเดอร์</div>
-            <button type="button" id="btnSendTestOrders" class="admin-test-btn" onclick="sendRandomTestOrdersToKitchen()">
-              สุ่ม
-            </button>
-          </div>
-          <div id="adminTestOrderFeedback" class="admin-test-feedback"></div>
         </div>
 
         <!-- 6. กลุ่มวัตถุดิบ -->
