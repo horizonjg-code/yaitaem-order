@@ -1,31 +1,145 @@
-{
-  "id": "./kitchen.html",
-  "name": "จอครัว - ร้านยายแต้ม",
-  "short_name": "จอครัว ยายแต้ม",
-  "start_url": "./kitchen.html",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#eef0f3",
-  "theme_color": "#eef0f3",
-  "orientation": "any",
-  "icons": [
-    {
-      "src": "images/kitchen-icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "images/kitchen-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "images/kitchen-icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
-  ]
+importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+
+firebase.initializeApp({
+  apiKey: "AIzaSyChKUrLj3VWLGnJpX2FhmDAbdwTHIUyHSM",
+  authDomain: "yaitaem.firebaseapp.com",
+  databaseURL: "https://yaitaem-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "yaitaem",
+  storageBucket: "yaitaem.firebasestorage.app",
+  messagingSenderId: "684082092982",
+  appId: "1:684082092982:web:696d55097f3f260490bf17",
+  measurementId: "G-CPBEYNJ16N"
+});
+
+var messaging = firebase.messaging();
+var lastKnownAppState = {
+  isVisible: false,
+  isSpeakingOrChiming: false,
+  soundEnabled: false,
+  updatedAt: 0
+};
+var recentPushBatchIds = {};
+var recentPushOrderList = [];
+var MAX_RECENT_PUSH_IDS = 100;
+
+function markAndCheckDuplicateBatch(batchId) {
+  if (!batchId) return false;
+  var key = String(batchId);
+  if (recentPushBatchIds[key]) {
+    return true;
+  }
+  recentPushBatchIds[key] = true;
+  recentPushOrderList.push(key);
+  if (recentPushOrderList.length > MAX_RECENT_PUSH_IDS) {
+    var oldest = recentPushOrderList.shift();
+    delete recentPushBatchIds[oldest];
+  }
+  return false;
 }
+
+self.addEventListener("install", function(event) {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener("activate", function(event) {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("message", function(event) {
+  if (event.data && event.data.type === "KITCHEN_APP_STATE") {
+    lastKnownAppState = {
+      isVisible: Boolean(event.data.isVisible),
+      isSpeakingOrChiming: Boolean(event.data.isSpeakingOrChiming),
+      soundEnabled: Boolean(event.data.soundEnabled),
+      updatedAt: Number(event.data.updatedAt) || Date.now()
+    };
+  }
+});
+
+messaging.onBackgroundMessage(function(payload) {
+  var data = (payload && payload.data) ? payload.data : {};
+  var batchId = data.batchId ? String(data.batchId).trim() : "";
+  var title = data.title || "ออเดอร์ใหม่ - ร้านยายแต้ม";
+  var body = data.body || "มีรายการสั่งอาหารใหม่เข้าครัว";
+
+  if (batchId && markAndCheckDuplicateBatch(batchId)) {
+    return Promise.resolve();
+  }
+
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
+    var hasKitchenClient = false;
+    var isTrulyFocused = false;
+
+    for (var i = 0; i < clientList.length; i++) {
+      var client = clientList[i];
+      if (!client.url || client.url.indexOf("kitchen.html") === -1) continue;
+      hasKitchenClient = true;
+
+      if (Boolean(client.focused)) {
+        isTrulyFocused = true;
+        client.postMessage({
+          type: "PLAY_KITCHEN_CHIME",
+          batchId: batchId,
+          customer: data.customer || "",
+          totalQty: data.totalQty || ""
+        });
+      }
+    }
+
+    if (!hasKitchenClient) {
+      lastKnownAppState.isVisible = false;
+      lastKnownAppState.isSpeakingOrChiming = false;
+    }
+
+    // ข้ามแบนเนอร์เฉพาะตอนที่หน้าจอครัวถูกเปิดโฟกัสอยู่จริง ๆ เท่านั้น
+    if (isTrulyFocused) {
+      return Promise.resolve();
+    }
+
+    var notifTag = batchId ? ("yaitaem-order-" + batchId) : "yaitaem-new-order";
+
+    return self.registration.showNotification(title, {
+      body: body,
+      icon: "./images/kitchen-icon-192.jpeg?v=YT-1230-2106",
+      badge: "./images/kitchen-icon-192.jpeg?v=YT-1230-2106",
+      tag: notifTag,
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 150, 300, 150, 400],
+      data: {
+        batchId: batchId,
+        url: "./kitchen.html?from_push=1"
+      }
+    });
+  });
+});
+
+self.addEventListener("notificationclick", function(event) {
+  event.notification.close();
+  var notifData = (event.notification && event.notification.data) ? event.notification.data : {};
+  var targetUrl = notifData.url || "./kitchen.html?from_push=1";
+  var batchId = notifData.batchId ? String(notifData.batchId) : "";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
+      for (var i = 0; i < clientList.length; i++) {
+        var client = clientList[i];
+        if (client.url && client.url.indexOf("kitchen.html") !== -1 && "focus" in client) {
+          return client.focus().then(function(focusedClient) {
+            if (focusedClient && typeof focusedClient.postMessage === "function") {
+              focusedClient.postMessage({
+                type: "PLAY_KITCHEN_CHIME",
+                batchId: batchId
+              });
+            }
+            return focusedClient;
+          });
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
