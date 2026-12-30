@@ -1,7 +1,7 @@
 {
   "id": "./kitchen.html",
-  "name": "จอครัว - ร้านยายแต้ม",
-  "short_name": "จอครัว ยายแต้ม",
+  "name": "จอครัว",
+  "short_name": "จอครัว",
   "start_url": "./kitchen.html",
   "scope": "./",
   "display": "standalone",
@@ -10,21 +10,21 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "images/kitchen-icon-192.png",
+      "src": "images/kitchen-icon-192.jpeg",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "images/kitchen-icon-512.png",
+      "src": "images/kitchen-icon-512.jpeg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "images/kitchen-icon-512-maskable.png",
+      "src": "images/kitchen-icon-512-maskable.jpeg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "maskable"
     }
   ]
