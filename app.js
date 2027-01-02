@@ -3685,6 +3685,8 @@ function updateDynamicMenuPreview() {
   if (adminConfig.showMenuImages !== false) {
     var candidates = resolveStrictPreviewImageCandidates(selectedMenuObj, selectedIngs);
     setPreviewImageWithFallback(candidates, displayTitle);
+  } else {
+    setPreviewImageWithFallback([], displayTitle);
   }
 }
 
@@ -4150,10 +4152,10 @@ function renderMenuGrid() {
       card.appendChild(lastBadge);
     }
 
-    if (adminConfig.showMenuImages !== false) {
-      var thumb = document.createElement('div');
-      thumb.className = 'menu-thumb';
+    var thumb = document.createElement('div');
+    thumb.className = 'menu-thumb';
 
+    if (adminConfig.showMenuImages !== false) {
       var img = document.createElement('img');
       img.src = item.defaultImg;
       img.alt = item.name;
@@ -4164,8 +4166,11 @@ function renderMenuGrid() {
       })(item.name, thumb);
 
       thumb.appendChild(img);
-      card.appendChild(thumb);
+    } else {
+      thumb.innerHTML = "<span class='menu-fallback-text'>" + escapeHtml(item.name) + "</span>";
     }
+
+    card.appendChild(thumb);
 
     var label = document.createElement('div');
     label.className = 'menu-card-name';
