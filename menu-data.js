@@ -236,9 +236,9 @@ var MENU_LIST = [
     defaultImg: "images/kana-mookrob.jpeg",
     ingredients: [
       { id: "mookrob", label: "หมูกรอบ", img: "images/kana-mookrob.jpeg" },
-      { id: "moo", label: "หมูชิ้น", group: "mix_all", img: "images/kana-moo.jpeg" },
+      { id: "moo", label: "หมูชิ้น", img: "images/kana-moo.jpeg" },
       { id: "kai", label: "ไก่", img: "images/kana-kai.jpeg" },
-      { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/kana-kung.jpeg" },
+      { id: "kung", label: "กุ้ง", img: "images/kana-kung.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung"], img: "images/kana-talay.jpeg" },
       { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung"], img: "images/kana-ruammit.jpeg" }
     ]
@@ -277,17 +277,15 @@ var MENU_LIST = [
     imgPrefix: "padseeew",
     defaultImg: "images/padseeew-moo.jpeg",
     ingredients: [
-      { id: "moo", label: "หมู", group: "mix_all", img: "images/padseeew-moo.jpeg" },
+      { id: "moo", label: "หมู", img: "images/padseeew-moo.jpeg" },
       { id: "kai", label: "ไก่", img: "images/padseeew-kai.jpeg" },
-      { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/padseeew-kung.jpeg" },
-      { id: "muk", label: "ปลาหมึก", group: "mix_all", img: "images/padseeew-muk.jpeg" },
+      { id: "kung", label: "กุ้ง", group: "seafood", img: "images/padseeew-kung.jpeg" },
+      { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/padseeew-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/padseeew-talay.jpeg" },
       { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kai", "kung", "muk"], img: "images/padseeew-ruammit.jpeg" }
     ],
     specialCombos: [
-      { ids: ["kung", "muk"], label: "ผัดซีอิ๊วทะเล", img: "images/padseeew-talay.jpeg" },
-      { ids: ["moo", "kung"], label: "ผัดซีอิ๊วรวมมิตร", img: "images/padseeew-ruammit.jpeg" },
-      { ids: ["moo", "muk"], label: "ผัดซีอิ๊วรวมมิตร", img: "images/padseeew-ruammit.jpeg" }
+      { ids: ["kung", "muk"], label: "ผัดซีอิ๊วทะเล", img: "images/padseeew-talay.jpeg" }
     ]
   },
   {
@@ -355,16 +353,14 @@ var MENU_LIST = [
     imgPrefix: "suki",
     defaultImg: "images/suki-dry-moo.jpeg",
     ingredients: [
-      { id: "moo", label: "หมู", group: "mix_all", img: "images/suki-dry-moo.jpeg" },
-      { id: "kung", label: "กุ้ง", group: "mix_all", img: "images/suki-dry-kung.jpeg" },
-      { id: "muk", label: "ปลาหมึก", group: "mix_all", img: "images/suki-dry-muk.jpeg" },
+      { id: "moo", label: "หมู", img: "images/suki-dry-moo.jpeg" },
+      { id: "kung", label: "กุ้ง", group: "seafood", img: "images/suki-dry-kung.jpeg" },
+      { id: "muk", label: "ปลาหมึก", group: "seafood", img: "images/suki-dry-muk.jpeg" },
       { id: "talay", label: "ทะเล", singleSelect: true, includes: ["kung", "muk"], img: "images/suki-dry-talay.jpeg" },
       { id: "ruammit", label: "รวมมิตร", singleSelect: true, includes: ["moo", "kung", "muk"], img: "images/suki-dry-ruammit.jpeg" }
     ],
     specialCombos: [
-      { ids: ["kung", "muk"], label: "{BASE}ทะเล", img: "images/suki-dry-talay.jpeg" },
-      { ids: ["moo", "kung"], label: "{BASE}รวมมิตร", img: "images/suki-dry-ruammit.jpeg" },
-      { ids: ["moo", "muk"], label: "{BASE}รวมมิตร", img: "images/suki-dry-ruammit.jpeg" }
+      { ids: ["kung", "muk"], label: "{BASE}ทะเล", img: "images/suki-dry-talay.jpeg" }
     ]
   },
 
